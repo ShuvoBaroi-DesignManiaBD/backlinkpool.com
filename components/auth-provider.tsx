@@ -1,13 +1,13 @@
+
 /**
  * Authentication Provider Component
  *
  * This component provides authentication context and functionality to the entire application.
  * It handles:
- * - User authentication state management
+ * - User authentication state management via Supabase
  * - Login/logout functionality
  * - User registration
  * - Role-based routing
- * - Session persistence using cookies
  *
  * @file components/auth-provider.tsx
  * @author Backlink Market
@@ -18,7 +18,8 @@
 import type React from "react";
 import { createContext, useContext, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import Cookies from "js-cookie";
+import { createClient } from "@/lib/supabase/client";
+import { User as SupabaseUser } from "@supabase/supabase-js";
 
 /**
  * User type definition
@@ -29,12 +30,27 @@ import Cookies from "js-cookie";
  * @property {string} email - User's email address
  * @property {string} role - User's role (publisher, client, writer, or admin)
  */
-type User = {
+export type User = {
   id: string;
   name: string;
   username?: string; // Optional username property
   email: string;
   role: "publisher" | "client" | "writer" | "admin";
+};
+
+export type RegisterData = {
+  name: string;
+  email: string;
+  password: string;
+  role: string;
+  website?: string;
+  niche?: string;
+  country?: string;
+  language?: string;
+  pricePerLink?: string;
+  company?: string;
+  specialties?: string;
+  experience?: string;
 };
 
 /**
@@ -50,15 +66,10 @@ type User = {
 type AuthContextType = {
   user: User | null;
   isLoading: boolean;
-  isAuthenticated: boolean; // Added isAuthenticated property
+  isAuthenticated: boolean;
   login: (email: string, password: string) => Promise<void>;
-  register: (
-    name: string,
-    email: string,
-    password: string,
-    role: string
-  ) => Promise<void>;
-  logout: () => void;
+  register: (data: RegisterData) => Promise<void>;
+  logout: () => Promise<void>;
 };
 
 // Create authentication context
@@ -76,65 +87,134 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const router = useRouter();
+  const supabase = createClient();
 
   // Check for existing user session on component mount
   useEffect(() => {
-    const storedUser = Cookies.get("user");
-    if (storedUser) {
+    const initializeAuth = async () => {
       try {
-        setUser(JSON.parse(storedUser));
+        const { data: { session } } = await supabase.auth.getSession();
+        
+        if (session?.user) {
+          await fetchUserProfile(session.user);
+        } else {
+          setUser(null);
+        }
       } catch (error) {
-        console.error("Error parsing user data:", error);
-        Cookies.remove("user");
+        console.error("Error checking auth session:", error);
+        setUser(null);
+      } finally {
+        setIsLoading(false);
       }
-    }
-    setIsLoading(false);
+
+      // Listen for auth changes
+      const { data: { subscription } } = supabase.auth.onAuthStateChange(
+        async (event, session) => {
+          if (session?.user) {
+             // Only fetch if user ID changed or we don't have a user yet
+             if (!user || user.id !== session.user.id) {
+               await fetchUserProfile(session.user);
+             }
+          } else {
+            setUser(null);
+            setIsLoading(false);
+          }
+        }
+      );
+
+      return () => {
+        subscription.unsubscribe();
+      };
+    };
+
+    initializeAuth();
   }, []);
+
+  const fetchUserProfile = async (supabaseUser: SupabaseUser) => {
+    try {
+      // First try to get profile from 'profiles' table
+      const { data: profile, error } = await supabase
+        .from('profiles')
+        .select('*')
+        .eq('id', supabaseUser.id)
+        .single();
+
+      if (profile) {
+        setUser({
+          id: profile.id,
+          name: profile.full_name || supabaseUser.email?.split('@')[0] || 'User',
+          username: profile.username || supabaseUser.email?.split('@')[0],
+          email: supabaseUser.email || '',
+          role: (profile.role as User['role']) || 'client',
+        });
+      } else {
+        // Fallback to metadata if profile doesn't exist yet (e.g. before trigger runs)
+        // or if using mock users without running schema
+        const meta = supabaseUser.user_metadata;
+        setUser({
+          id: supabaseUser.id,
+          name: meta.full_name || supabaseUser.email?.split('@')[0] || 'User',
+          username: meta.username || supabaseUser.email?.split('@')[0],
+          email: supabaseUser.email || '',
+          role: (meta.role as User['role']) || 'client',
+        });
+      }
+    } catch (error) {
+      console.error("Error fetching user profile:", error);
+      // Fallback to minimal user info
+      setUser({
+        id: supabaseUser.id,
+        name: supabaseUser.email?.split('@')[0] || 'User',
+        username: supabaseUser.email?.split('@')[0],
+        email: supabaseUser.email || '',
+        role: (supabaseUser.user_metadata?.role as User['role']) || 'client',
+      });
+    } finally {
+      setIsLoading(false);
+    }
+  };
 
   /**
    * Login function
    * @param {string} email - User's email address
-   * @param {string} _password - User's password (currently mocked)
+   * @param {string} password - User's password
    * @returns {Promise<void>}
    */
-  const login = async (email: string, _password: string) => {
+  const login = async (email: string, password: string) => {
     setIsLoading(true);
     try {
-      // Mock API call delay
-      await new Promise((resolve) => setTimeout(resolve, 1000));
-
-      // Mock user data based on email
-      const userData: User = {
-        id: "user-1",
-        name: email.split("@")[0],
-        username: email.split("@")[0], // Add username property
+      const { data, error } = await supabase.auth.signInWithPassword({
         email,
-        role: email.includes("publisher")
-          ? "publisher"
-          : email.includes("writer")
-          ? "writer"
-          : email.includes("admin")
-          ? "admin"
-          : "client",
-      };
+        password,
+      });
 
-      setUser(userData);
-      Cookies.set("user", JSON.stringify(userData), { expires: 7 }); // 7-day session
+      if (error) throw error;
 
-      // Redirect based on user role
-      switch (userData.role) {
-        case "publisher":
-          router.push("/publisher/dashboard");
-          break;
-        case "client":
-          router.push("/client/dashboard");
-          break;
-        case "writer":
-          router.push("/writer/dashboard");
-          break;
-        case "admin":
-          router.push("/admin/dashboard");
-          break;
+      if (data.user) {
+         // fetchUserProfile will be triggered by onAuthStateChange, but we can also do it here to be sure before redirect
+         await fetchUserProfile(data.user);
+         
+         // Redirect based on role (need to get it from profile or metadata)
+         // We can access user state but it might not be updated yet due to closure
+         // So we use the fetched data or metadata
+         const role = data.user.user_metadata?.role || 'client';
+         
+         switch (role) {
+          case "publisher":
+            router.push("/publisher/dashboard");
+            break;
+          case "client":
+            router.push("/client/dashboard");
+            break;
+          case "writer":
+            router.push("/writer/dashboard");
+            break;
+          case "admin":
+            router.push("/admin/dashboard");
+            break;
+          default:
+            router.push("/dashboard");
+        }
       }
     } catch (error) {
       console.error("Login failed:", error);
@@ -146,50 +226,72 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   /**
    * Registration function
-   * @param {string} name - User's name
-   * @param {string} email - User's email address
-   * @param {string} password - User's password
-   * @param {string} role - User's role
+   * @param {RegisterData} data - User registration data
    * @returns {Promise<void>}
    */
-  const register = async (
-    name: string,
-    email: string,
-    password: string,
-    role: string
-  ) => {
+  const register = async (data: RegisterData) => {
     setIsLoading(true);
+    const { name, email, password, role, ...otherData } = data;
+    
     try {
-      // Mock API call delay
-      await new Promise((resolve) => setTimeout(resolve, 1000));
-
-      // Mock user data
-      const userData: User = {
-        id: "user-1",
-        name,
-        username: name.toLowerCase().replace(/\s+/g, "_"), // Add username property
+      console.log("Registering user:", email, role);
+      const { data: authData, error } = await supabase.auth.signUp({
         email,
-        role: role as User["role"],
-      };
+        password,
+        options: {
+          data: {
+            full_name: name,
+            username: name.toLowerCase().replace(/\s+/g, "_"),
+            role,
+            ...otherData,
+          },
+        },
+      });
 
-      setUser(userData);
-      Cookies.set("user", JSON.stringify(userData), { expires: 7 });
-
-      // Redirect based on role
-      switch (role) {
-        case "publisher":
-          router.push("/publisher/dashboard");
-          break;
-        case "client":
-          router.push("/client/dashboard");
-          break;
-        case "writer":
-          router.push("/writer/dashboard");
-          break;
-        case "admin":
-          router.push("/admin/dashboard");
-          break;
+      if (error) {
+        console.error("Supabase signUp error:", error);
+        throw error;
       }
+
+      console.log("Supabase signUp success:", authData);
+
+      // Note: If email confirmation is enabled, data.user might be returned but session null
+      // In that case, we should probably tell the user to check their email.
+      // For now, we assume auto-confirm or we handle the session if it exists.
+      
+      if (authData.session) {
+         console.log("Session exists, auto-logging in");
+         // Auto-login happened
+         await fetchUserProfile(authData.user!);
+         
+         switch (role) {
+          case "publisher":
+            router.push("/publisher/dashboard");
+            break;
+          case "client":
+            router.push("/client/dashboard");
+            break;
+          case "writer":
+            router.push("/writer/dashboard");
+            break;
+          case "admin":
+            router.push("/admin/dashboard");
+            break;
+          default:
+             router.push("/dashboard");
+        }
+      } else {
+        console.log("No session, email confirmation likely required");
+        // Email confirmation required
+        // You might want to show a toast or redirect to a "check email" page
+        // For this implementation, we'll just let the caller handle the UI feedback (e.g. "Check your email")
+        // but we won't redirect to dashboard yet.
+        // We throw a special error or just return so the caller knows to show a message
+        // But the caller expects void. 
+        // We can just let it finish successfully, and the UI will show "Registration successful".
+        // But we should probably navigate to login or show a specific message.
+      }
+
     } catch (error) {
       console.error("Registration failed:", error);
       throw error;
@@ -202,10 +304,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
    * Logout function
    * Clears user data and redirects to home page
    */
-  const logout = () => {
-    setUser(null);
-    Cookies.remove("user");
-    router.push("/");
+  const logout = async () => {
+    try {
+      await supabase.auth.signOut();
+      setUser(null);
+      router.push("/");
+    } catch (error) {
+      console.error("Logout failed:", error);
+    }
   };
 
   // Calculate isAuthenticated based on user state
@@ -217,7 +323,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       value={{
         user,
         isLoading,
-        isAuthenticated, // Include isAuthenticated in context
+        isAuthenticated,
         login,
         register,
         logout,

@@ -597,7 +597,7 @@ export default function ClientDashboard() {
                       </p>
                     </div>
                     <div className="text-3xl font-bold">
-                      €{user.balance || 500}
+                      €{user?.balance || 500}
                     </div>
                   </div>
 

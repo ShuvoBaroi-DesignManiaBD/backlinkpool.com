@@ -85,11 +85,20 @@ export default function LoginPage() {
       });
 
       // Redirect is handled in the auth provider
-    } catch (error) {
+    } catch (error: any) {
       console.error("Login error:", error);
+      let errorMessage = "Invalid email or password. Please try again.";
+
+      if (error?.message?.includes("Email not confirmed")) {
+        errorMessage =
+          "Email not confirmed. Please check your inbox and verify your email address.";
+      } else if (error?.message?.includes("Invalid login credentials")) {
+        errorMessage = "Invalid email or password. Please try again.";
+      }
+
       toast({
         title: "Login failed",
-        description: "Invalid email or password. Please try again.",
+        description: errorMessage,
         variant: "destructive",
       });
     } finally {

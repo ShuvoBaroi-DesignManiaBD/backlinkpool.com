@@ -81,7 +81,7 @@ export function Header() {
     // Map singular role to plural form for URLs
     const pluralRole = {
       publisher: "publisher",
-      client: "clients",
+      client: "client",
       writer: "writer",
       admin: "admin", // admin stays singular
     }[user.role];

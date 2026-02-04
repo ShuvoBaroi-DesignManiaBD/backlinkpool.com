@@ -2,7 +2,7 @@
 
 import type React from "react";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -18,11 +18,54 @@ import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/components/auth-provider";
 import DashboardNav from "@/components/dashboard-nav";
+import { createClient } from "@/lib/supabase/client";
 
 export default function WriterSettingsPage() {
   const { user } = useAuth();
   const { toast } = useToast();
+  const supabase = createClient();
   const [isLoading, setIsLoading] = useState(false);
+  const [profileData, setProfileData] = useState({
+    name: "",
+    email: "",
+    specialties: "",
+    experience: 3,
+    bio: "", // Assuming bio is in profile? Or just metadata. Let's check schema.
+    // Schema doesn't have bio. We should add it or use another field.
+    // For now, let's just save specialties and experience.
+  });
+
+  useEffect(() => {
+    if (user) {
+      setProfileData({
+        name: user.name || "",
+        email: user.email || "",
+        specialties: (user as any).specialties || "",
+        experience: (user as any).experience || 3,
+        bio: "",
+      });
+      
+      const fetchProfile = async () => {
+        const { data, error } = await supabase
+          .from('profiles')
+          .select('*')
+          .eq('id', user.id)
+          .single();
+          
+        if (data) {
+           setProfileData(prev => ({
+             ...prev,
+             name: data.full_name || prev.name,
+             specialties: data.specialties || prev.specialties,
+             experience: data.experience || prev.experience,
+             // bio: data.bio || "" // Bio not in schema yet
+           }));
+        }
+      };
+      
+      fetchProfile();
+    }
+  }, [user]);
 
   if (!user || user.role !== "writer") {
     return (
@@ -36,15 +79,32 @@ export default function WriterSettingsPage() {
     e.preventDefault();
     setIsLoading(true);
 
-    // Simulate API call
-    await new Promise((resolve) => setTimeout(resolve, 1500));
+    try {
+      const { error } = await supabase
+        .from('profiles')
+        .update({
+          full_name: profileData.name,
+          specialties: profileData.specialties,
+          experience: profileData.experience,
+        })
+        .eq('id', user.id);
 
-    toast({
-      title: "Settings Saved",
-      description: "Your profile settings have been updated successfully.",
-    });
+      if (error) throw error;
 
-    setIsLoading(false);
+      toast({
+        title: "Settings Saved",
+        description: "Your profile settings have been updated successfully.",
+      });
+    } catch (error) {
+      console.error("Error saving settings:", error);
+      toast({
+        title: "Error",
+        description: "Failed to save settings. Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   return (
@@ -62,9 +122,8 @@ export default function WriterSettingsPage() {
               <Label htmlFor="specialties">Content Specialties</Label>
               <Input
                 id="specialties"
-                defaultValue={
-                  user.specialties?.join(", ") || "Technology, Health, Finance"
-                }
+                value={profileData.specialties}
+                onChange={(e) => setProfileData({...profileData, specialties: e.target.value})}
               />
               <p className="text-xs text-muted-foreground">
                 Separate multiple specialties with commas
@@ -75,7 +134,8 @@ export default function WriterSettingsPage() {
               <Input
                 id="experience"
                 type="number"
-                defaultValue={user.experience || 3}
+                value={profileData.experience}
+                onChange={(e) => setProfileData({...profileData, experience: parseInt(e.target.value) || 0})}
               />
             </div>
             <div className="space-y-2">
@@ -106,14 +166,19 @@ export default function WriterSettingsPage() {
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label htmlFor="name">Full Name</Label>
-                <Input id="name" defaultValue={user.name || "Alex Writer"} />
+                <Input 
+                  id="name" 
+                  value={profileData.name}
+                  onChange={(e) => setProfileData({...profileData, name: e.target.value})}
+                />
               </div>
               <div className="space-y-2">
                 <Label htmlFor="email">Email</Label>
                 <Input
                   id="email"
                   type="email"
-                  defaultValue={user.email || "writer@example.com"}
+                  value={profileData.email}
+                  readOnly
                 />
               </div>
             </div>

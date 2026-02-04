@@ -4,10 +4,10 @@ import Link from "next/link";
 import {
   ArrowRight,
   CheckCircle,
-  Globe,
-  Search,
+  Clock,
+  DollarSign,
   FileText,
-  BarChart,
+  Laptop,
 } from "lucide-react";
 import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
@@ -16,11 +16,9 @@ import Image from "next/image";
 import Header from "@/components/header";
 import { fadeInUp, staggerContainer, listItem } from "@/lib/animations";
 
-export default function ClientsPage() {
+export default function WritersPage() {
   return (
     <div className="flex min-h-screen flex-col">
-      <Header />
-
       <main className="flex-1">
         {/* Hero Section */}
         <section className="w-full py-12 md:py-24 lg:py-32 bg-gradient-to-b from-background to-muted">
@@ -37,11 +35,11 @@ export default function ClientsPage() {
               >
                 <div className="space-y-2">
                   <h1 className="text-3xl font-bold tracking-tighter sm:text-5xl xl:text-6xl/none bg-gradient-to-r from-primary to-primary/60 bg-clip-text text-transparent">
-                    Quality Backlinks for Your SEO Success
+                    Write Content, Earn Money
                   </h1>
                   <p className="max-w-[600px] text-muted-foreground md:text-xl">
-                    Access a curated network of quality publishers and get
-                    professionally written content for your backlink strategy.
+                    Join our network of professional writers and get paid for
+                    creating high-quality, SEO-optimized content.
                   </p>
                 </div>
                 <motion.div
@@ -53,8 +51,8 @@ export default function ClientsPage() {
                     whileTap={{ scale: 0.98 }}
                   >
                     <Button asChild size="lg">
-                      <Link href="/onboarding/client">
-                        Get Started <ArrowRight className="ml-2 h-4 w-4" />
+                      <Link href="/onboarding/writer">
+                        Start Writing <ArrowRight className="ml-2 h-4 w-4" />
                       </Link>
                     </Button>
                   </motion.div>
@@ -74,8 +72,8 @@ export default function ClientsPage() {
               >
                 <div className="relative w-full max-w-[500px] aspect-video rounded-xl overflow-hidden border bg-background shadow-xl">
                   <Image
-                    src="https://images.unsplash.com/photo-1551288049-bebda4e38f71?ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D&auto=format&fit=crop&w=1000&q=80"
-                    alt="SEO Analytics Dashboard"
+                    src="https://images.unsplash.com/photo-1486312338219-ce68d2c6f44d?ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D&auto=format&fit=crop&w=800&q=80"
+                    alt="Writer workspace"
                     width={500}
                     height={500}
                     className="absolute inset-0 w-full h-full object-cover"
@@ -98,10 +96,10 @@ export default function ClientsPage() {
             >
               <motion.div variants={fadeInUp} className="space-y-2">
                 <h2 className="text-3xl font-bold tracking-tighter sm:text-4xl md:text-5xl bg-gradient-to-r from-primary to-primary/60 bg-clip-text text-transparent">
-                  Why Choose Our Platform?
+                  Why Write for Us?
                 </h2>
                 <p className="max-w-[900px] text-muted-foreground md:text-xl/relaxed lg:text-base/relaxed xl:text-xl/relaxed">
-                  Everything you need for successful backlink building
+                  Enjoy the benefits of being part of our writing community
                 </p>
               </motion.div>
             </motion.div>
@@ -114,28 +112,28 @@ export default function ClientsPage() {
             >
               {[
                 {
-                  icon: Globe,
-                  title: "Quality Publishers",
+                  icon: DollarSign,
+                  title: "Competitive Pay",
                   description:
-                    "Access our network of verified publishers with high Domain Authority and quality content.",
+                    "Earn competitive rates based on your experience and content quality.",
                 },
                 {
-                  icon: Search,
-                  title: "Easy Discovery",
+                  icon: Clock,
+                  title: "Flexible Schedule",
                   description:
-                    "Find the perfect backlink opportunities filtered by niche, DA, and price range.",
+                    "Work on your own time and choose projects that interest you.",
                 },
                 {
                   icon: FileText,
-                  title: "Content Creation",
+                  title: "Consistent Work",
                   description:
-                    "Professional content writing included with every backlink order.",
+                    "Access a steady stream of writing opportunities in various niches.",
                 },
                 {
-                  icon: BarChart,
-                  title: "Detailed Reporting",
+                  icon: Laptop,
+                  title: "Remote Work",
                   description:
-                    "Track your backlinks and monitor their performance with comprehensive analytics.",
+                    "Work from anywhere in the world with just a laptop and internet connection.",
                 },
               ].map((benefit, index) => (
                 <motion.div
@@ -170,7 +168,7 @@ export default function ClientsPage() {
                   How It Works
                 </h2>
                 <p className="max-w-[900px] text-muted-foreground md:text-xl/relaxed lg:text-base/relaxed xl:text-xl/relaxed">
-                  Simple steps to start building quality backlinks
+                  Simple steps to start earning as a content writer
                 </p>
               </motion.div>
             </motion.div>
@@ -184,33 +182,33 @@ export default function ClientsPage() {
               {[
                 {
                   step: 1,
-                  title: "Create Your Account",
+                  title: "Apply as a Writer",
                   description:
-                    "Sign up and set your preferences for backlink acquisition.",
+                    "Submit your application with writing samples and experience.",
                 },
                 {
                   step: 2,
-                  title: "Browse Publishers",
+                  title: "Complete Trial",
                   description:
-                    "Find relevant websites that match your niche and requirements.",
+                    "Write a test article to demonstrate your skills and understanding.",
                 },
                 {
                   step: 3,
-                  title: "Place Orders",
+                  title: "Choose Projects",
                   description:
-                    "Select publishers and submit your backlink requirements.",
+                    "Browse and select writing assignments that match your expertise.",
                 },
                 {
                   step: 4,
-                  title: "Review Content",
+                  title: "Write Content",
                   description:
-                    "Approve the professionally written content before publication.",
+                    "Create high-quality, SEO-optimized content following guidelines.",
                 },
                 {
                   step: 5,
-                  title: "Track Results",
+                  title: "Get Paid",
                   description:
-                    "Monitor your backlinks and their impact on your SEO performance.",
+                    "Receive payment for your work through our secure payment system.",
                 },
               ].map((step, index) => (
                 <motion.div
@@ -231,52 +229,68 @@ export default function ClientsPage() {
           </div>
         </section>
 
-        {/* Features Section */}
+        {/* Requirements Section */}
         <section className="w-full py-12 md:py-24">
           <div className="container px-4 md:px-6">
             <motion.div
               variants={staggerContainer}
               initial="initial"
               animate="animate"
-              className="grid gap-12 md:grid-cols-2"
+              className="flex flex-col items-center justify-center space-y-4 text-center mb-12"
+            >
+              <motion.div variants={fadeInUp} className="space-y-2">
+                <h2 className="text-3xl font-bold tracking-tighter sm:text-4xl md:text-5xl bg-gradient-to-r from-primary to-primary/60 bg-clip-text text-transparent">
+                  Writer Requirements
+                </h2>
+                <p className="max-w-[900px] text-muted-foreground md:text-xl/relaxed lg:text-base/relaxed xl:text-xl/relaxed">
+                  What we look for in our writers
+                </p>
+              </motion.div>
+            </motion.div>
+
+            <motion.div
+              variants={staggerContainer}
+              initial="initial"
+              animate="animate"
+              className="grid grid-cols-1 md:grid-cols-2 gap-8 max-w-4xl mx-auto"
             >
               <motion.div variants={listItem} className="space-y-4">
-                <h3 className="text-xl font-bold">Quality Assurance</h3>
+                <h3 className="text-xl font-bold">Skills & Experience</h3>
                 <ul className="space-y-4">
                   {[
-                    "All publishers manually verified",
-                    "Content reviewed by expert editors",
-                    "Natural link placement guaranteed",
-                    "SEO metrics verification",
-                  ].map((item, index) => (
+                    "Excellent English writing skills",
+                    "Understanding of SEO principles",
+                    "Research and fact-checking abilities",
+                    "Ability to meet deadlines",
+                  ].map((req, index) => (
                     <motion.li
                       key={index}
                       variants={listItem}
                       className="flex items-start"
                     >
                       <CheckCircle className="mr-2 h-5 w-5 text-primary mt-1" />
-                      <span>{item}</span>
+                      <span>{req}</span>
                     </motion.li>
                   ))}
                 </ul>
               </motion.div>
 
               <motion.div variants={listItem} className="space-y-4">
-                <h3 className="text-xl font-bold">Platform Features</h3>
+                <h3 className="text-xl font-bold">Technical Requirements</h3>
                 <ul className="space-y-4">
                   {[
-                    "Advanced publisher filtering",
-                    "Bulk order management",
-                    "Real-time order tracking",
-                    "Comprehensive analytics dashboard",
-                  ].map((item, index) => (
+                    "Reliable internet connection",
+                    "Computer with word processing software",
+                    "Availability for communication",
+                    "PayPal or bank account for payments",
+                  ].map((req, index) => (
                     <motion.li
                       key={index}
                       variants={listItem}
                       className="flex items-start"
                     >
                       <CheckCircle className="mr-2 h-5 w-5 text-primary mt-1" />
-                      <span>{item}</span>
+                      <span>{req}</span>
                     </motion.li>
                   ))}
                 </ul>
@@ -296,10 +310,10 @@ export default function ClientsPage() {
             >
               <motion.div variants={fadeInUp} className="space-y-2">
                 <h2 className="text-3xl font-bold tracking-tighter sm:text-4xl md:text-5xl">
-                  Ready to Boost Your SEO?
+                  Ready to Start Writing?
                 </h2>
                 <p className="max-w-[900px] md:text-xl/relaxed lg:text-base/relaxed xl:text-xl/relaxed">
-                  Join our platform and start building quality backlinks today
+                  Join our community of professional writers today
                 </p>
               </motion.div>
               <motion.div
@@ -311,9 +325,8 @@ export default function ClientsPage() {
                   whileTap={{ scale: 0.98 }}
                 >
                   <Button size="lg" variant="secondary" asChild>
-                    <Link href="/onboarding/client">
-                      Create Client Account{" "}
-                      <ArrowRight className="ml-2 h-4 w-4" />
+                    <Link href="/onboarding/writer">
+                      Apply as Writer <ArrowRight className="ml-2 h-4 w-4" />
                     </Link>
                   </Button>
                 </motion.div>
@@ -327,7 +340,7 @@ export default function ClientsPage() {
                     className="bg-transparent border-primary-foreground text-primary-foreground hover:bg-primary-foreground/10"
                     asChild
                   >
-                    <Link href="/contact">Contact Sales</Link>
+                    <Link href="/contact">Contact Support</Link>
                   </Button>
                 </motion.div>
               </motion.div>
@@ -335,7 +348,6 @@ export default function ClientsPage() {
           </div>
         </section>
       </main>
-      <Footer />
     </div>
   );
 }

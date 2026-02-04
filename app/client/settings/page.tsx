@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import {
   Card,
   CardContent,
@@ -14,18 +14,79 @@ import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { toast } from "sonner";
+import { useAuth } from "@/components/auth-provider";
+import { createClient } from "@/lib/supabase/client";
 
 export default function SettingsPage() {
+  const { user } = useAuth();
+  const supabase = createClient();
   const [isLoading, setIsLoading] = useState(false);
+  const [profileData, setProfileData] = useState({
+    name: "",
+    email: "",
+    company: "",
+    website: "",
+  });
+
+  useEffect(() => {
+    if (user) {
+      setProfileData({
+        name: user.name || "",
+        email: user.email || "",
+        // We might need to fetch company and website if they are not on the user object yet
+        // For now we assume they might be, or we need to fetch them from profiles.
+        // The AuthProvider might not be returning all profile fields.
+        // Let's rely on what's in user for now, but really we should fetch profile.
+        company: (user as any).company || "",
+        website: (user as any).website || "",
+      });
+      
+      // Fetch full profile to get company/website if missing
+      const fetchProfile = async () => {
+        const { data, error } = await supabase
+          .from('profiles')
+          .select('*')
+          .eq('id', user.id)
+          .single();
+          
+        if (data) {
+           setProfileData(prev => ({
+             ...prev,
+             name: data.full_name || prev.name,
+             company: data.company || "",
+             website: data.website || "",
+           }));
+        }
+      };
+      
+      fetchProfile();
+    }
+  }, [user]);
 
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!user) return;
+    
     setIsLoading(true);
-    // TODO: Implement profile update logic
-    setTimeout(() => {
-      setIsLoading(false);
+    try {
+      const { error } = await supabase
+        .from('profiles')
+        .update({
+          full_name: profileData.name,
+          company: profileData.company,
+          website: profileData.website,
+        })
+        .eq('id', user.id);
+
+      if (error) throw error;
+      
       toast.success("Profile updated successfully");
-    }, 1000);
+    } catch (error) {
+      console.error("Error updating profile:", error);
+      toast.error("Failed to update profile");
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   return (
@@ -58,7 +119,12 @@ export default function SettingsPage() {
                 <div className="grid gap-4 md:grid-cols-2">
                   <div className="space-y-2">
                     <Label htmlFor="name">Full Name</Label>
-                    <Input id="name" placeholder="Enter your full name" />
+                    <Input 
+                      id="name" 
+                      placeholder="Enter your full name" 
+                      value={profileData.name}
+                      onChange={(e) => setProfileData({...profileData, name: e.target.value})}
+                    />
                   </div>
                   <div className="space-y-2">
                     <Label htmlFor="email">Email</Label>
@@ -66,15 +132,28 @@ export default function SettingsPage() {
                       id="email"
                       type="email"
                       placeholder="Enter your email"
+                      value={profileData.email}
+                      readOnly
+                      className="bg-muted"
                     />
                   </div>
                   <div className="space-y-2">
                     <Label htmlFor="company">Company Name</Label>
-                    <Input id="company" placeholder="Enter your company name" />
+                    <Input 
+                      id="company" 
+                      placeholder="Enter your company name" 
+                      value={profileData.company}
+                      onChange={(e) => setProfileData({...profileData, company: e.target.value})}
+                    />
                   </div>
                   <div className="space-y-2">
                     <Label htmlFor="website">Website</Label>
-                    <Input id="website" placeholder="Enter your website URL" />
+                    <Input 
+                      id="website" 
+                      placeholder="Enter your website URL" 
+                      value={profileData.website}
+                      onChange={(e) => setProfileData({...profileData, website: e.target.value})}
+                    />
                   </div>
                 </div>
                 <Button type="submit" disabled={isLoading}>

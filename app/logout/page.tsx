@@ -11,8 +11,8 @@ export default function LogoutPage() {
 
   useEffect(() => {
     const performLogout = async () => {
-      logout()
-      router.push("/")
+      await logout()
+      // router.push("/") // Handled by logout
     }
 
     performLogout()

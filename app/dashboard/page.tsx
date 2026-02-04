@@ -29,7 +29,6 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { useAuth } from "@/components/auth-provider";
-import { logout } from "@/lib/auth";
 import { useRouter } from "next/navigation";
 
 /**
@@ -44,7 +43,7 @@ import { useRouter } from "next/navigation";
  */
 export default function DashboardPage() {
   // Get authentication state and user data
-  const { user, isAuthenticated } = useAuth();
+  const { user, isAuthenticated, logout } = useAuth();
   const router = useRouter();
   const [isLoading, setIsLoading] = useState(false);
 
@@ -54,10 +53,10 @@ export default function DashboardPage() {
    * - Calls logout function
    * - Redirects to login page
    */
-  const handleLogout = () => {
+  const handleLogout = async () => {
     setIsLoading(true);
-    logout();
-    router.push("/login");
+    await logout();
+    // router.push("/login"); // Handled by logout or we can redirect
   };
 
   /**

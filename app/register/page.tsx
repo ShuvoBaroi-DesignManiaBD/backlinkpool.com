@@ -149,18 +149,29 @@ export default function RegisterPage() {
 
       toast({
         title: "Registration successful",
-        description: "Your account has been created successfully.",
+        description: "Your account has been created. Please check your email to confirm your account.",
       });
-
-      // Redirect is handled in the auth provider
-    } catch (error) {
+      
+      // If we are here, it means no error was thrown.
+      // If auto-login happened, redirect happened in register().
+      // If email confirmation is required, we stay here.
+      // We can redirect to login page for better UX.
+      setTimeout(() => {
+          router.push("/login");
+      }, 2000);
+    } catch (error: any) {
       console.error("Registration error:", error);
+      let errorMessage = "Please check your information and try again.";
+
+      if (error?.message?.includes("User already registered")) {
+        errorMessage = "An account with this email already exists. Please login instead.";
+      } else if (error instanceof Error) {
+        errorMessage = error.message;
+      }
+
       toast({
         title: "Registration failed",
-        description:
-          error instanceof Error
-            ? error.message
-            : "Please check your information and try again.",
+        description: errorMessage,
         variant: "destructive",
       });
     } finally {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Card,
   CardContent,
@@ -19,17 +19,60 @@ import { PageLayout } from "@/components/page-layout";
 import Link from "next/link";
 import { motion } from "framer-motion";
 
+import { createClient } from "@/lib/supabase/client";
+
 export default function AccountSettingsPage() {
   const { user } = useAuth();
+  const supabase = createClient();
   const [isLoading, setIsLoading] = useState(false);
+  const [profileData, setProfileData] = useState({
+    name: "",
+    email: "",
+    phone: "",
+    country: "",
+  });
+
+  // Load user data when available
+  useEffect(() => {
+    if (user) {
+      // In a real app, you might fetch more detailed profile info here if not already in the user object
+      // For now, we'll populate what we have.
+      // Note: We need to make sure the user object in AuthProvider actually includes these fields from the profiles table.
+      setProfileData({
+        name: user.name || "",
+        email: user.email || "",
+        // These fields might need to be added to the User type in auth-provider if we want to access them directly
+        // or fetched separately.
+        phone: "",
+        country: "",
+      });
+    }
+  }, [user]);
 
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!user) return;
+
     setIsLoading(true);
-    // Simulate API call
-    await new Promise((resolve) => setTimeout(resolve, 1000));
-    setIsLoading(false);
-    toast.success("Profile updated successfully");
+    try {
+      const { error } = await supabase
+        .from("profiles")
+        .update({
+          full_name: profileData.name,
+          country: profileData.country,
+          // Add other fields as needed
+        })
+        .eq("id", user.id);
+
+      if (error) throw error;
+
+      toast.success("Profile updated successfully");
+    } catch (error) {
+      console.error("Error updating profile:", error);
+      toast.error("Failed to update profile");
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   const handleUpdatePassword = async (e: React.FormEvent) => {
@@ -80,10 +123,16 @@ export default function AccountSettingsPage() {
                   <div className="grid gap-4 md:grid-cols-2">
                     <div className="space-y-2">
                       <Label htmlFor="name">Full Name</Label>
-                      <Input 
-                        id="name" 
-                        placeholder="Enter your full name" 
-                        defaultValue={user?.name || "John Publisher"}
+                      <Input
+                        id="name"
+                        placeholder="Enter your full name"
+                        value={profileData.name}
+                        onChange={(e) =>
+                          setProfileData({
+                            ...profileData,
+                            name: e.target.value,
+                          })
+                        }
                       />
                     </div>
                     <div className="space-y-2">
@@ -92,16 +141,38 @@ export default function AccountSettingsPage() {
                         id="email"
                         type="email"
                         placeholder="Enter your email"
-                        defaultValue={user?.email || "publisher@example.com"}
+                        value={profileData.email}
+                        readOnly
+                        className="bg-muted"
                       />
                     </div>
                     <div className="space-y-2">
                       <Label htmlFor="phone">Phone Number</Label>
-                      <Input id="phone" placeholder="Enter your phone number" />
+                      <Input
+                        id="phone"
+                        placeholder="Enter your phone number"
+                        value={profileData.phone}
+                        onChange={(e) =>
+                          setProfileData({
+                            ...profileData,
+                            phone: e.target.value,
+                          })
+                        }
+                      />
                     </div>
                     <div className="space-y-2">
                       <Label htmlFor="country">Country</Label>
-                      <Input id="country" placeholder="Enter your country" />
+                      <Input
+                        id="country"
+                        placeholder="Enter your country"
+                        value={profileData.country}
+                        onChange={(e) =>
+                          setProfileData({
+                            ...profileData,
+                            country: e.target.value,
+                          })
+                        }
+                      />
                     </div>
                   </div>
                   <Button type="submit" disabled={isLoading}>
@@ -182,7 +253,9 @@ export default function AccountSettingsPage() {
                       <Input id="new-password" type="password" />
                     </div>
                     <div className="space-y-2">
-                      <Label htmlFor="confirm-password">Confirm New Password</Label>
+                      <Label htmlFor="confirm-password">
+                        Confirm New Password
+                      </Label>
                       <Input id="confirm-password" type="password" />
                     </div>
                   </div>
@@ -192,7 +265,9 @@ export default function AccountSettingsPage() {
                 </form>
 
                 <div className="mt-8 pt-6 border-t">
-                  <h4 className="text-sm font-medium mb-4">Two-Factor Authentication</h4>
+                  <h4 className="text-sm font-medium mb-4">
+                    Two-Factor Authentication
+                  </h4>
                   <div className="flex items-center justify-between">
                     <div className="space-y-0.5">
                       <Label>Enable 2FA</Label>

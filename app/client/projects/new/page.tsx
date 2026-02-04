@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useAuth } from "@/components/auth-provider";
+import { useToast } from "@/hooks/use-toast";
 import { mockProjects } from "@/lib/mock-data";
 
 export default function NewProjectPage() {
@@ -17,9 +18,9 @@ export default function NewProjectPage() {
     name: "",
     domain: "",
     description: "",
-    initialDomainAuthority: "",
   });
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Access control - redirect if not a client
   if (!user || user.role !== "client") {
@@ -57,28 +58,55 @@ export default function NewProjectPage() {
       newErrors.domain = "Please enter a valid domain name";
     }
     
-    if (!formData.initialDomainAuthority.trim()) {
-      newErrors.initialDomainAuthority = "Initial Domain Authority is required";
-    } else if (isNaN(Number(formData.initialDomainAuthority)) || Number(formData.initialDomainAuthority) < 0 || Number(formData.initialDomainAuthority) > 100) {
-      newErrors.initialDomainAuthority = "Domain Authority must be a number between 0 and 100";
-    }
-    
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const { toast } = useToast();
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     
     if (!validateForm()) {
       return;
     }
+
+    setIsSubmitting(true);
     
-    // In a real app, this would be an API call to create the project
-    // For now, we'll just simulate success and redirect
-    
-    // Redirect to projects page after "creating" the project
-    router.push("/client/projects");
+    try {
+      const response = await fetch("/api/seo-metrics", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          name: formData.name,
+          domain: formData.domain,
+          description: formData.description,
+        }),
+      });
+
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.error || "Failed to create project");
+      }
+
+      toast({
+        title: "Success",
+        description: "Project created successfully",
+      });
+
+      router.push("/client/projects");
+    } catch (error: any) {
+      console.error("Error creating project:", error);
+      toast({
+        title: "Error",
+        description: error.message || "Failed to create project. Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -119,22 +147,6 @@ export default function NewProjectPage() {
               </div>
               
               <div>
-                <Label htmlFor="initialDomainAuthority">Current Domain Authority</Label>
-                <Input
-                  id="initialDomainAuthority"
-                  name="initialDomainAuthority"
-                  type="number"
-                  min="0"
-                  max="100"
-                  value={formData.initialDomainAuthority}
-                  onChange={handleChange}
-                  placeholder="0-100"
-                  className={errors.initialDomainAuthority ? "border-red-500" : ""}
-                />
-                {errors.initialDomainAuthority && <p className="text-red-500 text-sm mt-1">{errors.initialDomainAuthority}</p>}
-              </div>
-              
-              <div>
                 <Label htmlFor="description">Description (Optional)</Label>
                 <Textarea
                   id="description"
@@ -149,7 +161,9 @@ export default function NewProjectPage() {
             
             <div className="flex justify-end space-x-2">
               <Button type="button" variant="outline" onClick={() => router.back()}>Cancel</Button>
-              <Button type="submit">Create Project</Button>
+              <Button type="submit" disabled={isSubmitting}>
+                {isSubmitting ? "Creating..." : "Create Project"}
+              </Button>
             </div>
           </form>
         </CardContent>
