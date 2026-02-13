@@ -61,7 +61,7 @@ export async function POST(request: Request) {
     const auth = Buffer.from(`${username}:${password}`).toString("base64");
 
     const response = await fetch(
-      "https://api.dataforseo.com/v3/backlinks/summary/live",
+      `${process.env.NEXT_PUBLIC_API_BASE_URL}backlinks/summary/live`,
       {
         method: "POST",
         headers: {

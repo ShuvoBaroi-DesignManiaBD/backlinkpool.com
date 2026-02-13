@@ -18,8 +18,9 @@
 
 import type React from "react";
 
-import { useState } from "react";
+import { useState, useEffect, Suspense } from "react";
 import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Eye, EyeOff, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -45,15 +46,38 @@ import { motion } from "framer-motion";
  * @returns {JSX.Element} Login page component
  */
 export default function LoginPage() {
+  return (
+    <Suspense fallback={<div>Loading...</div>}>
+      <LoginContent />
+    </Suspense>
+  );
+}
+
+function LoginContent() {
   // Initialize hooks and state
   const { toast } = useToast();
   const { login } = useAuth();
+  const searchParams = useSearchParams();
   const [isLoading, setIsLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [formData, setFormData] = useState({
     email: "",
     password: "",
   });
+
+  useEffect(() => {
+    if (searchParams.get("verified") === "true") {
+      // Clear the query param to avoid showing the toast again on refresh (optional but good UX)
+      // For now just show toast
+      setTimeout(() => {
+        toast({
+          title: "Email verified",
+          description:
+            "Your email has been verified successfully. Please login.",
+        });
+      }, 500);
+    }
+  }, [searchParams, toast]);
 
   /**
    * Handles form input changes

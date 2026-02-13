@@ -1,4 +1,3 @@
-
 /**
  * Authentication Provider Component
  *
@@ -19,7 +18,7 @@ import type React from "react";
 import { createContext, useContext, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
-import { User as SupabaseUser } from "@supabase/supabase-js";
+import { User as SupabaseUser, SupabaseClient } from "@supabase/supabase-js";
 
 /**
  * User type definition
@@ -87,14 +86,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const router = useRouter();
-  const supabase = createClient();
+  const [supabase] = useState(() => createClient());
 
   // Check for existing user session on component mount
   useEffect(() => {
     const initializeAuth = async () => {
       try {
-        const { data: { session } } = await supabase.auth.getSession();
-        
+        const {
+          data: { session },
+        } = await supabase.auth.getSession();
+
         if (session?.user) {
           await fetchUserProfile(session.user);
         } else {
@@ -108,19 +109,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
 
       // Listen for auth changes
-      const { data: { subscription } } = supabase.auth.onAuthStateChange(
-        async (event, session) => {
-          if (session?.user) {
-             // Only fetch if user ID changed or we don't have a user yet
-             if (!user || user.id !== session.user.id) {
-               await fetchUserProfile(session.user);
-             }
-          } else {
-            setUser(null);
-            setIsLoading(false);
+      const {
+        data: { subscription },
+      } = supabase.auth.onAuthStateChange(async (event, session) => {
+        if (session?.user) {
+          // Only fetch if user ID changed or we don't have a user yet
+          if (!user || user.id !== session.user.id) {
+            await fetchUserProfile(session.user);
           }
+        } else {
+          setUser(null);
+          setIsLoading(false);
         }
-      );
+      });
 
       return () => {
         subscription.unsubscribe();
@@ -134,18 +135,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try {
       // First try to get profile from 'profiles' table
       const { data: profile, error } = await supabase
-        .from('profiles')
-        .select('*')
-        .eq('id', supabaseUser.id)
+        .from("profiles")
+        .select("*")
+        .eq("id", supabaseUser.id)
         .single();
 
       if (profile) {
         setUser({
           id: profile.id,
-          name: profile.full_name || supabaseUser.email?.split('@')[0] || 'User',
-          username: profile.username || supabaseUser.email?.split('@')[0],
-          email: supabaseUser.email || '',
-          role: (profile.role as User['role']) || 'client',
+          name:
+            profile.full_name || supabaseUser.email?.split("@")[0] || "User",
+          username: profile.username || supabaseUser.email?.split("@")[0],
+          email: supabaseUser.email || "",
+          role: (profile.role as User["role"]) || "client",
         });
       } else {
         // Fallback to metadata if profile doesn't exist yet (e.g. before trigger runs)
@@ -153,10 +155,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         const meta = supabaseUser.user_metadata;
         setUser({
           id: supabaseUser.id,
-          name: meta.full_name || supabaseUser.email?.split('@')[0] || 'User',
-          username: meta.username || supabaseUser.email?.split('@')[0],
-          email: supabaseUser.email || '',
-          role: (meta.role as User['role']) || 'client',
+          name: meta.full_name || supabaseUser.email?.split("@")[0] || "User",
+          username: meta.username || supabaseUser.email?.split("@")[0],
+          email: supabaseUser.email || "",
+          role: (meta.role as User["role"]) || "client",
         });
       }
     } catch (error) {
@@ -164,10 +166,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       // Fallback to minimal user info
       setUser({
         id: supabaseUser.id,
-        name: supabaseUser.email?.split('@')[0] || 'User',
-        username: supabaseUser.email?.split('@')[0],
-        email: supabaseUser.email || '',
-        role: (supabaseUser.user_metadata?.role as User['role']) || 'client',
+        name: supabaseUser.email?.split("@")[0] || "User",
+        username: supabaseUser.email?.split("@")[0],
+        email: supabaseUser.email || "",
+        role: (supabaseUser.user_metadata?.role as User["role"]) || "client",
       });
     } finally {
       setIsLoading(false);
@@ -191,15 +193,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (error) throw error;
 
       if (data.user) {
-         // fetchUserProfile will be triggered by onAuthStateChange, but we can also do it here to be sure before redirect
-         await fetchUserProfile(data.user);
-         
-         // Redirect based on role (need to get it from profile or metadata)
-         // We can access user state but it might not be updated yet due to closure
-         // So we use the fetched data or metadata
-         const role = data.user.user_metadata?.role || 'client';
-         
-         switch (role) {
+        // fetchUserProfile will be triggered by onAuthStateChange, but we can also do it here to be sure before redirect
+        await fetchUserProfile(data.user);
+
+        // Redirect based on role (need to get it from profile or metadata)
+        // We can access user state but it might not be updated yet due to closure
+        // So we use the fetched data or metadata
+        const role = data.user.user_metadata?.role || "client";
+
+        switch (role) {
           case "publisher":
             router.push("/publisher/dashboard");
             break;
@@ -232,7 +234,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const register = async (data: RegisterData) => {
     setIsLoading(true);
     const { name, email, password, role, ...otherData } = data;
-    
+
     try {
       console.log("Registering user:", email, role);
       const { data: authData, error } = await supabase.auth.signUp({
@@ -258,13 +260,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       // Note: If email confirmation is enabled, data.user might be returned but session null
       // In that case, we should probably tell the user to check their email.
       // For now, we assume auto-confirm or we handle the session if it exists.
-      
+
       if (authData.session) {
-         console.log("Session exists, auto-logging in");
-         // Auto-login happened
-         await fetchUserProfile(authData.user!);
-         
-         switch (role) {
+        console.log("Session exists, auto-logging in");
+        // Auto-login happened
+        await fetchUserProfile(authData.user!);
+
+        switch (role) {
           case "publisher":
             router.push("/publisher/dashboard");
             break;
@@ -278,20 +280,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             router.push("/admin/dashboard");
             break;
           default:
-             router.push("/dashboard");
+            router.push("/dashboard");
         }
       } else {
         console.log("No session, email confirmation likely required");
         // Email confirmation required
-        // You might want to show a toast or redirect to a "check email" page
-        // For this implementation, we'll just let the caller handle the UI feedback (e.g. "Check your email")
-        // but we won't redirect to dashboard yet.
-        // We throw a special error or just return so the caller knows to show a message
-        // But the caller expects void. 
-        // We can just let it finish successfully, and the UI will show "Registration successful".
-        // But we should probably navigate to login or show a specific message.
+        // Redirect to verification page
+        router.push(`/verify-email?email=${encodeURIComponent(email)}`);
       }
-
     } catch (error) {
       console.error("Registration failed:", error);
       throw error;
@@ -327,6 +323,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         login,
         register,
         logout,
+        supabase,
       }}
     >
       {children}

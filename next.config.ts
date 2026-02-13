@@ -46,7 +46,12 @@ const nextConfig: NextConfig = {
   async rewrites() {
     return {
       beforeFiles: [],
-      afterFiles: [],
+      afterFiles: [
+        {
+          source: "/supabase-proxy/:path*",
+          destination: `${process.env.NEXT_PUBLIC_SUPABASE_URL}/:path*`,
+        },
+      ],
       fallback: [
         // Catch unmatched routes with not-found query parameter
         {

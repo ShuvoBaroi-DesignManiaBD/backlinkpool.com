@@ -68,15 +68,14 @@ export default function Home() {
               >
                 <div className="relative w-full max-w-[500px] aspect-video rounded-xl overflow-hidden border bg-background shadow-xl">
                   <Image
-                    src="https://images.unsplash.com/photo-1460925895917-afdab827c52f?q=80&w=1000"
+                    src="/backlink-dashboard.jpg"
                     alt="Backlink marketplace dashboard"
                     width={500}
                     height={500}
                     className="absolute inset-0 w-full h-full object-cover"
                     onError={(e) => {
                       // @ts-ignore
-                      e.target.src =
-                        "https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?q=80&w=1000";
+                      e.target.src = "/placeholder.jpg";
                     }}
                   />
                   <div className="absolute inset-0 bg-gradient-to-r from-blue-500/30 to-purple-500/30"></div>
@@ -444,28 +443,22 @@ export default function Home() {
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
               {[
                 {
-                  image:
-                    "https://images.unsplash.com/photo-1551288049-bebda4e38f71?q=80&w=800",
-                  fallback:
-                    "https://images.unsplash.com/photo-1460925895917-afdab827c52f?q=80&w=800",
+                  image: "/case-study-1.jpg",
+                  fallback: "/backlink-dashboard.jpg",
                   title: "Tech Startup Growth",
                   description:
                     "A tech startup increased organic traffic by 156% in 6 months using our backlink marketplace.",
                 },
                 {
-                  image:
-                    "https://images.unsplash.com/photo-1543286386-713bdd548da4?q=80&w=800",
-                  fallback:
-                    "https://images.unsplash.com/photo-1551288049-bebda4e38f71?q=80&w=800",
+                  image: "/case-study-2.jpg",
+                  fallback: "/case-study-1.jpg",
                   title: "Publisher Success",
                   description:
                     "How a niche blog generated $5,000 monthly passive income through our platform.",
                 },
                 {
-                  image:
-                    "https://images.unsplash.com/photo-1486312338219-ce68d2c6f44d?q=80&w=800",
-                  fallback:
-                    "https://images.unsplash.com/photo-1488190211105-8b0e65b80b4e?q=80&w=800",
+                  image: "/case-study-3.jpg",
+                  fallback: "/case-study-3.jpg",
                   title: "Writer Opportunities",
                   description:
                     "How freelance writers earn consistent income creating content for backlink orders.",

@@ -39,6 +39,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "./ui/dropdown-menu";
+import Image from "next/image";
 
 /**
  * Generates a random vibrant color for user avatars
@@ -95,8 +96,12 @@ export function Header() {
         {/* Logo on the left */}
         <div className="flex items-center">
           <Link href="/" className="flex items-center gap-2 font-bold text-xl">
-            <Globe className="h-6 w-6" />
-            <span>Backlink Marketplace</span>
+            <Image
+              src="/images/logo_black.svg"
+              alt="Backlink Marketplace"
+              width={250}
+              height={32}
+            />
           </Link>
         </div>
 
