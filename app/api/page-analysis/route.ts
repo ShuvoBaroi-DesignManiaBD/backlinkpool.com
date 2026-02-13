@@ -31,6 +31,8 @@ async function dfseoPost(endpoint: string, bodyArray: any[]) {
     headers: {
       Authorization: basicAuthHeader(),
       "Content-Type": "application/json",
+      'Access-Control-Allow-Origin': '*',
+      'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
     },
     body: JSON.stringify(bodyArray),
   });
