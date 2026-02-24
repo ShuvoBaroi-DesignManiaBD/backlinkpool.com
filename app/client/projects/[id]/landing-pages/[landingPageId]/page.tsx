@@ -14,6 +14,10 @@ import {
   AlertTriangle,
   CheckCircle,
   XCircle,
+  MoreHorizontal,
+  ShoppingCart,
+  Info,
+  Check,
 } from "lucide-react";
 import { toast } from "sonner";
 import { createClient } from "@/lib/supabase/client";
@@ -28,6 +32,19 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from "@/components/ui/accordion";
 import {
   Table,
   TableBody,
@@ -362,6 +379,7 @@ export default function LandingPageDetails() {
                       <TableHead>Organic ETV</TableHead>
                       <TableHead>Spam Score</TableHead>
                       <TableHead>Rank</TableHead>
+                      <TableHead className="text-right">Actions</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -389,6 +407,199 @@ export default function LandingPageDetails() {
                           ) : "N/A"}
                         </TableCell>
                         <TableCell>{item.rank || "N/A"}</TableCell>
+                        <TableCell className="text-right">
+                          <div className="flex items-center justify-end gap-2">
+                            <Button size="sm" className="bg-primary hover:bg-primary/90 text-primary-foreground" asChild>
+                              <Link href={`/client/orders/create?domain=${item.domain}&price=42&type=article-posting&projectId=${projectId}`}>
+                                Buy Post
+                              </Link>
+                            </Button>
+                            
+                            <Dialog>
+                              <DialogTrigger asChild>
+                                <Button variant="ghost" size="icon" className="h-8 w-8 rounded-full bg-primary/10 text-primary hover:bg-primary/20">
+                                  <MoreHorizontal className="h-4 w-4" />
+                                </Button>
+                              </DialogTrigger>
+                              <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
+                                <DialogHeader>
+                                  <DialogTitle>Available products</DialogTitle>
+                                </DialogHeader>
+                                
+                                <div className="mt-4">
+                                  <Tabs defaultValue="article-posting" className="w-full">
+                                    <TabsList className="w-auto inline-flex h-auto p-0 bg-transparent border-b rounded-none gap-6">
+                                      <TabsTrigger 
+                                        value="article-posting"
+                                        className="data-[state=active]:bg-white data-[state=active]:text-primary data-[state=active]:border-b-2 data-[state=active]:border-primary data-[state=active]:shadow-none rounded-none px-4 py-2 h-auto bg-transparent border-b-2 border-transparent"
+                                      >
+                                        <div className="flex items-center gap-2">
+                                          <Info className="h-4 w-4" />
+                                          <span>Article Posting $42.00</span>
+                                        </div>
+                                      </TabsTrigger>
+                                      <TabsTrigger 
+                                        value="link-insertion"
+                                        className="data-[state=active]:bg-white data-[state=active]:text-primary data-[state=active]:border-b-2 data-[state=active]:border-primary data-[state=active]:shadow-none rounded-none px-4 py-2 h-auto bg-transparent border-b-2 border-transparent"
+                                      >
+                                        <div className="flex items-center gap-2">
+                                          <Info className="h-4 w-4" />
+                                          <span>Link Insertion $72.00</span>
+                                        </div>
+                                      </TabsTrigger>
+                                    </TabsList>
+
+                                    <TabsContent value="article-posting" className="mt-6 space-y-6">
+                                      {/* Standard Option */}
+                                      <div className="border rounded-lg p-6 space-y-4">
+                                        <div className="flex justify-between items-start">
+                                          <div>
+                                            <h3 className="font-semibold text-lg">Article Posting</h3>
+                                            <div className="flex items-baseline gap-4 mt-1">
+                                              <span className="text-2xl font-bold">$42.00</span>
+                                              <span className="text-sm text-muted-foreground">Content placement</span>
+                                              <span className="text-2xl font-bold ml-4">$45.00</span>
+                                              <span className="text-sm text-muted-foreground">Writing & placement</span>
+                                            </div>
+                                            <div className="flex gap-2 mt-3">
+                                              <Badge variant="outline" className="text-primary border-primary/20 bg-primary/5 hover:bg-primary/10 cursor-pointer">
+                                                {item.domain}/improve-emp... <ExternalLink className="h-3 w-3 ml-1" />
+                                              </Badge>
+                                              <Badge variant="outline" className="text-primary border-primary/20 bg-primary/5 hover:bg-primary/10 cursor-pointer">
+                                                {item.domain}/oilstainlab... <ExternalLink className="h-3 w-3 ml-1" />
+                                              </Badge>
+                                            </div>
+                                          </div>
+                                          <div className="flex gap-2">
+                                            <Button className="bg-primary hover:bg-primary/90" asChild>
+                                              <Link href={`/client/orders/create?domain=${item.domain}&price=42&type=article-posting&projectId=${projectId}`}>
+                                                Buy Post
+                                              </Link>
+                                            </Button>
+                                            <Button variant="outline" size="icon" className="text-primary border-primary hover:bg-primary/5">
+                                              <ShoppingCart className="h-4 w-4" />
+                                            </Button>
+                                          </div>
+                                        </div>
+                                        
+                                        <div className="flex flex-wrap gap-2 text-xs">
+                                          <span className="bg-gray-100 px-2 py-1 rounded">Min words: 500 words</span>
+                                          <span className="bg-gray-100 px-2 py-1 rounded">Max links 3</span>
+                                          <span className="bg-green-100 text-green-800 px-2 py-1 rounded">Link attribution type: Dofollow</span>
+                                          <span className="bg-green-100 text-green-800 px-2 py-1 rounded">Marked &quot;Sponsored by&quot; No</span>
+                                        </div>
+                                        
+                                        <Accordion type="single" collapsible className="w-full">
+                                          <AccordionItem value="requirements" className="border-none">
+                                            <AccordionTrigger className="text-sm text-muted-foreground hover:no-underline py-2 justify-start gap-1">
+                                              Requirements
+                                            </AccordionTrigger>
+                                            <AccordionContent className="text-sm text-muted-foreground">
+                                              <p className="font-medium mb-1">Platform requirements:</p>
+                                              <p>All articles must be 100% unique and not less than 500 words. (no duplicate contents)</p>
+                                            </AccordionContent>
+                                          </AccordionItem>
+                                        </Accordion>
+                                      </div>
+
+                                      {/* PRO Option */}
+                                      <div className="border rounded-lg p-6 space-y-4 bg-gray-50/50">
+                                        <div className="flex justify-between items-start">
+                                          <div>
+                                            <div className="flex items-center gap-2">
+                                              <h3 className="font-semibold text-lg">Article Posting</h3>
+                                              <Badge className="bg-green-100 text-green-800 border-green-200 hover:bg-green-100">PRO</Badge>
+                                              <Info className="h-3 w-3 text-muted-foreground" />
+                                            </div>
+                                            <div className="flex items-baseline gap-4 mt-1">
+                                              <span className="text-2xl font-bold">$115.49</span>
+                                              <span className="text-sm text-muted-foreground">Content placement</span>
+                                            </div>
+                                          </div>
+                                          <div className="flex gap-2">
+                                            <Button className="bg-primary hover:bg-primary/90" asChild>
+                                              <Link href={`/client/orders/create?domain=${item.domain}&price=115.49&type=article-posting&projectId=${projectId}`}>
+                                                Buy Post
+                                              </Link>
+                                            </Button>
+                                            <Button variant="outline" size="icon" className="text-primary border-primary hover:bg-primary/5">
+                                              <ShoppingCart className="h-4 w-4" />
+                                            </Button>
+                                          </div>
+                                        </div>
+                                        
+                                        <div className="flex flex-wrap gap-2 text-xs">
+                                          <span className="bg-gray-100 px-2 py-1 rounded">Min words: 500 words</span>
+                                          <span className="bg-gray-100 px-2 py-1 rounded">Max links 1</span>
+                                          <span className="bg-green-100 text-green-800 px-2 py-1 rounded">Link attribution type: Dofollow</span>
+                                          <span className="bg-green-100 text-green-800 px-2 py-1 rounded">Marked &quot;Sponsored by&quot; No</span>
+                                        </div>
+                                        
+                                        <Accordion type="single" collapsible className="w-full">
+                                          <AccordionItem value="requirements" className="border-none">
+                                            <AccordionTrigger className="text-sm text-muted-foreground hover:no-underline py-2 justify-start gap-1">
+                                              Requirements
+                                            </AccordionTrigger>
+                                            <AccordionContent className="text-sm text-muted-foreground">
+                                              <p className="font-medium mb-1">Platform requirements:</p>
+                                              <p>All articles must be 100% unique and not less than 500 words. (no duplicate contents)</p>
+                                            </AccordionContent>
+                                          </AccordionItem>
+                                        </Accordion>
+                                      </div>
+                                    </TabsContent>
+
+                                    <TabsContent value="link-insertion" className="mt-6">
+                                      <div className="border rounded-lg p-6 space-y-4">
+                                        <div className="flex justify-between items-start">
+                                          <div>
+                                            <h3 className="font-semibold text-lg">Link Insertion</h3>
+                                            <div className="flex items-baseline gap-4 mt-1">
+                                              <span className="text-2xl font-bold">$72.00</span>
+                                              <span className="text-sm text-muted-foreground">Link Insertion</span>
+                                            </div>
+                                            <div className="flex gap-2 mt-3">
+                                              <Badge variant="outline" className="text-primary border-primary/20 bg-primary/5 hover:bg-primary/10 cursor-pointer">
+                                                {item.domain}/author/shab... <ExternalLink className="h-3 w-3 ml-1" />
+                                              </Badge>
+                                            </div>
+                                          </div>
+                                          <div className="flex gap-2">
+                                            <Button className="bg-primary hover:bg-primary/90" asChild>
+                                              <Link href={`/client/orders/create?domain=${item.domain}&price=72&type=link-insertion&projectId=${projectId}`}>
+                                                Buy Link Insertion
+                                              </Link>
+                                            </Button>
+                                            <Button variant="outline" size="icon" className="text-primary border-primary hover:bg-primary/5">
+                                              <ShoppingCart className="h-4 w-4" />
+                                            </Button>
+                                          </div>
+                                        </div>
+                                        
+                                        <div className="flex flex-wrap gap-2 text-xs">
+                                          <span className="bg-green-100 text-green-800 px-2 py-1 rounded">Link attribution type: Dofollow</span>
+                                          <span className="bg-green-100 text-green-800 px-2 py-1 rounded">Marked &quot;Sponsored by&quot; No</span>
+                                        </div>
+                                        
+                                        <Accordion type="single" collapsible className="w-full">
+                                          <AccordionItem value="requirements" className="border-none">
+                                            <AccordionTrigger className="text-sm text-muted-foreground hover:no-underline py-2 justify-start gap-1">
+                                              Requirements
+                                            </AccordionTrigger>
+                                            <AccordionContent className="text-sm text-muted-foreground">
+                                              <p className="font-medium mb-1">Platform requirements:</p>
+                                              <p>All articles must be 100% unique and not less than 500 words. (no duplicate contents)</p>
+                                            </AccordionContent>
+                                          </AccordionItem>
+                                        </Accordion>
+                                      </div>
+                                    </TabsContent>
+                                  </Tabs>
+                                </div>
+                              </DialogContent>
+                            </Dialog>
+                          </div>
+                        </TableCell>
                       </TableRow>
                     ))}
                   </TableBody>

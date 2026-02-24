@@ -35,6 +35,7 @@ export type User = {
   username?: string; // Optional username property
   email: string;
   role: "publisher" | "client" | "writer" | "admin";
+  balance?: number;
 };
 
 export type RegisterData = {
@@ -148,6 +149,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           username: profile.username || supabaseUser.email?.split("@")[0],
           email: supabaseUser.email || "",
           role: (profile.role as User["role"]) || "client",
+          balance: profile.balance || 0,
         });
       } else {
         // Fallback to metadata if profile doesn't exist yet (e.g. before trigger runs)
@@ -170,6 +172,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         username: supabaseUser.email?.split("@")[0],
         email: supabaseUser.email || "",
         role: (supabaseUser.user_metadata?.role as User["role"]) || "client",
+        balance: 0,
       });
     } finally {
       setIsLoading(false);
