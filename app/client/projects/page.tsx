@@ -212,7 +212,7 @@ export default function ClientProjectsPage() {
                       </TableCell>
                       <TableCell className="text-right">
                         <Button size="sm" asChild>
-                          <Link href={`/client/projects/${project.id}`}>
+                          <Link href={`/client/projects/${project.id || ''}`}>
                             View Details <ArrowRight className="ml-1 h-3 w-3" />
                           </Link>
                         </Button>

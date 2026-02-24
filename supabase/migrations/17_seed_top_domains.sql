@@ -1,0 +1,26 @@
+insert into top_domains (domain, category_code, organic_etv, spam_score, rank) values
+('arcgis.com', 13418, 19339765.174672373, 19, 695),
+('meta.com', 13418, 13597816.611650212, 11, 592),
+('squarespace.com', 13418, 11263677.153468294, 9, 712),
+('gisgeography.com', 13418, 10732463.019059017, 13, 391),
+('whatsapp.com', 13418, 8951487.909156049, 3, 915),
+('mapsofworld.com', 13418, 7644795.524816893, 21, 439),
+('cloudflare.com', 13418, 6441267.088842608, 13, 720),
+('zapier.com', 13418, 6357395.625864847, 19, 554),
+('wallpapercave.com', 13418, 6205990.841746204, 21, 558),
+('wix.com', 13418, 6201661.563682828, 19, 704),
+('wallpapers.com', 13418, 4940388.91622146, 31, 559),
+('fcc.gov', 13418, 4717019.31918725, 9, 698),
+('security.org', 13418, 4405574.724499915, 22, 412),
+('godaddy.com', 13418, 3719573.947936274, 17, 647),
+('simplemaps.com', 13418, 3596429.704068022, 7, 567),
+('namecheap.com', 13418, 3470813.9452758506, 17, 589),
+('mapchart.net', 13418, 3364357.6405202933, 27, 350),
+('androidpolice.com', 13418, 3040281.2988074347, 24, 518),
+('felt.com', 13418, 2906079.670950299, 38, 343),
+('esri.com', 13418, 2887141.217419535, 27, 623)
+on conflict (domain, category_code) do update set
+  organic_etv = excluded.organic_etv,
+  spam_score = excluded.spam_score,
+  rank = excluded.rank,
+  updated_at = now();

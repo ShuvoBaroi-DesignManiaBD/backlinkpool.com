@@ -90,6 +90,7 @@ export default function ProjectDetailsPage() {
   const params = useParams();
   const router = useRouter();
   const projectId = params.id as string;
+  console.log("ProjectDetailsPage mounted, projectId:", projectId);
   const [project, setProject] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [landingPages, setLandingPages] = useState<LandingPage[]>([]);

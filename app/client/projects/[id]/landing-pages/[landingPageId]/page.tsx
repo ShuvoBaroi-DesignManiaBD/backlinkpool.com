@@ -27,6 +27,22 @@ import {
 } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 
 export default function LandingPageDetails() {
   const params = useParams();
@@ -37,6 +53,39 @@ export default function LandingPageDetails() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const supabase = createClient();
+
+  // Backlink Suggestions State
+  const [suggestions, setSuggestions] = useState<any[]>([]);
+  const [loadingSuggestions, setLoadingSuggestions] = useState(false);
+  const [categoryCode, setCategoryCode] = useState("13418"); // Default: Business & Industrial
+  
+  // Pagination State
+  const [currentPage, setCurrentPage] = useState(1);
+  const itemsPerPage = 10;
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [suggestions]);
+
+  const totalPages = Math.ceil(suggestions.length / itemsPerPage);
+  const paginatedSuggestions = suggestions.slice(
+    (currentPage - 1) * itemsPerPage,
+    currentPage * itemsPerPage
+  );
+
+  const formatEtv = (num: number) => {
+    if (num === null || num === undefined) return "N/A";
+    return new Intl.NumberFormat('en-US', {
+      notation: "compact",
+      maximumFractionDigits: 1
+    }).format(num);
+  };
+
+  const getSpamScoreColor = (score: number) => {
+    if (score <= 30) return "bg-green-100 text-green-800 border-green-200 hover:bg-green-100"; // Good
+    if (score <= 60) return "bg-orange-100 text-orange-800 border-orange-200 hover:bg-orange-100"; // Medium
+    return "bg-red-100 text-red-800 border-red-200 hover:bg-red-100"; // Bad
+  };
 
   const fetchPageDetails = async () => {
     try {
@@ -58,6 +107,41 @@ export default function LandingPageDetails() {
   useEffect(() => {
     if (landingPageId) fetchPageDetails();
   }, [landingPageId]);
+
+  const fetchSuggestions = async () => {
+    try {
+      setLoadingSuggestions(true);
+      const now = new Date();
+      const oneMonthAgo = new Date();
+      oneMonthAgo.setMonth(now.getMonth() - 1);
+      
+      const formatDate = (date: Date) => date.toISOString().split('T')[0];
+
+      const response = await fetch("/api/top-websites", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          category_code: parseInt(categoryCode),
+          first_date: formatDate(oneMonthAgo),
+          second_date: formatDate(now),
+          topN: 20
+        }),
+      });
+
+      if (!response.ok) throw new Error("Failed to fetch suggestions");
+      const data = await response.json();
+      setSuggestions(data.domains || []);
+    } catch (error) {
+      console.error("Error fetching suggestions:", error);
+      toast.error("Failed to load backlink suggestions");
+    } finally {
+      setLoadingSuggestions(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchSuggestions();
+  }, [categoryCode]);
 
   const handleRefreshAnalysis = async () => {
     if (!page) return;
@@ -231,179 +315,295 @@ export default function LandingPageDetails() {
         </Card>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        <Card>
-          <CardHeader>
-            <CardTitle>On-Page SEO Details</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-6">
-            <div className="grid gap-2">
-              <div className="flex items-center gap-2 font-medium">
-                <Search className="h-4 w-4 text-blue-500" /> Title Tag
-              </div>
-              <div className="bg-muted/50 p-3 rounded-md text-sm">
-                {page.title_tag || (
-                  <span className="text-muted-foreground italic">
-                    No title tag
-                  </span>
-                )}
-              </div>
-            </div>
-            <Separator />
-            <div className="grid gap-2">
-              <div className="flex items-center gap-2 font-medium">
-                <FileText className="h-4 w-4 text-green-500" /> Meta Description
-              </div>
-              <div className="bg-muted/50 p-3 rounded-md text-sm">
-                {page.meta_description || (
-                  <span className="text-muted-foreground italic">
-                    No meta description
-                  </span>
-                )}
-              </div>
-            </div>
-            <Separator />
-            <div className="grid gap-2">
-              <div className="flex items-center gap-2 font-medium">
-                <span className="bg-primary/10 text-primary px-1.5 rounded text-xs font-bold">
-                  H1
-                </span>{" "}
-                H1 Heading
-              </div>
-              <div className="bg-muted/50 p-3 rounded-md text-sm">
-                {page.h1_tag || (
-                  <span className="text-muted-foreground italic">
-                    No H1 tag
-                  </span>
-                )}
-              </div>
-            </div>
-          </CardContent>
-        </Card>
+      <Tabs defaultValue="suggestions" className="w-full">
+        <TabsList className="grid w-full grid-cols-3">
+          <TabsTrigger value="suggestions">Backlink Suggestions</TabsTrigger>
+          <TabsTrigger value="seo">SEO Details</TabsTrigger>
+          <TabsTrigger value="health">Health</TabsTrigger>
+        </TabsList>
 
-        <Card>
-          <CardHeader>
-            <CardTitle>Health Checks & Metrics</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="grid grid-cols-2 gap-4">
-              <div className="p-4 bg-muted/30 rounded-lg text-center">
-                <div className="text-2xl font-bold text-blue-600">
-                  {page.internal_links_count || 0}
+        <TabsContent value="suggestions">
+          <Card>
+            <CardHeader>
+              <div className="flex items-center justify-between">
+                <div>
+                    <CardTitle>Top Websites</CardTitle>
+                    <CardDescription>
+                        Explore top domains based on your category
+                    </CardDescription>
                 </div>
-                <div className="text-sm text-muted-foreground">
-                  Internal Links
+                <div className="w-[200px]">
+                  <Select value={categoryCode} onValueChange={setCategoryCode}>
+                    <SelectTrigger>
+                      <SelectValue placeholder="Select Category" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="13418">Business & Industrial</SelectItem>
+                      <SelectItem value="13419">Internet & Telecom</SelectItem>
+                      <SelectItem value="13420">Computers & Electronics</SelectItem>
+                      <SelectItem value="13421">Arts & Entertainment</SelectItem>
+                      <SelectItem value="13422">Finance</SelectItem>
+                      <SelectItem value="13423">Health</SelectItem>
+                      <SelectItem value="13424">Shopping</SelectItem>
+                    </SelectContent>
+                  </Select>
                 </div>
               </div>
-              <div className="p-4 bg-muted/30 rounded-lg text-center">
-                <div className="text-2xl font-bold text-purple-600">
-                  {page.external_links_count || 0}
+            </CardHeader>
+            <CardContent>
+              {loadingSuggestions ? (
+                <div className="text-center py-8 text-muted-foreground">Loading suggestions...</div>
+              ) : suggestions.length > 0 ? (
+                <>
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Domain</TableHead>
+                      <TableHead>Organic ETV</TableHead>
+                      <TableHead>Spam Score</TableHead>
+                      <TableHead>Rank</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {paginatedSuggestions.map((item, index) => (
+                      <TableRow key={index}>
+                        <TableCell className="font-medium">
+                          <a 
+                            href={`https://${item.domain}`} 
+                            target="_blank" 
+                            rel="noopener noreferrer"
+                            className="flex items-center hover:underline text-blue-600"
+                          >
+                            {item.domain} <ExternalLink className="h-3 w-3 ml-1" />
+                          </a>
+                        </TableCell>
+                        <TableCell>{formatEtv(item.organic_etv)}</TableCell>
+                        <TableCell>
+                          {item.spam_score !== null ? (
+                             <Badge 
+                               variant="outline" 
+                               className={getSpamScoreColor(item.spam_score)}
+                             >
+                               {item.spam_score}
+                             </Badge>
+                          ) : "N/A"}
+                        </TableCell>
+                        <TableCell>{item.rank || "N/A"}</TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+                
+                {/* Pagination Controls */}
+                {suggestions.length > itemsPerPage && (
+                  <div className="flex items-center justify-end space-x-2 py-4">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                      disabled={currentPage === 1}
+                    >
+                      Previous
+                    </Button>
+                    <div className="text-sm text-muted-foreground">
+                      Page {currentPage} of {totalPages}
+                    </div>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                      disabled={currentPage === totalPages}
+                    >
+                      Next
+                    </Button>
+                  </div>
+                )}
+                </>
+              ) : (
+                <div className="text-center py-8 text-muted-foreground">
+                  No suggestions found. Try changing the category.
                 </div>
-                <div className="text-sm text-muted-foreground">
-                  External Links
-                </div>
-              </div>
-            </div>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
 
-            <Separator className="my-2" />
+        <TabsContent value="seo">
+          <Card>
+            <CardHeader>
+              <CardTitle>On-Page SEO Details</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-6">
+              <div className="grid gap-2">
+                <div className="flex items-center gap-2 font-medium">
+                  <Search className="h-4 w-4 text-blue-500" /> Title Tag
+                </div>
+                <div className="bg-muted/50 p-3 rounded-md text-sm">
+                  {page.title_tag || (
+                    <span className="text-muted-foreground italic">
+                      No title tag
+                    </span>
+                  )}
+                </div>
+              </div>
+              <Separator />
+              <div className="grid gap-2">
+                <div className="flex items-center gap-2 font-medium">
+                  <FileText className="h-4 w-4 text-green-500" /> Meta Description
+                </div>
+                <div className="bg-muted/50 p-3 rounded-md text-sm">
+                  {page.meta_description || (
+                    <span className="text-muted-foreground italic">
+                      No meta description
+                    </span>
+                  )}
+                </div>
+              </div>
+              <Separator />
+              <div className="grid gap-2">
+                <div className="flex items-center gap-2 font-medium">
+                  <span className="bg-primary/10 text-primary px-1.5 rounded text-xs font-bold">
+                    H1
+                  </span>{" "}
+                  H1 Heading
+                </div>
+                <div className="bg-muted/50 p-3 rounded-md text-sm">
+                  {page.h1_tag || (
+                    <span className="text-muted-foreground italic">
+                      No H1 tag
+                    </span>
+                  )}
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
 
-            <div className="space-y-3">
-              <div className="flex items-center justify-between">
-                <span className="text-sm font-medium">Broken Links</span>
-                {page.broken_links ? (
-                  <Badge
-                    variant="destructive"
-                    className="flex items-center gap-1"
-                  >
-                    <AlertTriangle className="h-3 w-3" /> Found
-                  </Badge>
-                ) : (
-                  <Badge
-                    variant="outline"
-                    className="text-green-600 border-green-200 bg-green-50 flex items-center gap-1"
-                  >
-                    <CheckCircle className="h-3 w-3" /> Passed
-                  </Badge>
-                )}
+        <TabsContent value="health">
+          <Card>
+            <CardHeader>
+              <CardTitle>Health Checks & Metrics</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="grid grid-cols-2 gap-4">
+                <div className="p-4 bg-muted/30 rounded-lg text-center">
+                  <div className="text-2xl font-bold text-blue-600">
+                    {page.internal_links_count || 0}
+                  </div>
+                  <div className="text-sm text-muted-foreground">
+                    Internal Links
+                  </div>
+                </div>
+                <div className="p-4 bg-muted/30 rounded-lg text-center">
+                  <div className="text-2xl font-bold text-purple-600">
+                    {page.external_links_count || 0}
+                  </div>
+                  <div className="text-sm text-muted-foreground">
+                    External Links
+                  </div>
+                </div>
               </div>
-              <div className="flex items-center justify-between">
-                <span className="text-sm font-medium">Broken Resources</span>
-                {page.broken_resources ? (
-                  <Badge
-                    variant="destructive"
-                    className="flex items-center gap-1"
-                  >
-                    <AlertTriangle className="h-3 w-3" /> Found
-                  </Badge>
-                ) : (
-                  <Badge
-                    variant="outline"
-                    className="text-green-600 border-green-200 bg-green-50 flex items-center gap-1"
-                  >
-                    <CheckCircle className="h-3 w-3" /> Passed
-                  </Badge>
-                )}
+
+              <Separator className="my-2" />
+
+              <div className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-sm font-medium">Broken Links</span>
+                  {page.broken_links ? (
+                    <Badge
+                      variant="destructive"
+                      className="flex items-center gap-1"
+                    >
+                      <AlertTriangle className="h-3 w-3" /> Found
+                    </Badge>
+                  ) : (
+                    <Badge
+                      variant="outline"
+                      className="text-green-600 border-green-200 bg-green-50 flex items-center gap-1"
+                    >
+                      <CheckCircle className="h-3 w-3" /> Passed
+                    </Badge>
+                  )}
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-sm font-medium">Broken Resources</span>
+                  {page.broken_resources ? (
+                    <Badge
+                      variant="destructive"
+                      className="flex items-center gap-1"
+                    >
+                      <AlertTriangle className="h-3 w-3" /> Found
+                    </Badge>
+                  ) : (
+                    <Badge
+                      variant="outline"
+                      className="text-green-600 border-green-200 bg-green-50 flex items-center gap-1"
+                    >
+                      <CheckCircle className="h-3 w-3" /> Passed
+                    </Badge>
+                  )}
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-sm font-medium">Duplicate Title</span>
+                  {page.duplicate_title ? (
+                    <Badge
+                      variant="destructive"
+                      className="flex items-center gap-1"
+                    >
+                      <AlertTriangle className="h-3 w-3" /> Found
+                    </Badge>
+                  ) : (
+                    <Badge
+                      variant="outline"
+                      className="text-green-600 border-green-200 bg-green-50 flex items-center gap-1"
+                    >
+                      <CheckCircle className="h-3 w-3" /> Passed
+                    </Badge>
+                  )}
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-sm font-medium">
+                    Duplicate Description
+                  </span>
+                  {page.duplicate_description ? (
+                    <Badge
+                      variant="destructive"
+                      className="flex items-center gap-1"
+                    >
+                      <AlertTriangle className="h-3 w-3" /> Found
+                    </Badge>
+                  ) : (
+                    <Badge
+                      variant="outline"
+                      className="text-green-600 border-green-200 bg-green-50 flex items-center gap-1"
+                    >
+                      <CheckCircle className="h-3 w-3" /> Passed
+                    </Badge>
+                  )}
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-sm font-medium">Duplicate Content</span>
+                  {page.duplicate_content ? (
+                    <Badge
+                      variant="destructive"
+                      className="flex items-center gap-1"
+                    >
+                      <AlertTriangle className="h-3 w-3" /> Found
+                    </Badge>
+                  ) : (
+                    <Badge
+                      variant="outline"
+                      className="text-green-600 border-green-200 bg-green-50 flex items-center gap-1"
+                    >
+                      <CheckCircle className="h-3 w-3" /> Passed
+                    </Badge>
+                  )}
+                </div>
               </div>
-              <div className="flex items-center justify-between">
-                <span className="text-sm font-medium">Duplicate Title</span>
-                {page.duplicate_title ? (
-                  <Badge
-                    variant="destructive"
-                    className="flex items-center gap-1"
-                  >
-                    <AlertTriangle className="h-3 w-3" /> Found
-                  </Badge>
-                ) : (
-                  <Badge
-                    variant="outline"
-                    className="text-green-600 border-green-200 bg-green-50 flex items-center gap-1"
-                  >
-                    <CheckCircle className="h-3 w-3" /> Passed
-                  </Badge>
-                )}
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-sm font-medium">
-                  Duplicate Description
-                </span>
-                {page.duplicate_description ? (
-                  <Badge
-                    variant="destructive"
-                    className="flex items-center gap-1"
-                  >
-                    <AlertTriangle className="h-3 w-3" /> Found
-                  </Badge>
-                ) : (
-                  <Badge
-                    variant="outline"
-                    className="text-green-600 border-green-200 bg-green-50 flex items-center gap-1"
-                  >
-                    <CheckCircle className="h-3 w-3" /> Passed
-                  </Badge>
-                )}
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-sm font-medium">Duplicate Content</span>
-                {page.duplicate_content ? (
-                  <Badge
-                    variant="destructive"
-                    className="flex items-center gap-1"
-                  >
-                    <AlertTriangle className="h-3 w-3" /> Found
-                  </Badge>
-                ) : (
-                  <Badge
-                    variant="outline"
-                    className="text-green-600 border-green-200 bg-green-50 flex items-center gap-1"
-                  >
-                    <CheckCircle className="h-3 w-3" /> Passed
-                  </Badge>
-                )}
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
+            </CardContent>
+          </Card>
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }
