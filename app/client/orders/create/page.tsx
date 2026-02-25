@@ -14,7 +14,8 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
-import { AlertCircle, CheckCircle2, CreditCard, FileText, Globe, Info, PenTool, ShieldCheck, Wand2 } from "lucide-react";
+import { AlertCircle, CheckCircle2, CreditCard, FileText, Globe, Info, PenTool, ShieldCheck, Wand2, Eye, Maximize2, X } from "lucide-react";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { toast } from "sonner";
 import Link from "next/link";
@@ -45,6 +46,8 @@ function CreateOrderForm() {
   const [aiTitle, setAiTitle] = useState("");
   const [aiKeywords, setAiKeywords] = useState("");
   const [isGenerating, setIsGenerating] = useState(false);
+  const [isPreviewMode, setIsPreviewMode] = useState(false);
+  const [isFullScreenPreview, setIsFullScreenPreview] = useState(false);
   
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -140,17 +143,44 @@ function CreateOrderForm() {
 
     if (!hasEnoughBalance) {
         toast.error("Insufficient balance. Please top up.");
-        router.push("/client/wallet");
+        // router.push("/client/wallet"); // Don't redirect immediately so user sees the toast
+        setTimeout(() => router.push("/client/wallet"), 2000);
         return;
     }
 
     setIsSubmitting(true);
 
     try {
-      // 1. Create Order
-      const { data: orderData, error: orderError } = await supabase
-        .from("orders")
-        .insert({
+      console.log("Starting order submission...");
+      // 1. Look up domain_id from domains table
+      let domainId = null;
+      if (domain) {
+          console.log("Looking up domain ID for:", domain);
+          // Try to match domain exactly or with/without www
+          const cleanDomain = domain.replace(/^(https?:\/\/)?(www\.)?/, '').split('/')[0].toLowerCase();
+          console.log("Cleaned domain for lookup:", cleanDomain);
+          
+          const { data: domainData, error: domainError } = await supabase
+              .from('domains')
+              .select('id')
+              .eq('domain', cleanDomain) // Use eq instead of ilike for performance (uses index)
+              .maybeSingle();
+          
+          if (domainError) {
+              console.warn("Error looking up domain:", domainError);
+          }
+          
+          if (domainData) {
+              console.log("Found domain ID:", domainData.id);
+              domainId = domainData.id;
+          } else {
+              console.log("Domain not found in domains table:", cleanDomain);
+          }
+      }
+
+      // 2. Create Order
+      console.log("Creating order...");
+      const orderPayload = {
           client_id: user?.id,
           project_id: selectedProjectId,
           price: price,
@@ -161,29 +191,58 @@ function CreateOrderForm() {
           content_type: contentType === 'ai-generated' ? 'client-provided' : contentType,
           content: contentType === 'ai-generated' ? `<h1>${aiTitle}</h1><p><strong>Keywords:</strong> ${aiKeywords}</p>${content}` : content,
           requirements: requirements,
-          // website_id: ... we might need to find the website ID based on domain or just store domain for now
-          // For this demo, we'll skip website_id or assume it's looked up. 
-          // Since we don't have the website ID from params, we might need to look it up in 'websites' table or 'top_domains'
-        })
+          domain_id: domainId
+      };
+      console.log("Order payload:", orderPayload);
+
+      const { data: orderData, error: orderError } = await supabase
+        .from("orders")
+        .insert(orderPayload)
         .select()
         .single();
 
-      if (orderError) throw orderError;
+      if (orderError) {
+          console.error("Order creation failed:", orderError);
+          // Check for common error codes
+          if (orderError.code === 'PGRST204') { // Column not found
+             toast.error("Database schema mismatch. Please run migrations.");
+          } else {
+             toast.error(`Order creation failed: ${orderError.message}`);
+          }
+          throw orderError;
+      }
+      
+      console.log("Order created successfully:", orderData);
 
-      // 2. Deduct Balance (This should ideally be a stored procedure or transaction)
-      // We'll use the rpc call if we created the function, otherwise direct update (less secure but works for demo)
-      // Assuming we can update profile balance via RLS (which we shouldn't really, but for now...)
-      // Better to call the RPC function created in migration 18
-      
-      // const { error: balanceError } = await supabase.rpc('deduct_balance', {
-      //   user_id: user?.id,
-      //   amount: price
-      // });
-      
-      // Since I can't guarantee RPC exists without migration run confirmation (though I just wrote it),
-      // I'll try direct update as fallback or just assume RPC works.
-      // Let's try direct update first as it matches the "Client updates own profile" policy I saw earlier.
-      
+      // 3. Create Guest Post Record
+      console.log("Creating guest post record...");
+      const guestPostPayload = {
+            order_id: orderData.id,
+            prompt: aiPrompt || null,
+            article_title: aiTitle || null,
+            keywords: aiKeywords || null,
+            content: content || "",
+            ai_generated: contentType === 'ai-generated',
+            writer_id: (contentType === 'client-provided' && user?.id) ? user.id : null,
+            price: price
+      };
+      console.log("Guest post payload:", guestPostPayload);
+
+      const { error: guestPostError } = await supabase
+        .from("guest_posts")
+        .insert(guestPostPayload);
+
+      if (guestPostError) {
+          console.error("Error creating guest post:", guestPostError);
+          // Don't throw here to avoid full rollback if order was created? 
+          // Actually we should probably throw to show error, but maybe order creation is enough?
+          // Let's throw for now to be safe and debug.
+          throw guestPostError;
+      }
+      console.log("Guest post created successfully");
+
+      // 4. Deduct Balance (This should ideally be a stored procedure or transaction)
+      console.log("Deducting balance...");
       const { error: balanceError } = await supabase
         .from("profiles")
         .update({ balance: balance - price })
@@ -194,13 +253,14 @@ function CreateOrderForm() {
           // In real app, rollback order here
           toast.error("Order created but balance update failed. Please contact support.");
       } else {
+          console.log("Balance updated successfully");
           toast.success("Order placed successfully!");
           router.push("/client/orders");
       }
 
-    } catch (error) {
+    } catch (error: any) {
       console.error("Error creating order:", error);
-      toast.error("Failed to create order");
+      toast.error(`Failed to create order: ${error.message || "Unknown error"}`);
     } finally {
       setIsSubmitting(false);
     }
@@ -222,7 +282,7 @@ function CreateOrderForm() {
   }
 
   return (
-    <div className="container max-w-5xl py-8 space-y-8">
+    <div className="container space-y-8">
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-3xl font-bold tracking-tight">Create a task for <span className="text-primary">{domain}</span></h1>
@@ -305,13 +365,53 @@ function CreateOrderForm() {
                                     </AlertDescription>
                                 </Alert>
                                 <div className="space-y-2">
-                                    <Label>Article Content</Label>
-                                    <Textarea 
-                                        placeholder="Paste your article content here (HTML supported)..." 
-                                        className="min-h-[300px] font-mono text-sm"
-                                        value={content}
-                                        onChange={(e) => setContent(e.target.value)}
-                                    />
+                                    <div className="flex items-center justify-between">
+                                        <Label>Article Content</Label>
+                                        <div className="flex items-center gap-1">
+                                            <Button
+                                                variant="ghost"
+                                                size="sm"
+                                                className="h-8 w-8 p-0"
+                                                onClick={() => setIsPreviewMode(!isPreviewMode)}
+                                                title={isPreviewMode ? "Edit Mode" : "Preview Mode"}
+                                            >
+                                                {isPreviewMode ? <PenTool className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                                            </Button>
+                                            <Dialog open={isFullScreenPreview} onOpenChange={setIsFullScreenPreview}>
+                                                <DialogTrigger asChild>
+                                                    <Button
+                                                        variant="ghost"
+                                                        size="sm"
+                                                        className="h-8 w-8 p-0"
+                                                        title="Full Screen Preview"
+                                                    >
+                                                        <Maximize2 className="h-4 w-4" />
+                                                    </Button>
+                                                </DialogTrigger>
+                                                <DialogContent className="max-w-4xl h-[80vh] flex flex-col">
+                                                    <DialogHeader>
+                                                        <DialogTitle>Content Preview</DialogTitle>
+                                                    </DialogHeader>
+                                                    <div className="flex-1 overflow-auto border rounded-md p-4 article-content max-w-none">
+                                                        <div dangerouslySetInnerHTML={{ __html: content }} />
+                                                    </div>
+                                                </DialogContent>
+                                            </Dialog>
+                                        </div>
+                                    </div>
+                                    {isPreviewMode ? (
+                                        <div 
+                                            className="min-h-[300px] w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 overflow-auto article-content max-w-none"
+                                            dangerouslySetInnerHTML={{ __html: content }}
+                                        />
+                                    ) : (
+                                        <Textarea 
+                                            placeholder="Paste your article content here (HTML supported)..." 
+                                            className="min-h-[300px] font-mono text-sm"
+                                            value={content}
+                                            onChange={(e) => setContent(e.target.value)}
+                                        />
+                                    )}
                                     <div className="flex justify-between text-xs text-muted-foreground">
                                         <span>HTML supported</span>
                                         <span>{content.length} chars</span>
@@ -387,14 +487,54 @@ function CreateOrderForm() {
                                                         </div>
 
                                                         <div className="space-y-2">
-                                                            <Label htmlFor="ai-content">Content</Label>
-                                                            <Textarea 
-                                                                id="ai-content"
-                                                                value={content}
-                                                                onChange={(e) => setContent(e.target.value)}
-                                                                className="min-h-[300px] font-mono text-sm"
-                                                                placeholder="Generated content will appear here"
-                                                            />
+                                                            <div className="flex items-center justify-between">
+                                                                <Label htmlFor="ai-content">Content</Label>
+                                                                <div className="flex items-center gap-1">
+                                                                    <Button
+                                                                        variant="ghost"
+                                                                        size="sm"
+                                                                        className="h-8 w-8 p-0"
+                                                                        onClick={() => setIsPreviewMode(!isPreviewMode)}
+                                                                        title={isPreviewMode ? "Edit Mode" : "Preview Mode"}
+                                                                    >
+                                                                        {isPreviewMode ? <PenTool className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                                                                    </Button>
+                                                                    <Dialog>
+                                                                        <DialogTrigger asChild>
+                                                                            <Button
+                                                                                variant="ghost"
+                                                                                size="sm"
+                                                                                className="h-8 w-8 p-0"
+                                                                                title="Full Screen Preview"
+                                                                            >
+                                                                                <Maximize2 className="h-4 w-4" />
+                                                                            </Button>
+                                                                        </DialogTrigger>
+                                                                        <DialogContent className="max-w-4xl h-[80vh] flex flex-col">
+                                                                            <DialogHeader>
+                                                                                <DialogTitle>Content Preview</DialogTitle>
+                                                                            </DialogHeader>
+                                                                            <div className="flex-1 overflow-auto border rounded-md p-4 article-content max-w-none">
+                                                                                <div dangerouslySetInnerHTML={{ __html: content }} />
+                                                                            </div>
+                                                                        </DialogContent>
+                                                                    </Dialog>
+                                                                </div>
+                                                            </div>
+                                                            {isPreviewMode ? (
+                                                                <div 
+                                                                    className="min-h-[300px] w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 overflow-auto article-content max-w-none"
+                                                                    dangerouslySetInnerHTML={{ __html: content }}
+                                                                />
+                                                            ) : (
+                                                                <Textarea 
+                                                                    id="ai-content"
+                                                                    value={content}
+                                                                    onChange={(e) => setContent(e.target.value)}
+                                                                    className="min-h-[300px] font-mono text-sm"
+                                                                    placeholder="Generated content will appear here"
+                                                                />
+                                                            )}
                                                         </div>
                                                     </div>
                                                 )}

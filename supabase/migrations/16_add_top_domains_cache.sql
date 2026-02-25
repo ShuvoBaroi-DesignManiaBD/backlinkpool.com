@@ -1,4 +1,4 @@
-create table if not exists top_domains (
+create table if not exists domains (
   id uuid default gen_random_uuid() primary key,
   domain text not null,
   category_code bigint not null,
@@ -11,12 +11,12 @@ create table if not exists top_domains (
 );
 
 -- Enable RLS
-alter table top_domains enable row level security;
+alter table domains enable row level security;
 
 -- Policy to allow anyone (anon + authenticated) to read
-create policy "Allow public read access" on top_domains for select using (true);
+create policy "Allow public read access" on domains for select using (true);
 
 -- Policy to allow anyone (anon + authenticated) to insert/update
 -- Note: In a strict production environment, you should only allow the service_role to write.
 -- However, since we are falling back to the ANON key for caching in the API route, we need this.
-create policy "Allow public insert/update access" on top_domains for all using (true) with check (true);
+create policy "Allow public insert/update access" on domains for all using (true) with check (true);

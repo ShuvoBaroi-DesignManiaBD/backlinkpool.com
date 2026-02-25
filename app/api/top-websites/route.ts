@@ -73,7 +73,7 @@ export async function POST(req: Request) {
         
         console.log(`Checking cache for category ${targetCategory}...`);
         const { data: cachedData, error: cacheError } = await supabase
-          .from('top_domains')
+          .from('domains')
           .select('domain, organic_etv, spam_score, rank')
           .eq('category_code', targetCategory)
           .order('organic_etv', { ascending: false })
@@ -274,7 +274,7 @@ export async function POST(req: Request) {
       // Or await if we want to ensure it saves. Awaiting is safer for now.
       console.log(`Caching ${rowsToUpsert.length} domains...`);
       supabase
-        .from('top_domains')
+        .from('domains')
         .upsert(rowsToUpsert, { onConflict: 'domain,category_code' })
         .then(({ error }) => {
           if (error) console.error("Cache upsert failed:", error);

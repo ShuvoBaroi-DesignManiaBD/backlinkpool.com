@@ -1,66 +1,20 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import Link from "next/link"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { useAuth } from "@/components/auth-provider"
-import DashboardNav from "@/components/dashboard-nav"
-
-// Mock data for client orders
-const mockOrders = [
-  {
-    id: "ORD-001",
-    publisherName: "Tech Insights Blog",
-    status: "Processing",
-    date: "15-05-2023",
-    price: 50,
-    contentStatus: "Writing in progress",
-    targetUrl: "https://example.com/page-1"
-  },
-  {
-    id: "ORD-002",
-    publisherName: "Digital Marketing Hub",
-    status: "Published",
-    date: "10-05-2023",
-    price: 50,
-    contentStatus: "Published",
-    url: "https://example.com/blog-post",
-    targetUrl: "https://example.com/page-2"
-  },
-  {
-    id: "ORD-003",
-    publisherName: "Health & Wellness Today",
-    status: "Waiting for Review",
-    date: "20-05-2023",
-    price: 45,
-    contentStatus: "Content ready for review",
-    targetUrl: "https://example.com/page-3"
-  },
-  {
-    id: "ORD-004",
-    publisherName: "Finance Matters",
-    status: "Ready to publish",
-    date: "05-05-2023",
-    price: 60,
-    contentStatus: "Approved by client",
-    targetUrl: "https://example.com/page-4"
-  },
-  {
-    id: "ORD-005",
-    publisherName: "Travel Adventures",
-    status: "Rejected",
-    date: "01-06-2023",
-    price: 55,
-    contentStatus: "Rejected by publisher",
-    targetUrl: "https://example.com/page-5"
-  },
-]
+import { createBClient } from "@/lib/supabase/client"
+import { format } from "date-fns"
 
 export default function ClientOrdersPage() {
   const { user } = useAuth()
+  const supabase = createBClient()
+  const [orders, setOrders] = useState<any[]>([])
+  const [isLoading, setIsLoading] = useState(true)
   const [searchTerm, setSearchTerm] = useState("")
   const [filters, setFilters] = useState({
     status: "",
@@ -79,6 +33,52 @@ export default function ClientOrdersPage() {
   const [pageSize, setPageSize] = useState(5)
   const pageSizeOptions = [5, 10, 20, 50]
 
+  useEffect(() => {
+    const fetchOrders = async () => {
+      if (!user) return
+
+      setIsLoading(true)
+      try {
+        const { data, error } = await supabase
+          .from('orders')
+          .select(`
+            id,
+            status,
+            created_at,
+            price,
+            content_status,
+            target_url,
+            domains (
+              domain
+            )
+          `)
+          .eq('client_id', user.id)
+          .order('created_at', { ascending: false })
+
+        if (error) throw error
+
+        const formattedOrders = data.map((order: any) => ({
+          id: order.id,
+          publisherName: order.domains?.domain || "Unknown Publisher",
+          status: order.status,
+          date: format(new Date(order.created_at), "dd-MM-yyyy"),
+          rawDate: new Date(order.created_at), // Keep raw date for sorting/filtering
+          price: order.price,
+          contentStatus: order.content_status || "Pending",
+          targetUrl: order.target_url
+        }))
+
+        setOrders(formattedOrders)
+      } catch (error) {
+        console.error("Error fetching orders:", error)
+      } finally {
+        setIsLoading(false)
+      }
+    }
+
+    fetchOrders()
+  }, [user, supabase])
+
   if (!user || user.role !== "client") {
     return (
       <div className="flex h-screen items-center justify-center">
@@ -88,7 +88,7 @@ export default function ClientOrdersPage() {
   }
 
   // Filter orders based on search and filters
-  const filteredOrders = mockOrders.filter((order) => {
+  const filteredOrders = orders.filter((order) => {
     // Search term filter (order ID or publisher name)
     if (
       searchTerm &&
@@ -105,15 +105,23 @@ export default function ClientOrdersPage() {
 
     // Date range filter
     if (filters.dateFrom || filters.dateTo) {
-      const orderDate = new Date(order.date.split("-").reverse().join("-"))
+      const orderDate = order.rawDate
       
       if (filters.dateFrom) {
         const fromDate = new Date(filters.dateFrom)
-        if (orderDate < fromDate) return false
+        // Reset time to start of day for accurate comparison
+        fromDate.setHours(0, 0, 0, 0)
+        const orderDateOnly = new Date(orderDate)
+        orderDateOnly.setHours(0, 0, 0, 0)
+        
+        if (orderDateOnly < fromDate) return false
       }
       
       if (filters.dateTo) {
         const toDate = new Date(filters.dateTo)
+        // Set to end of day
+        toDate.setHours(23, 59, 59, 999)
+        
         if (orderDate > toDate) return false
       }
     }
@@ -139,8 +147,8 @@ export default function ClientOrdersPage() {
     
     // Special handling for date
     if (sortConfig.key === "date") {
-      aValue = new Date(a.date.split("-").reverse().join("-")).getTime()
-      bValue = new Date(b.date.split("-").reverse().join("-")).getTime()
+      aValue = a.rawDate.getTime()
+      bValue = b.rawDate.getTime()
     }
     
     if (aValue < bValue) {

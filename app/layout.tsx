@@ -20,6 +20,7 @@ import "./globals.css";
 import { ThemeProvider } from "@/components/theme-provider";
 import { AuthProvider } from "@/components/auth-provider";
 import { Toaster } from "@/components/ui/toaster";
+import { Toaster as SonnerToaster } from "@/components/ui/sonner";
 
 // Initialize Inter font with Latin subset
 const inter = Inter({ subsets: ["latin"] });
@@ -54,6 +55,7 @@ export default function RootLayout({
             {children}
             {/* Toast notification component */}
             <Toaster />
+            <SonnerToaster />
           </AuthProvider>
         </ThemeProvider>
       </body>

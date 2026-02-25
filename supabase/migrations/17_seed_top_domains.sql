@@ -1,4 +1,4 @@
-insert into top_domains (domain, category_code, organic_etv, spam_score, rank) values
+insert into domains (domain, category_code, organic_etv, spam_score, rank) values
 ('arcgis.com', 13418, 19339765.174672373, 19, 695),
 ('meta.com', 13418, 13597816.611650212, 11, 592),
 ('squarespace.com', 13418, 11263677.153468294, 9, 712),

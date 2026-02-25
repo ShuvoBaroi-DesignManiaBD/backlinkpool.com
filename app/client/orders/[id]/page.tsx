@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import Link from "next/link"
 import { useParams } from "next/navigation"
 import { ArrowLeft, ExternalLink, Check, X } from "lucide-react"
@@ -10,131 +10,167 @@ import { Textarea } from "@/components/ui/textarea"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { useAuth } from "@/components/auth-provider"
-import DashboardNav from "@/components/dashboard-nav"
-
-// Mock data for client order details
-const mockOrderDetails = {
-  "ORD-001": {
-    id: "ORD-001",
-    publisherName: "Tech Insights Blog",
-    status: "Processing",
-    date: "2023-05-15",
-    price: 50,
-    contentStatus: "Writing in progress",
-    targetKeyword: "backlink strategies 2023",
-    targetUrl: "https://example.com/backlink-strategies",
-    anchorText: "effective backlink strategies",
-    contentReview: false,
-    writerType: "ai", // "ai" or "human"
-    writerCost: 5, // 5 for AI, 25 for human
-    content: "Content is currently being written by our team. It will be available for review soon.",
-  },
-  "ORD-002": {
-    id: "ORD-002",
-    publisherName: "Digital Marketing Hub",
-    status: "Published",
-    date: "2023-05-10",
-    price: 50,
-    contentStatus: "Published",
-    targetKeyword: "SEO best practices",
-    targetUrl: "https://example.com/seo-best-practices",
-    anchorText: "SEO best practices",
-    contentReview: true,
-    content:
-      "# SEO Best Practices for 2023\n\nSearch Engine Optimization continues to evolve, and staying current with best practices is essential for maintaining visibility online. This article explores the most effective SEO strategies for 2023.\n\n## Focus on User Experience\n\nGoogle's algorithms increasingly prioritize websites that offer excellent user experiences. This includes fast loading times, mobile responsiveness, and intuitive navigation.\n\n## Content Quality Remains King\n\nHigh-quality, relevant content continues to be the foundation of successful SEO. Content should address user needs, answer questions comprehensively, and provide genuine value.\n\n## Embrace Semantic Search\n\nRather than focusing solely on keywords, modern SEO requires understanding user intent and creating content that addresses the context behind searches.",
-    publishedUrl: "https://example.com/blog/seo-best-practices-2023",
-  },
-  "ORD-003": {
-    id: "ORD-003",
-    publisherName: "Health & Wellness Today",
-    status: "Waiting for Review",
-    date: "2023-05-20",
-    price: 45,
-    contentStatus: "Content ready for review",
-    targetKeyword: "health supplements guide",
-    targetUrl: "https://example.com/health-supplements",
-    anchorText: "comprehensive health supplements guide",
-    contentReview: false,
-    content:
-      "# Complete Guide to Health Supplements in 2023\n\nNavigating the world of health supplements can be overwhelming with countless products promising miraculous results. This guide aims to provide evidence-based information to help you make informed decisions.\n\n## Understanding Supplement Categories\n\nSupplements can be broadly categorized into vitamins, minerals, herbs, amino acids, and specialty products. Each category serves different purposes and addresses specific health concerns.\n\n## Evaluating Supplement Quality\n\nNot all supplements are created equal. Look for products that have been third-party tested, follow Good Manufacturing Practices (GMP), and have transparent labeling of ingredients and dosages.\n\n## Common Supplements and Their Benefits\n\n### Vitamin D\nEssential for bone health and immune function, particularly important for those with limited sun exposure.\n\n### Omega-3 Fatty Acids\nSupport heart health, brain function, and may help reduce inflammation throughout the body.\n\n### Probiotics\nPromote gut health by maintaining a healthy balance of beneficial bacteria in your digestive system.",
-  },
-  "ORD-004": {
-    id: "ORD-004",
-    publisherName: "Finance Matters",
-    status: "Ready to publish",
-    date: "2023-05-05",
-    price: 60,
-    contentStatus: "Approved by client",
-    targetKeyword: "investment strategies beginners",
-    targetUrl: "https://example.com/beginner-investments",
-    anchorText: "beginner-friendly investment strategies",
-    contentReview: true,
-    content:
-      "# Investment Strategies for Beginners in 2023\n\nStarting your investment journey can feel intimidating, but with the right approach, anyone can begin building wealth through strategic investments. This guide covers essential strategies for those new to investing.\n\n## Start with Clear Financial Goals\n\nBefore investing, define what you're saving for and your time horizon. Short-term goals (under 5 years) require different strategies than long-term goals like retirement.\n\n## Build a Strong Foundation\n\nBefore diving into investments, ensure you have an emergency fund covering 3-6 months of expenses and have paid off high-interest debt.\n\n## Understand Risk Tolerance\n\nYour comfort with investment volatility should guide your asset allocation. Generally, younger investors can accept more risk for potentially higher returns, while those nearing retirement may prefer more conservative approaches.\n\n## Diversification is Key\n\nSpread investments across different asset classes (stocks, bonds, real estate) to reduce risk. Within each class, further diversify across industries, geographies, and company sizes.",
-  },
-  "ORD-005": {
-    id: "ORD-005",
-    publisherName: "Travel Adventures",
-    status: "Rejected",
-    date: "2023-06-01",
-    price: 55,
-    contentStatus: "Rejected by publisher",
-    targetKeyword: "sustainable travel tips",
-    targetUrl: "https://example.com/sustainable-travel",
-    anchorText: "eco-friendly travel practices",
-    contentReview: false,
-    content: "This content was rejected by the publisher due to not meeting their editorial guidelines. Please contact support for more information.",
-  },
-}
+import { createBClient } from "@/lib/supabase/client"
+import { format } from "date-fns"
 
 export default function ClientOrderDetailPage() {
   const { user } = useAuth()
   const params = useParams()
+  const supabase = createBClient()
 
   const orderId = params.id as string
-  const [orderDetails, setOrderDetails] = useState(mockOrderDetails[orderId as keyof typeof mockOrderDetails])
-  const [editedContent, setEditedContent] = useState(orderDetails?.content || "")
+  const [orderDetails, setOrderDetails] = useState<any>(null)
+  const [editedContent, setEditedContent] = useState("")
   const [isEditing, setIsEditing] = useState(false)
   const [improvementNotes, setImprovementNotes] = useState("")
+  const [isLoading, setIsLoading] = useState(true)
+
+  useEffect(() => {
+    const fetchOrderDetails = async () => {
+      if (!user) return
+
+      setIsLoading(true)
+      try {
+        const { data, error } = await supabase
+          .from('orders')
+          .select(`
+            *,
+            domains (
+              domain
+            ),
+            guest_posts (
+              prompt,
+              article_title,
+              keywords,
+              content,
+              ai_generated,
+              price
+            )
+          `)
+          .eq('id', orderId)
+          .single()
+
+        if (error) throw error
+
+        const guestPost = data.guest_posts?.[0] || {}
+
+        setOrderDetails({
+          id: data.id,
+          publisherName: data.domains?.domain || "Unknown Publisher",
+          status: data.status,
+          date: format(new Date(data.created_at), "dd-MM-yyyy"),
+          price: data.price,
+          contentStatus: data.content_status || "Pending",
+          targetKeyword: guestPost.keywords || data.keywords || "N/A",
+          targetUrl: data.target_url,
+          anchorText: data.anchor_text,
+          contentReview: data.status === "Waiting for Review",
+          writerType: guestPost.ai_generated ? "ai" : "human",
+          writerCost: guestPost.price || 0,
+          content: guestPost.content || data.content || "",
+          publishedUrl: data.publisher_url
+        })
+        setEditedContent(guestPost.content || data.content || "")
+      } catch (error) {
+        console.error("Error fetching order details:", error)
+      } finally {
+        setIsLoading(false)
+      }
+    }
+
+    fetchOrderDetails()
+  }, [orderId, user, supabase])
   
   // Function to handle content approval
-  const handleApproveContent = () => {
-    setOrderDetails({
-      ...orderDetails,
-      status: "Ready to publish",
-      contentStatus: "Approved by client",
-      contentReview: true,
-      content: isEditing ? editedContent : orderDetails.content
-    })
-    setIsEditing(false)
+  const handleApproveContent = async () => {
+    try {
+        const { error } = await supabase
+            .from('orders')
+            .update({
+                status: "Ready to publish",
+                content_status: "Approved by client"
+            })
+            .eq('id', orderId)
+
+        if (error) throw error
+
+        // Also update content if edited
+        if (isEditing) {
+             const { error: guestPostError } = await supabase
+                .from('guest_posts')
+                .update({ content: editedContent })
+                .eq('order_id', orderId)
+            
+            if (guestPostError) throw guestPostError
+        }
+
+        setOrderDetails({
+            ...orderDetails,
+            status: "Ready to publish",
+            contentStatus: "Approved by client",
+            contentReview: true,
+            content: isEditing ? editedContent : orderDetails.content
+        })
+        setIsEditing(false)
+    } catch (error) {
+        console.error("Error approving content:", error)
+        alert("Failed to approve content. Please try again.")
+    }
   }
   
   // Function to handle improvement request
-  const handleRequestImprovement = () => {
+  const handleRequestImprovement = async () => {
     if (!improvementNotes.trim()) {
       alert("Please provide improvement notes for the writer.")
       return
     }
     
-    setOrderDetails({
-      ...orderDetails,
-      status: "Processing",
-      contentStatus: "Improvement requested",
-      contentReview: true,
-      content: isEditing ? editedContent : orderDetails.content
-    })
-    setIsEditing(false)
-    // In a real application, we would save the improvement notes to the backend
-    alert("Improvement request sent to the writer.")
+    try {
+        const { error } = await supabase
+            .from('orders')
+            .update({
+                status: "Processing",
+                content_status: "Improvement requested",
+                requirements: improvementNotes // Storing notes in requirements for now, or create a new field/table for notes
+            })
+            .eq('id', orderId)
+
+        if (error) throw error
+
+        setOrderDetails({
+            ...orderDetails,
+            status: "Processing",
+            contentStatus: "Improvement requested",
+            contentReview: true,
+            content: isEditing ? editedContent : orderDetails.content
+        })
+        setIsEditing(false)
+        alert("Improvement request sent to the writer.")
+    } catch (error) {
+        console.error("Error requesting improvement:", error)
+        alert("Failed to send request. Please try again.")
+    }
   }
   
   // Function to handle content editing
-  const handleSaveEdit = () => {
-    setOrderDetails({
-      ...orderDetails,
-      content: editedContent
-    })
-    setIsEditing(false)
+  const handleSaveEdit = async () => {
+    try {
+        const { error } = await supabase
+            .from('guest_posts')
+            .update({ content: editedContent })
+            .eq('order_id', orderId)
+
+        if (error) throw error
+
+        setOrderDetails({
+            ...orderDetails,
+            content: editedContent
+        })
+        setIsEditing(false)
+    } catch (error) {
+        console.error("Error saving content:", error)
+        alert("Failed to save content. Please try again.")
+    }
   }
   
   // Function to cancel editing
@@ -151,10 +187,13 @@ export default function ClientOrderDetailPage() {
     )
   }
 
+  if (isLoading) {
+      return <div className="flex h-screen items-center justify-center">Loading...</div>
+  }
+
   if (!orderDetails) {
     return (
       <div className="flex min-h-screen flex-col">
-        <DashboardNav />
         <div className="container py-10">
           <div className="flex flex-col items-center justify-center py-20">
             <h1 className="text-2xl font-bold">Order not found</h1>
