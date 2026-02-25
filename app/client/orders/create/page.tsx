@@ -3,7 +3,7 @@
 import { useState, useEffect, Suspense } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import { useAuth } from "@/components/auth-provider";
-import { createClient } from "@/lib/supabase/client";
+import { createBClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -14,7 +14,7 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
-import { AlertCircle, CheckCircle2, CreditCard, FileText, Globe, Info, PenTool, ShieldCheck } from "lucide-react";
+import { AlertCircle, CheckCircle2, CreditCard, FileText, Globe, Info, PenTool, ShieldCheck, Wand2 } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { toast } from "sonner";
 import Link from "next/link";
@@ -23,7 +23,7 @@ function CreateOrderForm() {
   const searchParams = useSearchParams();
   const router = useRouter();
   const { user } = useAuth();
-  const supabase = createClient();
+  const supabase = createBClient();
 
   const domain = searchParams.get("domain");
   const priceParam = searchParams.get("price");
@@ -38,7 +38,13 @@ function CreateOrderForm() {
   const [anchorText, setAnchorText] = useState("");
   const [requirements, setRequirements] = useState("");
   const [content, setContent] = useState("");
-  const [contentType, setContentType] = useState("client-provided"); // client-provided, media-partner, copywriter
+  const [contentType, setContentType] = useState("client-provided"); // client-provided, ai-generated, copywriter
+
+  // AI Generation State
+  const [aiPrompt, setAiPrompt] = useState("");
+  const [aiTitle, setAiTitle] = useState("");
+  const [aiKeywords, setAiKeywords] = useState("");
+  const [isGenerating, setIsGenerating] = useState(false);
   
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -77,6 +83,38 @@ function CreateOrderForm() {
     fetchProjects();
   }, [user, supabase, projectIdParam]);
 
+  const handleGenerateContent = async () => {
+    if (!aiPrompt) {
+      toast.error("Please enter a prompt");
+      return;
+    }
+
+    setIsGenerating(true);
+    try {
+      const response = await fetch('/api/generate-content', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ prompt: aiPrompt })
+      });
+
+      const data = await response.json();
+
+      if (response.ok) {
+        setAiTitle(data.title);
+        setAiKeywords(data.keywords);
+        setContent(data.content); // Use the main content state so it's submitted
+        toast.success("Content generated successfully!");
+      } else {
+        toast.error(data.error || "Failed to generate content");
+      }
+    } catch (error) {
+      console.error("Error generating content:", error);
+      toast.error("Failed to generate content");
+    } finally {
+      setIsGenerating(false);
+    }
+  };
+
   const handleSubmit = async () => {
     if (!selectedProjectId) {
       toast.error("Please select a project");
@@ -90,8 +128,13 @@ function CreateOrderForm() {
       toast.error("Please enter anchor text");
       return;
     }
-    if (typeParam === 'article-posting' && contentType === 'client-provided' && !content) {
+    if (typeParam === 'article-posting' && (contentType === 'client-provided' || contentType === 'ai-generated') && !content) {
         toast.error("Please provide content");
+        return;
+    }
+
+    if (contentType === 'ai-generated' && (!aiTitle || !aiKeywords)) {
+        toast.error("Please generate content first");
         return;
     }
 
@@ -115,8 +158,8 @@ function CreateOrderForm() {
           anchor_text: anchorText,
           status: "Processing",
           type: typeParam,
-          content_type: contentType,
-          content: content,
+          content_type: contentType === 'ai-generated' ? 'client-provided' : contentType,
+          content: contentType === 'ai-generated' ? `<h1>${aiTitle}</h1><p><strong>Keywords:</strong> ${aiKeywords}</p>${content}` : content,
           requirements: requirements,
           // website_id: ... we might need to find the website ID based on domain or just store domain for now
           // For this demo, we'll skip website_id or assume it's looked up. 
@@ -249,7 +292,7 @@ function CreateOrderForm() {
                         <CardTitle>Content</CardTitle>
                     </CardHeader>
                     <CardContent>
-                         <Tabs defaultValue="content-placement" className="w-full" onValueChange={(val) => setContentType(val === 'content-placement' ? 'client-provided' : 'media-partner')}>
+                         <Tabs defaultValue="content-placement" className="w-full" onValueChange={(val) => setContentType(val === 'content-placement' ? 'client-provided' : 'ai-generated')}>
                             <TabsList className="grid w-full grid-cols-2">
                                 <TabsTrigger value="content-placement">Content placement</TabsTrigger>
                                 <TabsTrigger value="writing-placement">Writing & placement</TabsTrigger>
@@ -276,16 +319,90 @@ function CreateOrderForm() {
                                 </div>
                             </TabsContent>
                             <TabsContent value="writing-placement" className="mt-4 space-y-6">
-                                <RadioGroup defaultValue="media-partner" onValueChange={setContentType}>
-                                    <div className="flex items-center space-x-2 border p-4 rounded-lg cursor-pointer hover:bg-muted/50">
-                                        <RadioGroupItem value="media-partner" id="media-partner" />
-                                        <Label htmlFor="media-partner" className="flex-1 cursor-pointer">
-                                            <span className="font-semibold block">Content will be written by the media partner</span>
-                                            <span className="text-sm text-muted-foreground">The publisher will write the content for you.</span>
-                                        </Label>
-                                        <Badge variant="secondary">Included</Badge>
+                                <RadioGroup defaultValue="ai-generated" value={contentType} onValueChange={setContentType}>
+                                    <div className={`flex flex-col border rounded-lg cursor-pointer hover:bg-muted/50 transition-colors ${contentType === 'ai-generated' ? 'border-primary bg-primary/5' : ''}`}>
+                                        <div className="flex items-center space-x-2 p-4">
+                                            <RadioGroupItem value="ai-generated" id="ai-generated" />
+                                            <Label htmlFor="ai-generated" className="flex-1 cursor-pointer">
+                                                <div className="flex items-center gap-2">
+                                                    <Wand2 className="h-4 w-4 text-purple-500" />
+                                                    <span className="font-semibold">AI Content Generation</span>
+                                                </div>
+                                                <span className="text-sm text-muted-foreground block mt-1">Generate high-quality content instantly using AI.</span>
+                                            </Label>
+                                            <Badge variant="secondary" className="bg-purple-100 text-purple-700 hover:bg-purple-200">New</Badge>
+                                        </div>
+                                        
+                                        {contentType === 'ai-generated' && (
+                                            <div className="p-4 pt-0 space-y-4 border-t mt-2 bg-white/50">
+                                                <div className="space-y-2 pt-4">
+                                                    <Label htmlFor="ai-prompt">Prompt</Label>
+                                                    <div className="flex gap-2">
+                                                        <Input 
+                                                            id="ai-prompt" 
+                                                            placeholder="e.g. Write an article about the benefits of SEO for small businesses" 
+                                                            value={aiPrompt}
+                                                            onChange={(e) => setAiPrompt(e.target.value)}
+                                                        />
+                                                        <Button 
+                                                            type="button" 
+                                                            onClick={handleGenerateContent} 
+                                                            disabled={isGenerating || !aiPrompt}
+                                                        >
+                                                            {isGenerating ? (
+                                                                <>
+                                                                    <Wand2 className="mr-2 h-4 w-4 animate-spin" />
+                                                                    Generating...
+                                                                </>
+                                                            ) : (
+                                                                <>
+                                                                    <Wand2 className="mr-2 h-4 w-4" />
+                                                                    Generate
+                                                                </>
+                                                            )}
+                                                        </Button>
+                                                    </div>
+                                                </div>
+
+                                                {(aiTitle || content) && (
+                                                    <div className="space-y-4 animate-in fade-in slide-in-from-top-2">
+                                                        <div className="space-y-2">
+                                                            <Label htmlFor="ai-title">Article Title</Label>
+                                                            <Input 
+                                                                id="ai-title" 
+                                                                value={aiTitle}
+                                                                onChange={(e) => setAiTitle(e.target.value)}
+                                                                placeholder="Generated title will appear here"
+                                                            />
+                                                        </div>
+
+                                                        <div className="space-y-2">
+                                                            <Label htmlFor="ai-keywords">Keywords</Label>
+                                                            <Input 
+                                                                id="ai-keywords" 
+                                                                value={aiKeywords}
+                                                                onChange={(e) => setAiKeywords(e.target.value)}
+                                                                placeholder="Generated keywords will appear here"
+                                                            />
+                                                        </div>
+
+                                                        <div className="space-y-2">
+                                                            <Label htmlFor="ai-content">Content</Label>
+                                                            <Textarea 
+                                                                id="ai-content"
+                                                                value={content}
+                                                                onChange={(e) => setContent(e.target.value)}
+                                                                className="min-h-[300px] font-mono text-sm"
+                                                                placeholder="Generated content will appear here"
+                                                            />
+                                                        </div>
+                                                    </div>
+                                                )}
+                                            </div>
+                                        )}
                                     </div>
-                                    <div className="flex items-center space-x-2 border p-4 rounded-lg cursor-pointer hover:bg-muted/50">
+
+                                    <div className={`flex items-center space-x-2 border p-4 rounded-lg cursor-pointer hover:bg-muted/50 transition-colors ${contentType === 'copywriter' ? 'border-primary bg-primary/5' : ''}`}>
                                         <RadioGroupItem value="copywriter" id="copywriter" />
                                         <Label htmlFor="copywriter" className="flex-1 cursor-pointer">
                                             <span className="font-semibold block">Content will be written by a copywriter from BacklinkPool</span>
@@ -316,17 +433,15 @@ function CreateOrderForm() {
         </div>
 
         {/* Sidebar Summary */}
-        <div className="space-y-6">
-            <Card className="sticky top-24">
+        <div className="sticky top-0 self-start">
+            <Card className="">
                 <CardHeader>
                     <CardTitle>Order Summary</CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-4">
                     <div className="flex justify-between text-sm">
-                        <span className="text-muted-foreground">Service</span>
-                        <span className="font-medium">
-                            {typeParam === 'article-posting' ? 'Article Posting' : 'Link Insertion'}
-                        </span>
+                        <span className="text-muted-foreground">{typeParam === 'article-posting' ? 'Article Posting' : 'Link Insertion'}</span>
+                        <span className="font-medium">${price.toFixed(2)}</span>
                     </div>
                     {contentType === 'copywriter' && (
                          <div className="flex justify-between text-sm">
@@ -374,7 +489,7 @@ function CreateOrderForm() {
                 </CardFooter>
             </Card>
             
-            <div className="text-sm text-muted-foreground space-y-2">
+            <div className="mt-5 text-sm text-muted-foreground space-y-2">
                 <div className="flex items-center gap-2">
                     <ShieldCheck className="h-4 w-4 text-green-600" />
                     <span>Money back guarantee</span>

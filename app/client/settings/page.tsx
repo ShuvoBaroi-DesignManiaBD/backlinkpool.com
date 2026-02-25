@@ -15,11 +15,11 @@ import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { toast } from "sonner";
 import { useAuth } from "@/components/auth-provider";
-import { createClient } from "@/lib/supabase/client";
+import { createBClient } from "@/lib/supabase/client";
 
 export default function SettingsPage() {
   const { user } = useAuth();
-  const supabase = createClient();
+  const supabase = createBClient();
   const [isLoading, setIsLoading] = useState(false);
   const [profileData, setProfileData] = useState({
     name: "",

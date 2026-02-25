@@ -15,7 +15,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useAuth } from "@/components/auth-provider";
-import { createClient } from "@/lib/supabase/client";
+import { createBClient } from "@/lib/supabase/client";
 import {
   getBacklinksForProject,
   getAverageDA,
@@ -102,7 +102,7 @@ export default function ProjectDetailsPage() {
   const [saving, setSaving] = useState(false);
   const [totalExpense, setTotalExpense] = useState(0);
   
-  const supabase = createClient();
+  const supabase = createBClient();
 
   useEffect(() => {
     async function fetchProjectData() {

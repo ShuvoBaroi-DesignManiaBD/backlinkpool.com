@@ -1,7 +1,7 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { Loader2 } from "lucide-react";
+import { useState, useEffect, useCallback } from "react";
+import { Loader2, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -33,14 +33,14 @@ const stripePromise = publishableKey
   : null;
 
 export default function ClientWalletPage() {
-  const { user, supabase } = useAuth();
+  const { user, supabase, refreshUser } = useAuth();
   const { toast } = useToast();
   const [isLoading, setIsLoading] = useState(false);
+  const [isRefreshing, setIsRefreshing] = useState(false);
   const [customAmount, setCustomAmount] = useState("");
   const [clientSecret, setClientSecret] = useState<string | null>(null);
   const [amountToPay, setAmountToPay] = useState<number>(0);
   const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
-  const [balance, setBalance] = useState<number>(0);
   const [transactions, setTransactions] = useState<any[]>([]);
 
   useEffect(() => {
@@ -54,14 +54,7 @@ export default function ClientWalletPage() {
     }
   }, [toast]);
 
-  useEffect(() => {
-    if (user) {
-      setBalance(user.balance || 0);
-      fetchTransactions();
-    }
-  }, [user]);
-
-  const fetchTransactions = async () => {
+  const fetchTransactions = useCallback(async () => {
     if (!user) return;
     const { data, error } = await supabase
       .from("transactions")
@@ -74,22 +67,56 @@ export default function ClientWalletPage() {
     } else {
       setTransactions(data || []);
     }
-  };
+  }, [user, supabase]);
 
-  const fetchBalance = async () => {
-    if (!user) return;
-    const { data, error } = await supabase
-      .from("profiles")
-      .select("balance")
-      .eq("id", user.id)
-      .single();
-
-    if (error) {
-      console.error("Error fetching balance:", error);
-    } else if (data) {
-      setBalance(data.balance || 0);
+  const handleManualRefresh = async () => {
+    setIsRefreshing(true);
+    try {
+      await Promise.all([refreshUser(), fetchTransactions()]);
+      toast({
+        title: "Updated",
+        description: "Wallet balance and transactions refreshed.",
+      });
+    } catch (error) {
+      console.error("Error refreshing wallet:", error);
+    } finally {
+      setIsRefreshing(false);
     }
   };
+
+  useEffect(() => {
+    if (user) {
+      fetchTransactions();
+
+      // Subscribe to real-time changes for transactions only
+      // Balance updates are now handled globally by AuthProvider
+      const transactionsChannel = supabase
+        .channel('wallet-transactions')
+        .on(
+          'postgres_changes',
+          {
+            event: 'INSERT',
+            schema: 'public',
+            table: 'transactions',
+            filter: `user_id=eq.${user.id}`,
+          },
+          (payload) => {
+            console.log('New transaction received:', payload);
+            fetchTransactions();
+            refreshUser(); // Trigger global user refresh to update header balance
+            toast({
+              title: "Balance Updated",
+              description: "New transaction received.",
+            });
+          }
+        )
+        .subscribe();
+
+      return () => {
+        supabase.removeChannel(transactionsChannel);
+      };
+    }
+  }, [user, supabase, fetchTransactions, refreshUser, toast]);
 
   if (!user || user.role !== "client") {
     return (
@@ -155,8 +182,19 @@ export default function ClientWalletPage() {
   const handlePaymentSuccess = () => {
     setIsPaymentModalOpen(false);
     setClientSecret(null);
-    fetchBalance();
+    
+    // Initial fetch
+    refreshUser();
     fetchTransactions();
+    
+    // Fallback polling: check every 3 seconds for 15 seconds
+    let attempts = 0;
+    const interval = setInterval(() => {
+      attempts++;
+      refreshUser();
+      fetchTransactions();
+      if (attempts >= 5) clearInterval(interval);
+    }, 3000);
   };
 
   return (
@@ -164,11 +202,22 @@ export default function ClientWalletPage() {
       <div className="py-5">
         <div className="grid gap-6">
           <Card>
-            <CardHeader>
-              <CardTitle>Account Balance</CardTitle>
-              <CardDescription>Your current balance</CardDescription>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <div className="space-y-1">
+                <CardTitle>Account Balance</CardTitle>
+                <CardDescription>Your current balance</CardDescription>
+              </div>
+              <Button 
+                variant="outline" 
+                size="icon" 
+                onClick={handleManualRefresh}
+                disabled={isRefreshing}
+                title="Refresh Balance"
+              >
+                <RefreshCw className={`h-4 w-4 ${isRefreshing ? 'animate-spin' : ''}`} />
+              </Button>
             </CardHeader>
-            <CardContent>
+            <CardContent className="pt-6">
               <div className="flex items-center justify-between p-4 border rounded-lg bg-muted/50">
                 <div>
                   <h3 className="font-medium">Current Balance</h3>
@@ -177,7 +226,7 @@ export default function ClientWalletPage() {
                   </p>
                 </div>
                 <div className="text-3xl font-bold">
-                  €{balance.toFixed(2)}
+                  €{(user.balance || 0).toFixed(2)}
                 </div>
               </div>
 

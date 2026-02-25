@@ -18,12 +18,12 @@ import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/components/auth-provider";
 import DashboardNav from "@/components/dashboard-nav";
-import { createClient } from "@/lib/supabase/client";
+import { createBClient } from "@/lib/supabase/client";
 
 export default function WriterSettingsPage() {
   const { user } = useAuth();
   const { toast } = useToast();
-  const supabase = createClient();
+  const supabase = createBClient();
   const [isLoading, setIsLoading] = useState(false);
   const [profileData, setProfileData] = useState({
     name: "",

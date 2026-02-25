@@ -1,23 +1,9 @@
-/**
- * Authentication Provider Component
- *
- * This component provides authentication context and functionality to the entire application.
- * It handles:
- * - User authentication state management via Supabase
- * - Login/logout functionality
- * - User registration
- * - Role-based routing
- *
- * @file components/auth-provider.tsx
- * @author Backlink Market
- */
-
 "use client";
 
 import type React from "react";
 import { createContext, useContext, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { createClient } from "@/lib/supabase/client";
+import { createBClient } from "@/lib/supabase/client";
 import { User as SupabaseUser, SupabaseClient } from "@supabase/supabase-js";
 
 /**
@@ -70,6 +56,8 @@ type AuthContextType = {
   login: (email: string, password: string) => Promise<void>;
   register: (data: RegisterData) => Promise<void>;
   logout: () => Promise<void>;
+  supabase: SupabaseClient;
+  refreshUser: () => Promise<void>;
 };
 
 // Create authentication context
@@ -87,7 +75,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const router = useRouter();
-  const [supabase] = useState(() => createClient());
+  const [supabase] = useState(() => createBClient());
 
   // Check for existing user session on component mount
   useEffect(() => {
@@ -178,6 +166,38 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setIsLoading(false);
     }
   };
+  
+  const refreshUser = async () => {
+    const { data: { session } } = await supabase.auth.getSession();
+    if (session?.user) {
+      await fetchUserProfile(session.user);
+    }
+  };
+
+  useEffect(() => {
+    if (user?.id) {
+      const channel = supabase
+        .channel('user-profile-updates')
+        .on(
+          'postgres_changes',
+          {
+            event: 'UPDATE',
+            schema: 'public',
+            table: 'profiles',
+            filter: `id=eq.${user.id}`,
+          },
+          (payload) => {
+            console.log('Profile updated via Realtime:', payload);
+            refreshUser();
+          }
+        )
+        .subscribe();
+
+      return () => {
+        supabase.removeChannel(channel);
+      };
+    }
+  }, [user?.id, supabase]);
 
   /**
    * Login function
@@ -327,6 +347,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         register,
         logout,
         supabase,
+        refreshUser,
       }}
     >
       {children}

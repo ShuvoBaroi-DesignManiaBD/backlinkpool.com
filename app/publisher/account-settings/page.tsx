@@ -19,11 +19,11 @@ import { PageLayout } from "@/components/page-layout";
 import Link from "next/link";
 import { motion } from "framer-motion";
 
-import { createClient } from "@/lib/supabase/client";
+import { createBClient } from "@/lib/supabase/client";
 
 export default function AccountSettingsPage() {
   const { user } = useAuth();
-  const supabase = createClient();
+  const supabase = createBClient();
   const [isLoading, setIsLoading] = useState(false);
   const [profileData, setProfileData] = useState({
     name: "",

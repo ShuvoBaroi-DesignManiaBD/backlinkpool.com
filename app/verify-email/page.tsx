@@ -23,7 +23,7 @@ import { useToast } from "@/hooks/use-toast";
 import { Footer } from "@/components/footer";
 import Header from "@/components/header";
 import { motion } from "framer-motion";
-import { createClient } from "@/lib/supabase/client";
+import { createBClient } from "@/lib/supabase/client";
 
 function VerifyEmailContent() {
   const router = useRouter();
@@ -32,7 +32,7 @@ function VerifyEmailContent() {
   const [isLoading, setIsLoading] = useState(false);
   const [email, setEmail] = useState(searchParams.get("email") || "");
   const [code, setCode] = useState("");
-  const supabase = createClient();
+  const supabase = createBClient();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

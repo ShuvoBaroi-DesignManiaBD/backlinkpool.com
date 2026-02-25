@@ -30,9 +30,6 @@ export function ClientHeader() {
           <span className="text-sm font-bold text-green-600">
             €{user?.balance || "0.00"}
           </span>
-          <span className="text-xs text-muted-foreground ml-2">
-            Reserved: €0.00
-          </span>
         </div>
 
         <Button variant="ghost" size="icon" className="relative">

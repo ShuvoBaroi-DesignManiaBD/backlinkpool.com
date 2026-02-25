@@ -20,7 +20,7 @@ import {
   Check,
 } from "lucide-react";
 import { toast } from "sonner";
-import { createClient } from "@/lib/supabase/client";
+import { createBClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -69,7 +69,7 @@ export default function LandingPageDetails() {
   const [page, setPage] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const supabase = createClient();
+  const supabase = createBClient();
 
   // Backlink Suggestions State
   const [suggestions, setSuggestions] = useState<any[]>([]);
