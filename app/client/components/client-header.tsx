@@ -13,9 +13,11 @@ import {
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { useAuth } from "@/components/auth-provider";
 import Link from "next/link";
+import { useCart } from "./cart-provider";
 
 export function ClientHeader() {
   const { user, logout } = useAuth();
+  const { cartCount } = useCart();
 
   return (
     <header className="sticky top-0 z-40 flex h-16 items-center gap-4 border-b bg-white dark:bg-zinc-950 px-6 shadow-sm">
@@ -32,9 +34,16 @@ export function ClientHeader() {
           </span>
         </div>
 
-        <Button variant="ghost" size="icon" className="relative">
-          <ShoppingCart className="h-5 w-5 text-muted-foreground" />
-          <span className="sr-only">Cart</span>
+        <Button variant="ghost" size="icon" className="relative" asChild>
+          <Link href="/client/cart">
+            <ShoppingCart className="h-5 w-5 text-muted-foreground" />
+            {cartCount > 0 && (
+              <span className="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-red-600 text-[10px] text-white">
+                {cartCount}
+              </span>
+            )}
+            <span className="sr-only">Cart</span>
+          </Link>
         </Button>
 
         <Button variant="ghost" size="icon" className="relative">

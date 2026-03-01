@@ -260,10 +260,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     try {
       console.log("Registering user:", email, role);
+      
+      // Get the base URL from environment variable or fallback to window.location.origin
+      const baseUrl = process.env.NEXT_PUBLIC_BASE_URL?.replace(/\/$/, "") || window.location.origin;
+      
       const { data: authData, error } = await supabase.auth.signUp({
         email,
         password,
         options: {
+          emailRedirectTo: `${baseUrl}/auth/callback`,
           data: {
             full_name: name,
             username: name.toLowerCase().replace(/\s+/g, "_"),

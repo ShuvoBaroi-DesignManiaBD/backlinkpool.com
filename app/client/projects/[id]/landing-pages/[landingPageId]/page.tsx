@@ -18,6 +18,7 @@ import {
   ShoppingCart,
   Info,
   Check,
+  Loader2,
 } from "lucide-react";
 import { toast } from "sonner";
 import { createBClient } from "@/lib/supabase/client";
@@ -60,15 +61,18 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { useCart } from "@/app/client/components/cart-provider";
 
 export default function LandingPageDetails() {
   const params = useParams();
   const projectId = params.id as string;
   const landingPageId = params.landingPageId as string;
+  const { refreshCart } = useCart();
 
   const [page, setPage] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [addingToCart, setAddingToCart] = useState<string | null>(null);
   const supabase = createBClient();
 
   // Backlink Suggestions State
@@ -220,6 +224,40 @@ export default function LandingPageDetails() {
 
   if (loading) return <div className="p-8 text-center">Loading...</div>;
   if (!page) return <div className="p-8 text-center">Page Not Found</div>;
+
+  const handleAddToCart = async (item: any, type: string, price: number, isPro: boolean = false) => {
+    try {
+      const key = `${item.domain}-${type}-${isPro ? 'pro' : 'std'}`;
+      setAddingToCart(key);
+      
+      const response = await fetch('/api/cart/add', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          projectId,
+          landingPageId,
+          domain: item.domain,
+          productType: type,
+          price,
+          isPro,
+        }),
+      });
+
+      if (!response.ok) {
+        throw new Error('Failed to add to cart');
+      }
+
+      await refreshCart();
+      toast.success('Added to cart');
+    } catch (error) {
+      console.error('Error adding to cart:', error);
+      toast.error('Failed to add to cart');
+    } finally {
+      setAddingToCart(null);
+    }
+  };
 
   const getScoreStatus = (score: number) => {
     if (!score && score !== 0)
@@ -476,8 +514,18 @@ export default function LandingPageDetails() {
                                                 Buy Post
                                               </Link>
                                             </Button>
-                                            <Button variant="outline" size="icon" className="text-primary border-primary hover:bg-primary/5">
-                                              <ShoppingCart className="h-4 w-4" />
+                                            <Button 
+                                              variant="outline" 
+                                              size="icon" 
+                                              className="text-primary border-primary hover:bg-primary/5"
+                                              onClick={() => handleAddToCart(item, 'article-posting', 42, false)}
+                                              disabled={addingToCart === `${item.domain}-article-posting-std`}
+                                            >
+                                              {addingToCart === `${item.domain}-article-posting-std` ? (
+                                                <Loader2 className="h-4 w-4 animate-spin" />
+                                              ) : (
+                                                <ShoppingCart className="h-4 w-4" />
+                                              )}
                                             </Button>
                                           </div>
                                         </div>
@@ -522,8 +570,18 @@ export default function LandingPageDetails() {
                                                 Buy Post
                                               </Link>
                                             </Button>
-                                            <Button variant="outline" size="icon" className="text-primary border-primary hover:bg-primary/5">
-                                              <ShoppingCart className="h-4 w-4" />
+                                            <Button 
+                                              variant="outline" 
+                                              size="icon" 
+                                              className="text-primary border-primary hover:bg-primary/5"
+                                              onClick={() => handleAddToCart(item, 'article-posting', 115.49, true)}
+                                              disabled={addingToCart === `${item.domain}-article-posting-pro`}
+                                            >
+                                              {addingToCart === `${item.domain}-article-posting-pro` ? (
+                                                <Loader2 className="h-4 w-4 animate-spin" />
+                                              ) : (
+                                                <ShoppingCart className="h-4 w-4" />
+                                              )}
                                             </Button>
                                           </div>
                                         </div>
@@ -570,8 +628,18 @@ export default function LandingPageDetails() {
                                                 Buy Link Insertion
                                               </Link>
                                             </Button>
-                                            <Button variant="outline" size="icon" className="text-primary border-primary hover:bg-primary/5">
-                                              <ShoppingCart className="h-4 w-4" />
+                                            <Button 
+                                              variant="outline" 
+                                              size="icon" 
+                                              className="text-primary border-primary hover:bg-primary/5"
+                                              onClick={() => handleAddToCart(item, 'link-insertion', 72, false)}
+                                              disabled={addingToCart === `${item.domain}-link-insertion-std`}
+                                            >
+                                              {addingToCart === `${item.domain}-link-insertion-std` ? (
+                                                <Loader2 className="h-4 w-4 animate-spin" />
+                                              ) : (
+                                                <ShoppingCart className="h-4 w-4" />
+                                              )}
                                             </Button>
                                           </div>
                                         </div>
