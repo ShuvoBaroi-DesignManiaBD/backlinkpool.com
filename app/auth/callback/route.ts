@@ -11,6 +11,40 @@ export async function GET(request: Request) {
     const supabase = await createClient();
     const { error } = await supabase.auth.exchangeCodeForSession(code);
     if (!error) {
+      // Check if profile exists and create if missing
+      const { data: { user } } = await supabase.auth.getUser();
+      
+      if (user) {
+        const { data: existingProfile } = await supabase
+          .from("profiles")
+          .select("id")
+          .eq("id", user.id)
+          .single();
+
+        if (!existingProfile) {
+          const metadata = user.user_metadata || {};
+          
+          await supabase.from("profiles").insert({
+            id: user.id,
+            email: user.email,
+            full_name: metadata.full_name,
+            username: metadata.username,
+            role: metadata.role || "client",
+            // Publisher fields
+            website: metadata.website || null,
+            niche: metadata.niche || null,
+            country: metadata.country || null,
+            language: metadata.language || null,
+            price_per_link: metadata.pricePerLink ? Number(metadata.pricePerLink) : null,
+            // Client fields
+            company: metadata.company || null,
+            // Writer fields
+            specialties: metadata.specialties || null,
+            experience: metadata.experience ? Number(metadata.experience) : null,
+          });
+        }
+      }
+
       const forwardedHost = request.headers.get("x-forwarded-host"); // original origin before load balancer
       const isLocalEnv = process.env.NODE_ENV === "development";
       if (isLocalEnv) {
