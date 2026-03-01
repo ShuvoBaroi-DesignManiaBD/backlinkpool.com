@@ -43,19 +43,63 @@ export default function SettingsPage() {
       
       // Fetch full profile to get company/website if missing
       const fetchProfile = async () => {
-        const { data, error } = await supabase
-          .from('profiles')
-          .select('*')
-          .eq('id', user.id)
-          .single();
-          
-        if (data) {
-           setProfileData(prev => ({
-             ...prev,
-             name: data.full_name || prev.name,
-             company: data.company || "",
-             website: data.website || "",
-           }));
+        try {
+          const { data, error } = await supabase
+            .from('profiles')
+            .select('*')
+            .eq('id', user.id)
+            .single();
+            
+          if (data) {
+             setProfileData(prev => ({
+               ...prev,
+               name: data.full_name || prev.name,
+               company: data.company || "",
+               website: data.website || "",
+             }));
+          } else if (error && error.code === 'PGRST116') {
+             // Profile doesn't exist, try to create it using metadata
+             const { data: { user: authUser } } = await supabase.auth.getUser();
+             
+             if (authUser) {
+                const metadata = authUser.user_metadata || {};
+                const newProfile = {
+                   id: authUser.id,
+                   email: authUser.email,
+                   full_name: metadata.full_name || authUser.email?.split('@')[0],
+                   username: metadata.username || authUser.email?.split('@')[0],
+                   role: metadata.role || "client",
+                   company: metadata.company || "",
+                   website: metadata.website || "",
+                   // Optional fields
+                   niche: metadata.niche || null,
+                   country: metadata.country || null,
+                   language: metadata.language || null,
+                   price_per_link: metadata.pricePerLink ? Number(metadata.pricePerLink) : null,
+                   specialties: metadata.specialties || null,
+                   experience: metadata.experience ? Number(metadata.experience) : null,
+                };
+
+                const { error: insertError } = await supabase
+                   .from('profiles')
+                   .insert(newProfile);
+
+                if (!insertError) {
+                    console.log("Profile created successfully in settings");
+                    // Update local state with the new data
+                    setProfileData(prev => ({
+                        ...prev,
+                        name: newProfile.full_name || prev.name,
+                        company: newProfile.company || "",
+                        website: newProfile.website || "",
+                    }));
+                } else {
+                    console.error("Failed to create profile in settings:", insertError);
+                }
+             }
+          }
+        } catch (err) {
+            console.error("Error in fetchProfile:", err);
         }
       };
       

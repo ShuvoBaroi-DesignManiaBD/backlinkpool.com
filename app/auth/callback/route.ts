@@ -24,7 +24,7 @@ export async function GET(request: Request) {
         if (!existingProfile) {
           const metadata = user.user_metadata || {};
           
-          await supabase.from("profiles").insert({
+          const { error: insertError } = await supabase.from("profiles").upsert({
             id: user.id,
             email: user.email,
             full_name: metadata.full_name,
@@ -42,6 +42,10 @@ export async function GET(request: Request) {
             specialties: metadata.specialties || null,
             experience: metadata.experience ? Number(metadata.experience) : null,
           });
+
+          if (insertError) {
+            console.error("Error creating profile in callback:", insertError);
+          }
         }
       }
 
