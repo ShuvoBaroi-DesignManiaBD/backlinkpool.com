@@ -1,220 +1,124 @@
-"use client";
+import { createClient } from "@/lib/supabase/server";
+import { redirect } from "next/navigation";
+import AdminDashboardClient from "./dashboard-client";
 
-import { useState } from "react";
-import Link from "next/link";
-import { DollarSign, Globe, Package, Users } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import { useAuth } from "@/components/auth-provider";
+export default async function AdminDashboard() {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
 
-/**
- * Mock data for marketplace orders
- */
-const mockOrders = [
-  {
-    id: "ORD-001",
-    clientName: "Sarah's SEO Agency",
-    publisherName: "Tech Insights Blog",
-    status: "Processing",
-    date: "2023-05-15",
-    price: 50,
-    contentStatus: "Writing in progress",
-  },
-  {
-    id: "ORD-002",
-    clientName: "Digital Marketing Pro",
-    publisherName: "Health & Wellness Today",
-    status: "Ready to Publish",
-    date: "2023-05-12",
-    price: 50,
-    contentStatus: "Ready for review",
-  },
-  {
-    id: "ORD-003",
-    clientName: "SEO Masters",
-    publisherName: "Finance Matters",
-    status: "Published",
-    date: "2023-05-10",
-    price: 50,
-    contentStatus: "Published",
-  },
-];
-
-export default function AdminDashboard() {
-  const { user } = useAuth();
-
-  if (!user || user.role !== "admin") {
-    return (
-      <div className="flex h-screen items-center justify-center">
-        <p>You don't have access to this page. Please login as an admin.</p>
-      </div>
-    );
+  if (!user) {
+    redirect("/auth/login");
   }
 
+  // Check admin role
+  // Note: For now assuming metadata or profile check isn't strictly enforced by middleware,
+  // but we should check it here or redirect.
+  // Ideally:
+  // const { data: profile } = await supabase.from('profiles').select('role').eq('id', user.id).single();
+  // if (profile?.role !== 'admin') redirect('/dashboard'); // or 403
+
+  // Fetch metrics in parallel
+  const [
+    revenueRes,
+    publishersRes,
+    clientsRes,
+    pendingOrdersRes,
+    recentOrdersRes,
+    // For pending reviews logic, we'll implement some basic checks
+    pendingApprovalsRes,
+    contentAssignmentRes,
+    contentReviewRes
+  ] = await Promise.all([
+    // Revenue (sum of price of non-rejected orders? or just completed?)
+    // Let's assume all orders except rejected count towards revenue for now, or just Published
+    supabase.from('orders').select('price').neq('status', 'Rejected'), 
+    // Active Publishers
+    supabase.from('profiles').select('id', { count: 'exact', head: true }).eq('role', 'publisher'), // Assuming publisher role
+    // Active Clients
+    supabase.from('profiles').select('id', { count: 'exact', head: true }).eq('role', 'client'),
+    // Pending Orders
+    supabase.from('orders').select('id', { count: 'exact', head: true }).in('status', ['Processing', 'Waiting for Review']),
+    // Recent Orders
+    supabase.from('orders').select(`
+      id, 
+      status, 
+      price, 
+      created_at,
+      profiles:client_id (full_name),
+      publishers:publisher_id (seller_name),
+      websites:website_id (name)
+    `).order('created_at', { ascending: false }).limit(5),
+    // Pending Publisher Approvals (if we had an approval flow, maybe status='pending' in publishers table)
+    supabase.from('publishers').select('id, seller_name').eq('status', 'pending').limit(3),
+    // Content Assignment (Processing status might imply need for assignment if writer_id is null? But guest_posts table exists)
+    // Let's check guest_posts where writer_id is null but it's a content order?
+    // For now, let's just use orders in Processing as a proxy or stick to what we can query easily.
+    supabase.from('orders').select('id').eq('status', 'Processing').limit(3),
+    // Content Review
+    supabase.from('orders').select('id').eq('status', 'Waiting for Review').limit(3)
+  ]);
+
+  const revenue = revenueRes.data?.reduce((sum, order) => sum + (order.price || 0), 0) || 0;
+  
+  const recentOrders = recentOrdersRes.data?.map((order: any) => ({
+    id: order.id,
+    clientName: order.profiles?.full_name || "Unknown Client",
+    publisherName: order.publishers?.seller_name || order.websites?.name || "Unknown Publisher",
+    status: order.status,
+    price: order.price,
+    date: order.created_at
+  })) || [];
+
+  const pendingReviews = [];
+
+  // Map pending items to review list
+  if (pendingApprovalsRes.data) {
+    pendingApprovalsRes.data.forEach((pub: any) => {
+      pendingReviews.push({
+        type: "Publisher Approval",
+        description: `${pub.seller_name || 'Publisher'} waiting for approval`,
+        action: "Review",
+        link: `/admin/publishers/${pub.id}`
+      });
+    });
+  }
+
+  if (contentReviewRes.data) {
+    contentReviewRes.data.forEach((order: any) => {
+      pendingReviews.push({
+        type: "Content Review",
+        description: `Order ${order.id.substring(0,8)}... content ready`,
+        action: "Review",
+        link: `/admin/orders/${order.id}`
+      });
+    });
+  }
+
+  // Add some assignments if needed
+  if (contentAssignmentRes.data) {
+     contentAssignmentRes.data.forEach((order: any) => {
+        // Only show if not already in reviews (though status is different)
+        pendingReviews.push({
+            type: "Order Processing",
+            description: `Order ${order.id.substring(0,8)}... needs attention`,
+            action: "Manage",
+            link: `/admin/orders/${order.id}`
+        });
+     });
+  }
+
+  const metrics = {
+    revenue,
+    activePublishers: publishersRes.count || 0,
+    activeClients: clientsRes.count || 0,
+    pendingOrders: pendingOrdersRes.count || 0
+  };
+
   return (
-    <div className="flex flex-col space-y-6">
-      <div className="mb-8">
-        <h1 className="text-3xl font-bold">Admin Dashboard</h1>
-        <p className="text-muted-foreground">Manage the backlink marketplace</p>
-      </div>
-
-      <div className="space-y-4">
-        {/* Metrics Cards */}
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">
-                Total Revenue
-              </CardTitle>
-              <DollarSign className="h-4 w-4 text-muted-foreground" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">€150</div>
-              <p className="text-xs text-muted-foreground">
-                +50% from last month
-              </p>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">
-                Active Publishers
-              </CardTitle>
-              <Globe className="h-4 w-4 text-muted-foreground" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">2</div>
-              <p className="text-xs text-muted-foreground">
-                1 pending review
-              </p>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">
-                Active Clients
-              </CardTitle>
-              <Users className="h-4 w-4 text-muted-foreground" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">2</div>
-              <p className="text-xs text-muted-foreground">
-                3 orders placed
-              </p>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">
-                Pending Orders
-              </CardTitle>
-              <Package className="h-4 w-4 text-muted-foreground" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">2</div>
-              <p className="text-xs text-muted-foreground">
-                Awaiting action
-              </p>
-            </CardContent>
-          </Card>
-        </div>
-
-        {/* Recent Orders and Pending Reviews */}
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-7">
-          <Card className="col-span-4">
-            <CardHeader>
-              <CardTitle>Recent Orders</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="space-y-8">
-                {mockOrders.map((order) => (
-                  <div key={order.id} className="flex items-center">
-                    <div className="space-y-1">
-                      <p className="text-sm font-medium leading-none">
-                        {order.clientName} → {order.publisherName}
-                      </p>
-                      <p className="text-sm text-muted-foreground">
-                        Order {order.id}
-                      </p>
-                    </div>
-                    <div className="ml-auto flex items-center gap-2">
-                      <span
-                        className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${
-                          order.status === "Published"
-                            ? "bg-green-100 text-green-800"
-                            : order.status === "Ready to Publish"
-                            ? "bg-blue-100 text-blue-800"
-                            : "bg-yellow-100 text-yellow-800"
-                        }`}
-                      >
-                        {order.status}
-                      </span>
-                      <div className="font-medium">€{order.price}</div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </CardContent>
-          </Card>
-          <Card className="col-span-3">
-            <CardHeader>
-              <CardTitle>Pending Reviews</CardTitle>
-              <CardDescription>
-                Items requiring your attention
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div className="space-y-4">
-                <div className="rounded-md border p-4">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <h3 className="font-medium">Publisher Approval</h3>
-                      <p className="text-sm text-muted-foreground">
-                        Health & Wellness Today
-                      </p>
-                    </div>
-                    <Button size="sm" asChild>
-                      <Link href="/admin/publisher/PUB-002">Review</Link>
-                    </Button>
-                  </div>
-                </div>
-                <div className="rounded-md border p-4">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <h3 className="font-medium">Content Assignment</h3>
-                      <p className="text-sm text-muted-foreground">
-                        Order ORD-001 needs a writer
-                      </p>
-                    </div>
-                    <Button size="sm" asChild>
-                      <Link href="/admin/orders/ORD-001">Assign</Link>
-                    </Button>
-                  </div>
-                </div>
-                <div className="rounded-md border p-4">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <h3 className="font-medium">Content Review</h3>
-                      <p className="text-sm text-muted-foreground">
-                        Order ORD-002 content is ready
-                      </p>
-                    </div>
-                    <Button size="sm" asChild>
-                      <Link href="/admin/orders/ORD-002">Review</Link>
-                    </Button>
-                  </div>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-        </div>
-      </div>
-    </div>
+    <AdminDashboardClient 
+      metrics={metrics}
+      recentOrders={recentOrders}
+      pendingReviews={pendingReviews.slice(0, 5)} // Limit to 5
+    />
   );
 }

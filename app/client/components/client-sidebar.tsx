@@ -200,7 +200,7 @@ export function ClientSidebar() {
             </div>
           </div>
         )}
-        <Button
+        {/* <Button
           variant="ghost"
           className={cn(
             "w-full justify-start text-muted-foreground hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/20",
@@ -210,7 +210,7 @@ export function ClientSidebar() {
         >
           <LogOut className="h-5 w-5 mr-2" />
           {!isCollapsed && "Logout"}
-        </Button>
+        </Button> */}
       </div>
     </aside>
   );
