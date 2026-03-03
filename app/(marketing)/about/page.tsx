@@ -149,7 +149,7 @@ export default function AboutPage() {
         </div>
 
         {/* Team Section */}
-        <div className="mt-24">
+        {/* <div className="mt-24">
           <motion.h2
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
@@ -228,7 +228,7 @@ export default function AboutPage() {
               </motion.div>
             ))}
           </div>
-        </div>
+        </div> */}
 
         {/* CTA Section */}
         <motion.div
