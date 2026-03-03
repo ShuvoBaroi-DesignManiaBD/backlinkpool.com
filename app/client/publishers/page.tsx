@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import {
@@ -13,131 +13,65 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useAuth } from "@/components/auth-provider";
-import DashboardNav from "@/components/dashboard-nav";
+import { ExternalLink, Loader2 } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { toast } from "sonner";
 
-// Mock data for publishers
-const mockPublishers = [
-  {
-    id: "pub-001",
-    name: "Tech Insights Blog",
-    niche: "Technology",
-    country: "United States",
-    language: "English",
-    domainAuthority: 45,
-    spamScore: 2,
-    pricePerLink: 50,
-    status: "active",
-    includesAiWriting: true,
-  },
-  {
-    id: "pub-002",
-    name: "Health & Wellness Daily",
-    niche: "Health",
-    country: "Canada",
-    language: "English",
-    domainAuthority: 38,
-    spamScore: 1,
-    pricePerLink: 45,
-    status: "active",
-    includesAiWriting: false,
-  },
-  {
-    id: "pub-003",
-    name: "Finance Matters",
-    niche: "Finance",
-    country: "United Kingdom",
-    language: "English",
-    domainAuthority: 52,
-    spamScore: 3,
-    pricePerLink: 65,
-    status: "active",
-    includesAiWriting: true,
-  },
-  {
-    id: "pub-004",
-    name: "Travel Enthusiast",
-    niche: "Travel",
-    country: "Australia",
-    language: "English",
-    domainAuthority: 41,
-    spamScore: 2,
-    pricePerLink: 55,
-    status: "active",
-    includesAiWriting: false,
-  },
-  {
-    id: "pub-005",
-    name: "Cuisine World",
-    niche: "Food",
-    country: "France",
-    language: "French",
-    domainAuthority: 36,
-    spamScore: 1,
-    pricePerLink: 40,
-    status: "active",
-    includesAiWriting: true,
-  },
-  {
-    id: "pub-006",
-    name: "Digital Marketing Pro",
-    niche: "Marketing",
-    country: "Germany",
-    language: "German",
-    domainAuthority: 48,
-    spamScore: 2,
-    pricePerLink: 60,
-    status: "active",
-    includesAiWriting: false,
-  },
-  {
-    id: "pub-007",
-    name: "Fashion Forward",
-    niche: "Fashion",
-    country: "Italy",
-    language: "Italian",
-    domainAuthority: 39,
-    spamScore: 1,
-    pricePerLink: 45,
-    status: "active",
-    includesAiWriting: true,
-  },
-  {
-    id: "pub-008",
-    name: "Sports Central",
-    niche: "Sports",
-    country: "Spain",
-    language: "Spanish",
-    domainAuthority: 42,
-    spamScore: 2,
-    pricePerLink: 50,
-    status: "active",
-    includesAiWriting: false,
-  },
-  {
-    id: "pub-009",
-    name: "Eco Living",
-    niche: "Environment",
-    country: "Sweden",
-    language: "Swedish",
-    domainAuthority: 37,
-    spamScore: 1,
-    pricePerLink: 40,
-    status: "active",
-    includesAiWriting: true,
-  },
-  {
-    id: "pub-010",
-    name: "Business Insider",
-    niche: "Business",
-    country: "Netherlands",
-    language: "Dutch",
-    domainAuthority: 50,
-    spamScore: 3,
-    pricePerLink: 60,
-    status: "active",
-    includesAiWriting: false,
-  },
-];
+// Mapping for Niche to DataForSEO Category Code
+const NICHE_MAPPING: Record<string, number> = {
+  Technology: 13420, // Computers & Electronics
+  Health: 13423,
+  Finance: 13422,
+  Travel: 13421, // Arts & Entertainment (closest proxy)
+  Food: 13423, // Health (often related)
+  Marketing: 13418, // Business & Industrial
+  Fashion: 13424, // Shopping
+  Sports: 13421, // Arts & Entertainment
+  Environment: 13418, // Business & Industrial
+  Business: 13418,
+};
+
+// Mapping for Country to DataForSEO Location Code
+const COUNTRY_MAPPING: Record<string, number> = {
+  USA: 2840,
+  UK: 2826,
+  Canada: 2124,
+  Australia: 2036,
+  Germany: 2276,
+  Italy: 2380,
+  Japan: 2392,
+  Spain: 2724,
+  France: 2250,
+  Sweden: 2752,
+  Netherlands: 2528,
+};
+
+// Mapping for Language to DataForSEO Language Code
+const LANGUAGE_MAPPING: Record<string, string> = {
+  English: "en",
+  Spanish: "es",
+  French: "fr",
+  German: "de",
+  Italian: "it",
+  Swedish: "sv",
+  Dutch: "nl",
+};
+
+type Publisher = {
+  id: string; // Use domain as ID
+  name: string; // Use domain as name
+  domain: string;
+  niche: string; // Inferred from filter or "Various"
+  country: string; // Inferred from filter or "Various"
+  language: string; // Inferred from filter or "Various"
+  domainAuthority: number; // Mapped from Rank or ETV (or just keep as property)
+  organicEtv: number;
+  spamScore: number;
+  rank: number;
+  pricePerLink: number; // Mocked
+  status: string;
+  includesAiWriting: boolean;
+};
 
 export default function ClientPublishersPage() {
   const { user } = useAuth();
@@ -153,13 +87,92 @@ export default function ClientPublishersPage() {
     maxSpamScore: "",
   });
 
+  const [publishers, setPublishers] = useState<Publisher[]>([]);
+  const [loading, setLoading] = useState(false);
+
   // Favorite publishers state
   const [favoritePublishers, setFavoritePublishers] = useState<string[]>([]);
 
   // Pagination state
   const [currentPage, setCurrentPage] = useState(1);
-  const [pageSize, setPageSize] = useState(5);
+  const [pageSize, setPageSize] = useState(10); // Default to 10 to match design
   const pageSizeOptions = [5, 10, 20, 50];
+
+  useEffect(() => {
+    fetchPublishers();
+  }, [filters.niche, filters.country, filters.language]);
+
+  const fetchPublishers = async () => {
+    setLoading(true);
+    try {
+      const now = new Date();
+      const oneMonthAgo = new Date();
+      oneMonthAgo.setMonth(now.getMonth() - 1);
+      
+      const formatDate = (date: Date) => date.toISOString().split('T')[0];
+
+      // Determine category code(s)
+      let categoryCode: number | number[] = 13418; // Default Business
+      if (filters.niche && NICHE_MAPPING[filters.niche]) {
+        categoryCode = NICHE_MAPPING[filters.niche];
+      } else {
+        // If no niche selected, fetch from multiple main categories to show variety
+        categoryCode = [13418, 13420, 13422, 13423];
+      }
+
+      // Determine location code
+      let locationCode = 2840; // Default USA
+      if (filters.country && COUNTRY_MAPPING[filters.country]) {
+        locationCode = COUNTRY_MAPPING[filters.country];
+      }
+
+      // Determine language code
+      let languageCode = "en"; // Default English
+      if (filters.language && LANGUAGE_MAPPING[filters.language]) {
+        languageCode = LANGUAGE_MAPPING[filters.language];
+      }
+
+      const response = await fetch("/api/top-websites", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          category_code: categoryCode,
+          location_code: locationCode,
+          language_code: languageCode,
+          first_date: formatDate(oneMonthAgo),
+          second_date: formatDate(now),
+          topN: 100 // Fetch enough for pagination
+        }),
+      });
+
+      if (!response.ok) throw new Error("Failed to fetch publishers");
+      const data = await response.json();
+      
+      const mappedPublishers: Publisher[] = (data.domains || []).map((item: any) => ({
+        id: item.domain,
+        name: item.domain,
+        domain: item.domain,
+        niche: filters.niche || "Various",
+        country: filters.country || "USA",
+        language: filters.language || "English",
+        domainAuthority: item.rank ? Math.max(0, 100 - Math.floor(item.rank / 100)) : 0, // Mock DA from Rank
+        organicEtv: item.organic_etv || 0,
+        spamScore: item.spam_score || 0,
+        rank: item.rank || 0,
+        pricePerLink: 42, // Fixed price as per LandingPageDetails
+        status: "active",
+        includesAiWriting: true, // Default to true
+      }));
+
+      setPublishers(mappedPublishers);
+      setCurrentPage(1); // Reset to first page on new fetch
+    } catch (error) {
+      console.error("Error fetching publishers:", error);
+      toast.error("Failed to load publishers");
+    } finally {
+      setLoading(false);
+    }
+  };
 
   if (!user || user.role !== "client") {
     return (
@@ -169,22 +182,17 @@ export default function ClientPublishersPage() {
     );
   }
 
-  const filteredPublishers = mockPublishers.filter((publisher) => {
+  const filteredPublishers = publishers.filter((publisher) => {
     // Search term filter
     if (
       searchTerm &&
-      !publisher.name.toLowerCase().includes(searchTerm.toLowerCase()) &&
-      !publisher.niche.toLowerCase().includes(searchTerm.toLowerCase())
+      !publisher.domain.toLowerCase().includes(searchTerm.toLowerCase())
     ) {
       return false;
     }
 
-    // Niche filter
-    if (filters.niche && publisher.niche !== filters.niche) {
-      return false;
-    }
-
-    // Min DA filter
+    // Min DA filter (using mapped domainAuthority or maybe just ignore?)
+    // Let's use the mapped DA for now to keep the filter "working"
     if (
       filters.minDA &&
       publisher.domainAuthority < Number.parseInt(filters.minDA)
@@ -216,16 +224,6 @@ export default function ClientPublishersPage() {
       return false;
     }
 
-    // Language filter
-    if (filters.language && publisher.language !== filters.language) {
-      return false;
-    }
-
-    // Country filter
-    if (filters.country && publisher.country !== filters.country) {
-      return false;
-    }
-
     // Max spam score filter
     if (
       filters.maxSpamScore &&
@@ -244,14 +242,28 @@ export default function ClientPublishersPage() {
   const endIndex = Math.min(startIndex + pageSize, totalItems);
   const paginatedPublishers = filteredPublishers.slice(startIndex, endIndex);
 
+  const formatEtv = (num: number) => {
+    if (num === null || num === undefined) return "N/A";
+    return new Intl.NumberFormat('en-US', {
+      notation: "compact",
+      maximumFractionDigits: 1
+    }).format(num);
+  };
+
+  const getSpamScoreColor = (score: number) => {
+    if (score <= 30) return "bg-green-100 text-green-800 border-green-200 hover:bg-green-100";
+    if (score <= 60) return "bg-orange-100 text-orange-800 border-orange-200 hover:bg-orange-100";
+    return "bg-red-100 text-red-800 border-red-200 hover:bg-red-100";
+  };
+
   return (
     <div className="flex min-h-screen flex-col">
       <div className="py-5">
         <Card>
           <CardHeader>
-            <CardTitle>Search Publishers</CardTitle>
+            <CardTitle>Top Websites</CardTitle>
             <CardDescription>
-              Find the perfect website for your backlink
+              Explore top domains based on your category
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -271,7 +283,7 @@ export default function ClientPublishersPage() {
                       onChange={(e) => setSearchTerm(e.target.value)}
                       className="flex-grow"
                     />
-                    <Button>Search</Button>
+                    <Button onClick={() => setCurrentPage(1)}>Search</Button>
                   </div>
                 </div>
 
@@ -289,12 +301,9 @@ export default function ClientPublishersPage() {
                     }
                   >
                     <option value="">All Niches</option>
-                    <option value="Technology">Technology</option>
-                    <option value="Health">Health</option>
-                    <option value="Finance">Finance</option>
-                    <option value="Travel">Travel</option>
-                    <option value="Food">Food</option>
-                    <option value="Marketing">Marketing</option>
+                    {Object.keys(NICHE_MAPPING).map((niche) => (
+                        <option key={niche} value={niche}>{niche}</option>
+                    ))}
                   </select>
                 </div>
 
@@ -312,11 +321,9 @@ export default function ClientPublishersPage() {
                     }
                   >
                     <option value="">All Languages</option>
-                    <option value="English">English</option>
-                    <option value="Spanish">Spanish</option>
-                    <option value="French">French</option>
-                    <option value="German">German</option>
-                    <option value="Italian">Italian</option>
+                    {Object.keys(LANGUAGE_MAPPING).map((lang) => (
+                        <option key={lang} value={lang}>{lang}</option>
+                    ))}
                   </select>
                 </div>
 
@@ -334,13 +341,9 @@ export default function ClientPublishersPage() {
                     }
                   >
                     <option value="">All Countries</option>
-                    <option value="USA">USA</option>
-                    <option value="UK">UK</option>
-                    <option value="Canada">Canada</option>
-                    <option value="Australia">Australia</option>
-                    <option value="Germany">Germany</option>
-                    <option value="Italy">Italy</option>
-                    <option value="Japan">Japan</option>
+                    {Object.keys(COUNTRY_MAPPING).map((country) => (
+                        <option key={country} value={country}>{country}</option>
+                    ))}
                   </select>
                 </div>
               </div>
@@ -463,74 +466,70 @@ export default function ClientPublishersPage() {
 
             <div className="mt-6">
               <div className="rounded-md border">
-                <div className="grid grid-cols-8 bg-muted p-4 font-medium">
-                  <div className="col-span-2">Publisher</div>
-                  <div>Niche</div>
-                  <div>Country</div>
-                  <div>Language</div>
-                  <div>DA</div>
-                  <div>Price</div>
-                  <div>Actions</div>
+                <div className="grid grid-cols-5 bg-muted p-4 font-medium">
+                  <div className="col-span-1">Domain</div>
+                  <div>Organic ETV</div>
+                  <div>Spam Score</div>
+                  <div>Rank</div>
+                  <div className="text-right">Actions</div>
                 </div>
                 <div className="divide-y">
-                  {paginatedPublishers.map((publisher) => (
+                  {loading ? (
+                    <div className="p-8 text-center text-muted-foreground flex justify-center items-center">
+                        <Loader2 className="h-6 w-6 animate-spin mr-2" />
+                        Loading publishers...
+                    </div>
+                  ) : paginatedPublishers.length === 0 ? (
+                    <div className="p-8 text-center text-muted-foreground">
+                        No publishers found matching your criteria.
+                    </div>
+                  ) : (
+                    paginatedPublishers.map((publisher) => (
                     <div
                       key={publisher.id}
-                      className="grid grid-cols-8 p-4 items-center"
+                      className="grid grid-cols-5 p-4 items-center"
                     >
-                      <div className="col-span-2">{publisher.name}</div>
-                      <div>{publisher.niche}</div>
-                      <div>{publisher.country}</div>
-                      <div>{publisher.language}</div>
-                      <div>
-                        {publisher.domainAuthority}{" "}
-                        <span className="text-xs text-muted-foreground">
-                          (Spam: {publisher.spamScore}%)
-                        </span>
+                      <div className="col-span-1 font-medium">
+                        <a 
+                            href={`https://${publisher.domain}`} 
+                            target="_blank" 
+                            rel="noopener noreferrer"
+                            className="flex items-center hover:underline text-blue-600"
+                          >
+                            {publisher.domain} <ExternalLink className="h-3 w-3 ml-1" />
+                        </a>
                       </div>
+                      <div>{formatEtv(publisher.organicEtv)}</div>
                       <div>
-                        €{publisher.pricePerLink}
-                        {publisher.includesAiWriting && (
-                          <span className="ml-2 inline-flex items-center rounded-full bg-green-50 px-2 py-0.5 text-xs font-medium text-green-700">
-                            AI included
-                          </span>
-                        )}
+                        {publisher.spamScore !== null ? (
+                             <Badge 
+                               variant="outline" 
+                               className={getSpamScoreColor(publisher.spamScore)}
+                             >
+                               {publisher.spamScore}
+                             </Badge>
+                          ) : "N/A"}
                       </div>
-                      <div className="flex gap-2">
+                      <div>{publisher.rank || "N/A"}</div>
+                      <div className="flex gap-2 justify-end">
                         <Button size="sm" asChild>
-                          <Link href={`/client/publishers/${publisher.id}`}>
-                            Buy Link
+                          <Link href={`/client/orders/create?domain=${publisher.domain}&price=${publisher.pricePerLink}&type=article-posting`}>
+                            Buy Post
                           </Link>
                         </Button>
                         <Button
                           size="sm"
-                          variant={
-                            favoritePublishers.includes(publisher.id)
-                              ? "default"
-                              : "outline"
-                          }
-                          onClick={() => {
-                            if (favoritePublishers.includes(publisher.id)) {
-                              setFavoritePublishers(
-                                favoritePublishers.filter(
-                                  (id) => id !== publisher.id
-                                )
-                              );
-                            } else {
-                              setFavoritePublishers([
-                                ...favoritePublishers,
-                                publisher.id,
-                              ]);
-                            }
-                          }}
+                          variant="ghost"
+                          className="h-8 w-8 p-0"
                         >
-                          {favoritePublishers.includes(publisher.id)
-                            ? "★"
-                            : "☆"}
+                           <span className="sr-only">More</span>
+                           {/* Add dropdown or other actions if needed, for now just placeholder or remove */}
+                           ...
                         </Button>
                       </div>
                     </div>
-                  ))}
+                  ))
+                  )}
                 </div>
               </div>
             </div>

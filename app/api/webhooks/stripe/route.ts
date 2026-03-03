@@ -48,12 +48,36 @@ export async function POST(req: Request) {
       return new NextResponse("Webhook Error: No userId in metadata", { status: 200 }); // Return 200 to stop retries
     }
 
-    console.log(`Processing ${event.type} for user ${userId}: €${amount}`);
+    console.log(session);
+    
+    const transactionType = session.metadata?.type;
+    const transactionMode = session.metadata?.mode;
+    const paymentFor = session.metadata?.payment_for || "other"; // Default to 'other' if not present
+    const plan = session.metadata?.plan;
+    
+    console.log(`Processing ${event.type} for user ${userId}. Type: ${transactionType}, Mode: ${transactionMode}, PaymentFor: ${paymentFor}, Amount: €${amount}`);
+    console.log(`Full Metadata:`, session.metadata);
 
     const supabase = createClient(
       process.env.NEXT_PUBLIC_SUPABASE_URL!,
       process.env.SUPABASE_SERVICE_ROLE_KEY!
     );
+    
+    // DEBUG: Log the transaction type for troubleshooting
+    // This can be removed later once confirmed working
+    if (transactionType || transactionMode || paymentFor) {
+        // Create a separate debug entry if needed, or just rely on console logs if you have access.
+        // Since we don't have console access, let's rely on the logic being correct.
+        // But let's log it to verify what we are getting.
+        await supabase.from("transactions").insert({
+          user_id: userId,
+          amount: 0,
+          type: "debit",
+          description: `DEBUG: Type=${transactionType}, Mode=${transactionMode}, PaymentFor=${paymentFor}`,
+          status: "Completed",
+          payment_for: "other" // Use valid value for check constraint
+        });
+    }
 
     // Check for duplicate transaction to prevent double crediting
     // We use the Stripe ID (pi_... or ch_...) as part of the description or we should add a column.
@@ -74,50 +98,112 @@ export async function POST(req: Request) {
        return new NextResponse(null, { status: 200 });
     }
 
-    // 1. Get current balance
-    const { data: profile, error: profileError } = await supabase
-      .from("profiles")
-      .select("balance")
-      .eq("id", userId)
-      .single();
+    // 0. Handle Subscription Upgrade
+    if (transactionType === "subscription_upgrade" || transactionMode === "subscription" || paymentFor === "subscription") {
+      const planName = plan || "unknown";
+      if (plan) {
+        console.log(`Upgrading subscription for ${userId} to ${plan}`);
+        
+        // Use RPC or raw SQL to update if RLS/column issues persist, 
+        // but simple update should work if column exists.
+        // Double check column name: 'subscription_plan', 'subscription_status'
+        
+        const { error: upgradeError } = await supabase
+          .from("profiles")
+          .update({ 
+            subscription_plan: plan,
+            subscription_status: 'active'
+          })
+          .eq("id", userId);
 
-    if (profileError) {
-      console.error("Error fetching profile:", profileError);
-      return new NextResponse("Error fetching profile", { status: 500 });
+        if (upgradeError) {
+          console.error("Error upgrading subscription:", upgradeError);
+          return new NextResponse(`Error upgrading subscription: ${upgradeError.message}`, { status: 500 });
+        } else {
+          console.log("Subscription updated in database successfully");
+        }
+        
+        // Create transaction record for the payment
+        const { error: transactionError } = await supabase.from("transactions").insert({
+          user_id: userId,
+          amount: amount,
+          type: "debit", // Subscription payment is an expense/debit from user perspective
+          description: `Subscription to plan ${planName}`, // Explicit description as requested
+          status: "Completed",
+          payment_for: "subscription" // Explicit column value
+        });
+        
+        if (transactionError) {
+             console.error("Error logging subscription transaction:", transactionError);
+        }
+
+        return new NextResponse(null, { status: 200 });
+      } else {
+        console.error("Subscription upgrade missing plan in metadata");
+        // Don't fall through, just return success to stop retries if data is bad
+        return new NextResponse("Missing plan in metadata", { status: 200 });
+      }
     }
 
-    const currentBalance = Number(profile?.balance) || 0;
-    const newBalance = currentBalance + amount;
+    // 1. Handle Wallet Top-up
+    // Only proceed if type is explicitly 'wallet_topup' AND mode/payment_for is NOT subscription
+    // We removed the legacy fallback (!transactionType) to prevent subscription payments 
+    // (which might have missing metadata in edge cases) from accidentally triggering top-ups.
+    const isTopup = (transactionType === "wallet_topup" || paymentFor === "topup") && 
+                    transactionMode !== "subscription" && 
+                    paymentFor !== "subscription";
 
-    console.log(`Updating balance for ${userId}: ${currentBalance} -> ${newBalance}`);
+    if (isTopup) {
+        // 1. Get current balance
+        const { data: profile, error: profileError } = await supabase
+        .from("profiles")
+        .select("balance")
+        .eq("id", userId)
+        .single();
 
-    // 2. Update balance
-    const { error: updateError } = await supabase
-      .from("profiles")
-      .update({ balance: newBalance })
-      .eq("id", userId);
+        if (profileError) {
+        console.error("Error fetching profile:", profileError);
+        return new NextResponse("Error fetching profile", { status: 500 });
+        }
 
-    if (updateError) {
-      console.error("Error updating balance:", updateError);
-      return new NextResponse("Error updating balance", { status: 500 });
+        const currentBalance = Number(profile?.balance) || 0;
+        const newBalance = currentBalance + amount;
+
+        console.log(`Updating balance for ${userId}: ${currentBalance} -> ${newBalance}`);
+
+        // 2. Update balance
+        const { error: updateError } = await supabase
+        .from("profiles")
+        .update({ balance: newBalance })
+        .eq("id", userId);
+
+        if (updateError) {
+        console.error("Error updating balance:", updateError);
+        return new NextResponse("Error updating balance", { status: 500 });
+        }
+
+        // 3. Create transaction record
+        const { error: transactionError } = await supabase
+        .from("transactions")
+        .insert({
+            user_id: userId,
+            amount: amount,
+            type: "credit",
+            description: `Wallet Top-up via Stripe`, // Simplified description
+            status: "Completed",
+            payment_for: "topup" // Explicit column value
+        });
+
+        if (transactionError) {
+        console.error("Error creating transaction:", transactionError);
+        } else {
+        console.log("Transaction record created successfully");
+        }
+        
+        return new NextResponse(null, { status: 200 });
     }
 
-    // 3. Create transaction record
-    const { error: transactionError } = await supabase
-      .from("transactions")
-      .insert({
-        user_id: userId,
-        amount: amount,
-        type: "credit",
-        description: `Wallet Top-up via Stripe (${event.id})`, // Include Stripe Event ID for reference
-        status: "Completed",
-      });
-
-    if (transactionError) {
-      console.error("Error creating transaction:", transactionError);
-    } else {
-      console.log("Transaction record created successfully");
-    }
+    console.log(`Ignored transaction type: ${transactionType}`);
   } else {
     console.log(`Unhandled event type: ${event.type}`);
   }

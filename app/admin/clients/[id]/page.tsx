@@ -12,7 +12,6 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { useToast } from "@/hooks/use-toast"
 import { useAuth } from "@/components/auth-provider"
-import DashboardNav from "@/components/dashboard-nav"
 
 // Mock data for clients
 const mockClients = {
@@ -64,11 +63,9 @@ export default function AdminClientDetailPage() {
 
   if (!client) {
     return (
-      <div className="flex min-h-screen flex-col">
-        <DashboardNav />
-        <div className="container py-10">
-          <div className="flex flex-col items-center justify-center py-20">
-            <h1 className="text-2xl font-bold">Client not found</h1>
+      <div className="flex flex-col space-y-6">
+        <div className="flex flex-col items-center justify-center py-20">
+          <h1 className="text-2xl font-bold">Client not found</h1>
             <p className="text-muted-foreground mt-2">The client you're looking for doesn't exist.</p>
             <Button className="mt-4" asChild>
               <Link href="/admin/clients">
@@ -77,7 +74,6 @@ export default function AdminClientDetailPage() {
               </Link>
             </Button>
           </div>
-        </div>
       </div>
     )
   }
@@ -98,11 +94,8 @@ export default function AdminClientDetailPage() {
   }
 
   return (
-    <div className="flex min-h-screen flex-col">
-      <DashboardNav />
-
-      <div className="container py-10">
-        <div className="mb-4">
+    <div className="flex flex-col space-y-6">
+      <div className="mb-4">
           <Button variant="outline" asChild>
             <Link href="/admin/clients">
               <ArrowLeft className="mr-2 h-4 w-4" />
@@ -248,7 +241,6 @@ export default function AdminClientDetailPage() {
           </div>
         </div>
       </div>
-    </div>
   )
 }
 

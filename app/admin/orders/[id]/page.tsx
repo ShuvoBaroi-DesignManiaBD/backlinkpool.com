@@ -1,13 +1,29 @@
 "use client";
 
-import { Label } from "@/components/ui/label";
-
-import type React from "react";
-
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { ArrowLeft, Loader2 } from "lucide-react";
+import {
+  ArrowLeft,
+  Loader2,
+  User,
+  Calendar,
+  Euro,
+  FileText,
+  Globe,
+  ExternalLink,
+  MessageSquare,
+  CheckCircle,
+  AlertCircle,
+  Clock,
+  Maximize2,
+  Minimize2,
+  Eye,
+  PenTool
+} from "lucide-react";
+
+import "./article-styles.css";
+
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -17,140 +33,315 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Label } from "@/components/ui/label";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/components/auth-provider";
-import DashboardNav from "@/components/dashboard-nav";
+import { createBClient } from "@/lib/supabase/client";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
+import { ScrollArea } from "@/components/ui/scroll-area";
 
-// Mock data for orders
-const mockOrders = {
-  "ORD-001": {
-    id: "ORD-001",
-    clientName: "Sarah's SEO Agency",
-    clientId: "CLI-001",
-    publisherName: "Tech Insights Blog",
-    publisherId: "PUB-001",
-    status: "Processing",
-    date: "2023-05-15",
-    price: 50,
-    contentStatus: "Writing in progress",
-    targetKeyword: "backlink strategies 2023",
-    targetUrl: "https://example.com/backlink-strategies",
-    anchorText: "effective backlink strategies",
-    contentReview: false,
-    content:
-      "Content is currently being written by our team. It will be available for review soon.",
-    assignedWriter: "Alex Writer",
-    writerId: "WRI-001",
-  },
-  "ORD-002": {
-    id: "ORD-002",
-    clientName: "Digital Marketing Pro",
-    clientId: "CLI-002",
-    publisherName: "Health & Wellness Today",
-    publisherId: "PUB-002",
-    status: "Ready to Publish",
-    date: "2023-05-12",
-    price: 50,
-    contentStatus: "Ready for review",
-    targetKeyword: "SEO best practices",
-    targetUrl: "https://example.com/seo-best-practices",
-    anchorText: "SEO best practices",
-    contentReview: true,
-    content:
-      "# SEO Best Practices for 2023\n\nSearch Engine Optimization continues to evolve, and staying current with best practices is essential for maintaining visibility online. This article explores the most effective SEO strategies for 2023.\n\n## Focus on User Experience\n\nGoogle's algorithms increasingly prioritize websites that offer excellent user experiences. This includes fast loading times, mobile responsiveness, and intuitive navigation.\n\n## Content Quality Remains King\n\nHigh-quality, relevant content continues to be the foundation of successful SEO. Content should address user needs, answer questions comprehensively, and provide genuine value.\n\n## Embrace Semantic Search\n\nRather than focusing solely on keywords, modern SEO requires understanding user intent and creating content that addresses the context behind searches.",
-  },
-  "ORD-003": {
-    id: "ORD-003",
-    clientName: "SEO Masters",
-    clientId: "CLI-001",
-    publisherName: "Finance Matters",
-    publisherId: "PUB-001",
-    status: "Published",
-    date: "2023-05-10",
-    price: 50,
-    contentStatus: "Published",
-    targetKeyword: "link building guide",
-    targetUrl: "https://example.com/link-building-guide",
-    anchorText: "comprehensive link building guide",
-    contentReview: false,
-    content:
-      "# The Ultimate Link Building Guide for 2023\n\nLink building remains one of the most powerful SEO strategies, but the landscape has changed significantly. This guide covers everything you need to know about effective link building in 2023.\n\n## Quality Over Quantity\n\nRather than pursuing large numbers of low-quality links, focus on acquiring fewer, high-authority backlinks from relevant websites in your industry.\n\n## Content-Driven Link Building\n\nCreate exceptional content that naturally attracts links. This includes original research, comprehensive guides, and unique insights that others want to reference.\n\n## Relationship-Based Outreach\n\nBuild genuine relationships with other website owners and content creators in your niche. Authentic connections lead to more natural link opportunities.",
-    publishedUrl: "https://example.com/link-building-guide-2023",
-  },
-};
+import { PublisherSelector, Publisher } from "./publisher-selector";
+
+interface OrderDetails {
+  id: string;
+  clientName: string;
+  clientId: string;
+  publisherName: string;
+  publisherId: string | null;
+  status: string;
+  date: string;
+  price: number;
+  contentStatus: string | null;
+  keywords: string | null;
+  targetKeyword: string | null;
+  targetUrl: string | null;
+  anchorText: string | null;
+  contentReview: boolean;
+  content: string | null;
+  assignedWriter: string | null;
+  writerId: string | null;
+  publishedUrl: string | null;
+  websiteName: string | null;
+  websiteUrl: string | null;
+  contentType: string | null;
+  requirements: string | null;
+  // This might need to be adjusted if you want to store publisher_id from the publishers table
+  // But typically orders link to a specific "website" or "publisher entity"
+  // If the schema changed to link to `publishers` table instead of `websites` table, 
+  // we need to know the foreign key.
+  // Assuming 'publisher_id' in orders table refers to the user ID (profile_id) or the new publisher ID.
+  // Based on the prompt "instead of the website have to fetch from 'publishers' table",
+  // it implies the selection logic changes.
+  // Let's assume the order still has a `publisher_id` field.
+  // If the `orders` table has a `publisher_id` FK that now points to `public.publishers.id`, that's a big schema change.
+  // BUT the prompt says "instead of the website have to fetch from 'publishers' table".
+  // This likely means the *selection list* comes from `publishers` table.
+  // The `orders` table schema wasn't explicitly said to change, but `publisher_id` usually refers to `auth.users` or `profiles`.
+  // If we are assigning a "Publisher Entity" from the `publishers` table, we might need to store that ID.
+  // Let's assume for now we are storing the `id` from `publishers` table into `orders.publisher_id` 
+  // OR we are just using the `publishers` table to find the user `profile_id` and storing that.
+  //
+  // Looking at the schema provided:
+  // publishers table has `id` (uuid) and `profile_id` (uuid, fk to profiles).
+  //
+  // The existing `orders` table has `publisher_id` which references `auth.users(id)`/`profiles(id)`.
+  //
+  // Option A: We select a Publisher from `publishers` table, and store `publishers.profile_id` into `orders.publisher_id`.
+  // Option B: We store `publishers.id` into `orders.publisher_id`. This would require dropping the FK constraint to `auth.users` if it exists and pointing to `publishers`.
+  //
+  // Given I cannot see the `orders` table FK constraints change in the prompt, I will assume Option A:
+  // We use the `publishers` table to pick a vendor, but we link the order to their `profile_id` (User ID).
+  //
+  // HOWEVER, the prompt says "select a publisher which will be fetched from database".
+  // The `orders` table has `website_id` and `publisher_id`.
+  // If we are selecting from `publishers` table (which seems to replace `websites` table concept or augment it),
+  // we might effectively be ignoring `website_id` or the `publishers` table acts as the "Service Provider".
+  //
+  // Let's look at the previous code:
+  // `website_id: selectedSite.id`
+  // `publisher_id: selectedSite.owner_id`
+  //
+  // If we switch to `publishers` table:
+  // We probably don't have `website_id` anymore if `publishers` table doesn't map 1:1 to a website.
+  // The `publishers` schema has `profile_url` but not necessarily a specific "website for sale".
+  // It looks like a "Service Provider" listing.
+  //
+  // I will update the state to store `publishers` and the selection logic.
+
+  // existing fields...
+  websiteId: string | null;
+}
 
 export default function AdminOrderDetailPage() {
   const { user } = useAuth();
   const params = useParams();
   const router = useRouter();
   const { toast } = useToast();
-  const [isLoading, setIsLoading] = useState(false);
+
+  const [order, setOrder] = useState<OrderDetails | null>(null);
+  const [publishers, setPublishers] = useState<Publisher[]>([]); // Changed from websites
+
+  const [loadingOrder, setLoadingOrder] = useState(true);
   const [isAssigning, setIsAssigning] = useState(false);
-  const [selectedWriter, setSelectedWriter] = useState("");
+  const [isLoading, setIsLoading] = useState(false);
 
+  const supabase = createBClient();
   const orderId = params.id as string;
-  const order = mockOrders[orderId as keyof typeof mockOrders];
 
-  if (!user || user.role !== "admin") {
-    return (
-      <div className="flex h-screen items-center justify-center">
-        <p>You don't have access to this page. Please login as an admin.</p>
-      </div>
-    );
-  }
+  const [isFullScreen, setIsFullScreen] = useState(false);
+  const [isPreviewMode, setIsPreviewMode] = useState(false);
 
-  if (!order) {
-    return (
-      <div className="flex min-h-screen flex-col">
-        <DashboardNav />
-        <div className="container py-10">
-          <div className="flex flex-col items-center justify-center py-20">
-            <h1 className="text-2xl font-bold">Order not found</h1>
-            <p className="text-muted-foreground mt-2">
-              The order you're looking for doesn't exist.
-            </p>
-            <Button className="mt-4" asChild>
-              <Link href="/admin/orders">
-                <ArrowLeft className="mr-2 h-4 w-4" />
-                Back to Orders
-              </Link>
-            </Button>
-          </div>
-        </div>
-      </div>
-    );
-  }
+  const fetchOrderDetails = async () => {
+    try {
+      setLoadingOrder(true);
 
-  const handleAssignWriter = async (e: React.FormEvent) => {
-    e.preventDefault();
+      // Fetch order details with website info
+      const { data: orderData, error: orderError } = await supabase
+        .from("orders")
+        .select(`
+          *,
+          website:websites(id, name, url)
+        `)
+        .eq("id", orderId)
+        .single();
 
-    if (!selectedWriter) {
+      if (orderError) throw orderError;
+      if (!orderData) throw new Error("Order not found");
+
+      // Fetch client profile
+      const { data: clientData } = await supabase
+        .from("profiles")
+        .select("full_name")
+        .eq("id", orderData.client_id)
+        .single();
+
+      // Fetch publisher profile if exists
+      let publisherName = "Unknown Publisher";
+      if (orderData.publisher_id) {
+        // First try to fetch from publishers table (assuming publisher_id could be a publisher entity ID)
+        const { data: publisherEntity } = await supabase
+          .from("publishers")
+          .select("seller_name, profile_id")
+          .eq("id", orderData.publisher_id)
+          .maybeSingle();
+
+        if (publisherEntity) {
+          publisherName = publisherEntity.seller_name;
+        } else {
+          // Fallback: try to fetch from profiles (assuming publisher_id is a user ID)
+          const { data: publisherData } = await supabase
+            .from("profiles")
+            .select("full_name")
+            .eq("id", orderData.publisher_id)
+            .maybeSingle();
+
+          if (publisherData) publisherName = publisherData.full_name || "Unknown Publisher";
+        }
+      } else {
+        publisherName = "Unassigned";
+      }
+
+      // Fetch guest post details (content, keywords)
+      const { data: guestPostData } = await supabase
+        .from("guest_posts")
+        .select("content, keywords, writer_id")
+        .eq("order_id", orderId)
+        .maybeSingle();
+
+      // Determine writer info
+      let writerName: string | null = null;
+      let writerId: string | null = null;
+
+      // Check assignments table first for active assignment
+      const { data: assignmentData } = await supabase
+        .from("assignments")
+        .select("writer_id, status")
+        .eq("order_id", orderId)
+        .maybeSingle();
+
+      if (assignmentData?.writer_id) {
+        writerId = assignmentData.writer_id;
+      } else if (guestPostData?.writer_id) {
+        writerId = guestPostData.writer_id;
+      }
+
+      if (writerId) {
+        const { data: writerData } = await supabase
+          .from("profiles")
+          .select("full_name")
+          .eq("id", writerId)
+          .single();
+        if (writerData) writerName = writerData.full_name;
+      }
+
+      // Construct the order object
+      const formattedOrder: OrderDetails = {
+        id: orderData.id,
+        clientName: clientData?.full_name || "Unknown Client",
+        clientId: orderData.client_id,
+        publisherName: publisherName,
+        publisherId: orderData.publisher_id,
+        status: orderData.status,
+        date: new Date(orderData.created_at).toLocaleDateString(),
+        price: orderData.price,
+        contentStatus: orderData.content_status || "Pending",
+        keywords: orderData?.keywords || null,
+        targetKeyword: orderData.target_keyword || null,
+        anchorText: orderData.anchor_text,
+        targetUrl: orderData.target_url || null,
+        contentReview: orderData.content_status === "Ready for review",
+        content: guestPostData?.content || orderData.content || "No content available yet.",
+        assignedWriter: writerName,
+        writerId: writerId,
+        publishedUrl: orderData.publisher_url || null,
+        websiteName: orderData.website?.name || null,
+        websiteUrl: orderData.website?.url || null,
+        websiteId: orderData.website_id || null,
+        contentType: orderData.content_type || null,
+        requirements: orderData.requirements || null,
+      };
+
+      setOrder(formattedOrder);
+
+    } catch (error) {
+      console.error("Error fetching order:", error);
       toast({
-        title: "Writer Required",
-        description: "Please select a writer to assign.",
+        title: "Error",
+        description: "Failed to load order details. Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setLoadingOrder(false);
+    }
+  };
+
+  const fetchPublishers = async () => {
+    try {
+      const { data, error } = await supabase
+        .from("publishers")
+        .select(`
+          id, 
+          seller_name,
+          profile_url,
+          profile_id,
+          package_features,
+          pricing_tiers,
+          star_rating,
+          total_reviews
+        `);
+
+      if (error) throw error;
+
+      setPublishers(data || []);
+    } catch (error) {
+      console.error("Error fetching publishers:", error);
+    }
+  };
+
+  useEffect(() => {
+    if (orderId) {
+      fetchOrderDetails();
+      fetchPublishers();
+    }
+  }, [orderId, supabase, toast]);
+
+  const handleAssignPublisher = async (publisherId: string) => {
+
+    if (!publisherId) {
+      toast({
+        title: "Selection Required",
+        description: "Please select a publisher to assign.",
         variant: "destructive",
       });
       return;
     }
 
     setIsAssigning(true);
+    try {
+      const selectedPublisher = publishers.find(p => p.id === publisherId);
+      if (!selectedPublisher) throw new Error("Selected publisher not found");
 
-    // Simulate API call
-    await new Promise((resolve) => setTimeout(resolve, 1500));
+      // Based on user feedback:
+      // The `orders.publisher_id` column should store the `publishers.id` (UUID of the publisher entity), 
+      // NOT the `profile_id` (User ID).
 
-    toast({
-      title: "Writer Assigned",
-      description: "The writer has been assigned to this order.",
-    });
+      const { error } = await supabase
+        .from("orders")
+        .update({
+          publisher_id: selectedPublisher.id,
+          website_id: null
+        })
+        .eq("id", orderId);
 
-    setIsAssigning(false);
+      if (error) throw error;
+
+      toast({
+        title: "Publisher Assigned",
+        description: `Successfully assigned to ${selectedPublisher.seller_name}`,
+      });
+
+      // Refresh order details
+      await fetchOrderDetails();
+
+    } catch (error) {
+      console.error("Error assigning publisher:", error);
+      toast({
+        title: "Assignment Failed",
+        description: "Could not assign the publisher. Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsAssigning(false);
+    }
   };
 
   const handleApproveContent = async () => {
     setIsLoading(true);
-
-    // Simulate API call
-    await new Promise((resolve) => setTimeout(resolve, 1500));
+    // Logic for approving content would go here
+    // For now, simulate success
+    await new Promise((resolve) => setTimeout(resolve, 1000));
 
     toast({
       title: "Content Approved",
@@ -158,255 +349,413 @@ export default function AdminOrderDetailPage() {
     });
 
     setIsLoading(false);
-    router.push("/admin/orders");
+    // In a real app, update status in DB
+  };
+
+  if (!user || user.role !== "admin") {
+    return (
+      <div className="flex h-screen items-center justify-center">
+        <Alert variant="destructive" className="max-w-md">
+          <AlertCircle className="h-4 w-4" />
+          <AlertTitle>Access Denied</AlertTitle>
+          <AlertDescription>
+            You don't have permission to view this page. Please login as an admin.
+          </AlertDescription>
+        </Alert>
+      </div>
+    );
+  }
+
+  if (loadingOrder) {
+    return (
+      <div className="flex h-screen items-center justify-center">
+        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+      </div>
+    );
+  }
+
+  if (!order) {
+    return (
+      <div className="flex flex-col items-center justify-center min-h-[60vh] space-y-4">
+        <div className="text-center space-y-2">
+          <h1 className="text-2xl font-bold">Order not found</h1>
+          <p className="text-muted-foreground">The requested order could not be located.</p>
+        </div>
+        <Button asChild variant="outline">
+          <Link href="/admin/orders">
+            <ArrowLeft className="mr-2 h-4 w-4" />
+            Back to Orders
+          </Link>
+        </Button>
+      </div>
+    );
+  }
+
+  const getStatusColor = (status: string) => {
+    switch (status) {
+      case "Published": return "bg-green-100 text-green-800 hover:bg-green-100";
+      case "Ready to Publish": return "bg-blue-100 text-blue-800 hover:bg-blue-100";
+      case "Processing": return "bg-yellow-100 text-yellow-800 hover:bg-yellow-100";
+      case "Rejected": return "bg-red-100 text-red-800 hover:bg-red-100";
+      default: return "bg-gray-100 text-gray-800 hover:bg-gray-100";
+    }
   };
 
   return (
-    <div className="flex min-h-screen flex-col">
-      <DashboardNav />
-
-      <div className="container py-10">
-        <div className="mb-4">
-          <Button variant="outline" asChild>
+    <div className="space-y-8 pb-10">
+      {/* Header Section */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div className="space-y-1">
+          <div className="flex items-center gap-2 text-muted-foreground mb-2">
+            <Link href="/admin/orders" className="hover:text-primary transition-colors">
+              Orders
+            </Link>
+            <span>/</span>
+            <span>Details</span>
+          </div>
+          <div className="flex items-center gap-3">
+            <h1 className="text-3xl font-bold tracking-tight">Order {order.id.slice(0, 8)}...</h1>
+            <Badge className={getStatusColor(order.status)} variant="secondary">
+              {order.status}
+            </Badge>
+          </div>
+        </div>
+        <div className="flex items-center gap-2">
+          <Button variant="outline" size="sm" asChild>
             <Link href="/admin/orders">
               <ArrowLeft className="mr-2 h-4 w-4" />
-              Back to Orders
+              Back
             </Link>
           </Button>
+          <Button variant="destructive" size="sm">
+            Cancel Order
+          </Button>
         </div>
+      </div>
 
-        <div className="mb-8">
-          <h1 className="text-3xl font-bold">Order {order.id}</h1>
-          <p className="text-muted-foreground">Manage order details</p>
-        </div>
+      <div className="grid gap-6 lg:grid-cols-3">
 
-        <div className="grid gap-6 md:grid-cols-2">
+        {/* Main Content Column */}
+        <div className="lg:col-span-2 space-y-6">
+
+          {/* Order Overview */}
           <Card>
             <CardHeader>
-              <CardTitle>Order Information</CardTitle>
-              <CardDescription>
-                Basic information about the order
-              </CardDescription>
+              <CardTitle className="flex items-center gap-2">
+                <FileText className="h-5 w-5 text-primary" />
+                Order Overview
+              </CardTitle>
             </CardHeader>
-            <CardContent>
-              <dl className="space-y-4">
-                <div className="flex justify-between">
-                  <dt className="font-medium">Order ID:</dt>
-                  <dd>{order.id}</dd>
+            <CardContent className="grid sm:grid-cols-2 gap-6">
+              <div className="space-y-1">
+                <Label className="text-muted-foreground">Client</Label>
+                <div className="flex items-center gap-2 font-medium">
+                  <User className="h-4 w-4 text-muted-foreground" />
+                  <Link href={`/admin/clients/${order.clientId}`} className="hover:underline text-primary">
+                    {order.clientName}
+                  </Link>
                 </div>
-                <div className="flex justify-between">
-                  <dt className="font-medium">Client:</dt>
-                  <dd>
-                    <Link
-                      href={`/admin/clients/${order.clientId}`}
-                      className="text-primary hover:underline"
-                    >
-                      {order.clientName}
-                    </Link>
-                  </dd>
+              </div>
+
+              <div className="space-y-1">
+                <Label className="text-muted-foreground">Date Created</Label>
+                <div className="flex items-center gap-2 font-medium">
+                  <Calendar className="h-4 w-4 text-muted-foreground" />
+                  {order.date}
                 </div>
-                <div className="flex justify-between">
-                  <dt className="font-medium">Publisher:</dt>
-                  <dd>
-                    <Link
-                      href={`/admin/publisher/${order.publisherId}`}
-                      className="text-primary hover:underline"
-                    >
-                      {order.publisherName}
-                    </Link>
-                  </dd>
+              </div>
+
+              <div className="space-y-1">
+                <Label className="text-muted-foreground">Price</Label>
+                <div className="flex items-center gap-2 font-medium">
+                  <Euro className="h-4 w-4 text-muted-foreground" />
+                  {order.price.toFixed(2)}
                 </div>
-                <div className="flex justify-between">
-                  <dt className="font-medium">Date:</dt>
-                  <dd>{order.date}</dd>
+              </div>
+
+              <div className="space-y-1">
+                <Label className="text-muted-foreground">Content Type</Label>
+                <div className="font-medium">
+                  {order.contentType || "Standard Guest Post"}
                 </div>
-                <div className="flex justify-between">
-                  <dt className="font-medium">Price:</dt>
-                  <dd>€{order.price}</dd>
-                </div>
-                <div className="flex justify-between">
-                  <dt className="font-medium">Status:</dt>
-                  <dd>
-                    <span
-                      className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${
-                        order.status === "Published"
-                          ? "bg-green-100 text-green-800"
-                          : order.status === "Ready to Publish"
-                          ? "bg-blue-100 text-blue-800"
-                          : "bg-yellow-100 text-yellow-800"
-                      }`}
-                    >
-                      {order.status}
-                    </span>
-                  </dd>
-                </div>
-                <div className="flex justify-between">
-                  <dt className="font-medium">Content Status:</dt>
-                  <dd>
-                    <span
-                      className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${
-                        order.contentStatus === "Published"
-                          ? "bg-green-100 text-green-800"
-                          : order.contentStatus === "Ready for review"
-                          ? "bg-blue-100 text-blue-800"
-                          : "bg-yellow-100 text-yellow-800"
-                      }`}
-                    >
-                      {order.contentStatus}
-                    </span>
-                  </dd>
-                </div>
-                <div className="flex justify-between">
-                  <dt className="font-medium">Target Keyword:</dt>
-                  <dd>{order.targetKeyword}</dd>
-                </div>
-                <div className="flex justify-between">
-                  <dt className="font-medium">Target URL:</dt>
-                  <dd className="truncate max-w-[200px]">{order.targetUrl}</dd>
-                </div>
-                <div className="flex justify-between">
-                  <dt className="font-medium">Anchor Text:</dt>
-                  <dd>{order.anchorText}</dd>
-                </div>
-                <div className="flex justify-between">
-                  <dt className="font-medium">Content Review:</dt>
-                  <dd>{order.contentReview ? "Yes" : "No"}</dd>
-                </div>
-                <div className="flex justify-between">
-                  <dt className="font-medium">Assigned Writer:</dt>
-                  <dd>
-                    {order.assignedWriter ? (
-                      <Link
-                        href={`/admin/writers/${order.writerId}`}
-                        className="text-primary hover:underline"
-                      >
-                        {order.assignedWriter}
-                      </Link>
-                    ) : (
-                      <span className="text-yellow-600">Not assigned</span>
-                    )}
-                  </dd>
-                </div>
-              </dl>
+              </div>
             </CardContent>
           </Card>
 
-          <div className="space-y-6">
-            <Card>
-              <CardHeader>
-                <CardTitle>Content</CardTitle>
-                <CardDescription>
-                  Order content status and preview
-                </CardDescription>
+          {/* SEO & Content Details */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Globe className="h-5 w-5 text-primary" />
+                SEO & Content Details
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-6">
+              <div className="grid sm:grid-cols-2 gap-4">
+                <div className="space-y-1.5">
+                  <Label className="text-muted-foreground text-xs uppercase tracking-wider">Target Keyword</Label>
+                  <div className="font-medium p-2 bg-muted/50 rounded-md border">
+                    {order.keywords || "Not specified"}
+                  </div>
+                </div>
+                <div className="space-y-1.5">
+                  <Label className="text-muted-foreground text-xs uppercase tracking-wider">Anchor Text</Label>
+                  <div className="font-medium p-2 bg-muted/50 rounded-md border">
+                    {order.anchorText || "Not specified"}
+                  </div>
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label className="text-muted-foreground text-xs uppercase tracking-wider">Target URL</Label>
+                <div className="flex items-center gap-2 p-2 bg-muted/50 rounded-md border text-sm overflow-hidden">
+                  <ExternalLink className="h-4 w-4 text-muted-foreground shrink-0" />
+                  <a href={order.targetUrl || "#"} target="_blank" rel="noopener noreferrer" className="truncate hover:underline text-primary">
+                    {order.targetUrl || "Not specified"}
+                  </a>
+                </div>
+              </div>
+
+              {order.requirements && (
+                <div className="space-y-1.5">
+                  <Label className="text-muted-foreground text-xs uppercase tracking-wider">Client Requirements</Label>
+                  <div className="p-3 bg-yellow-50/50 border border-yellow-100 rounded-md text-sm text-yellow-900">
+                    {order.requirements}
+                  </div>
+                </div>
+              )}
+
+              <div className="space-y-2 pt-2">
+                <div className="flex items-center justify-between">
+                  <Label className="text-base font-semibold">Article Content</Label>
+                  <div className="flex items-center gap-2">
+                    <Badge variant="outline" className={order.contentStatus === 'Published' ? 'border-green-500 text-green-600' : ''}>
+                      {order.contentStatus || "Pending"}
+                    </Badge>
+                    {order.content && order.status !== "Processing" && (
+                      <>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="h-6 w-6 p-0"
+                          onClick={() => setIsPreviewMode(!isPreviewMode)}
+                          title={isPreviewMode ? "Edit Mode" : "Preview Mode"}
+                        >
+                          {isPreviewMode ? <PenTool className="h-4 w-4" /> : <Eye className="h-4 w-4 text-muted-foreground hover:text-primary" />}
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="h-6 w-6 p-0"
+                          onClick={() => setIsFullScreen(true)}
+                          title="View Full Screen"
+                        >
+                          <Maximize2 className="h-4 w-4 text-muted-foreground hover:text-primary" />
+                        </Button>
+                      </>
+                    )}
+                  </div>
+                </div>
+
+                {order.status === "Processing" && !order.content ? (
+                  <div className="flex flex-col items-center justify-center h-40 border-2 border-dashed rounded-lg bg-muted/30 text-muted-foreground">
+                    <Clock className="h-8 w-8 mb-2 opacity-50" />
+                    <p>Content is currently being written</p>
+                  </div>
+                ) : (
+                  <div className={`rounded-md border p-4 max-h-[400px] overflow-y-auto bg-card text-sm leading-relaxed relative group article-content ${!isPreviewMode ? 'whitespace-pre-wrap' : ''}`}>
+                    {isPreviewMode ? (
+                      <div dangerouslySetInnerHTML={{ __html: order.content || "" }} />
+                    ) : (
+                      order.content || "No content available yet."
+                    )}
+
+                    {/* Hover expand button */}
+                    {order.content && (
+                      <div className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity flex gap-1">
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          className="h-8 px-2 text-xs shadow-sm"
+                          onClick={() => setIsPreviewMode(!isPreviewMode)}
+                        >
+                          {isPreviewMode ? <PenTool className="h-3 w-3 mr-1" /> : <Eye className="h-3 w-3 mr-1" />}
+                          {isPreviewMode ? "Code" : "Preview"}
+                        </Button>
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          className="h-8 px-2 text-xs shadow-sm"
+                          onClick={() => setIsFullScreen(true)}
+                        >
+                          <Maximize2 className="h-3 w-3 mr-1" />
+                          Expand
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              {/* Full Screen Content Dialog */}
+              <Dialog open={isFullScreen} onOpenChange={setIsFullScreen}>
+                <DialogContent className="max-w-[90vw] w-full h-[90vh] flex flex-col p-0 gap-0">
+                  <DialogHeader className="px-6 py-4 border-b flex flex-row items-center justify-between space-y-0">
+                    <div className="flex items-center gap-2">
+                      <DialogTitle className="text-xl flex items-center gap-2">
+                        <FileText className="h-5 w-5 text-primary" />
+                        Article Content Review
+                      </DialogTitle>
+                    </div>
+                    <div className="flex items-center gap-2 mr-8">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setIsPreviewMode(!isPreviewMode)}
+                      >
+                        {isPreviewMode ? <PenTool className="h-4 w-4 mr-2" /> : <Eye className="h-4 w-4 mr-2" />}
+                        {isPreviewMode ? "View Code" : "Preview HTML"}
+                      </Button>
+                    </div>
+                  </DialogHeader>
+
+                  <div className="flex-1 overflow-hidden flex flex-col bg-muted/10">
+                    <div className="flex-1 overflow-auto p-6 md:p-10 max-w-4xl mx-auto w-full bg-background shadow-sm my-4 rounded-lg border article-content">
+                      {isPreviewMode ? (
+                        <div dangerouslySetInnerHTML={{ __html: order.content || "" }} />
+                      ) : (
+                        <div className="prose prose-sm md:prose-base max-w-none whitespace-pre-wrap leading-relaxed font-mono text-sm">
+                          {order.content}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  <DialogFooter className="px-6 py-4 border-t bg-background">
+                    <div className="flex items-center justify-between w-full">
+                      <div className="text-sm text-muted-foreground">
+                        {order.content?.split(/\s+/).length || 0} words
+                      </div>
+                      <div className="flex gap-2">
+                        <Button variant="outline" onClick={() => setIsFullScreen(false)}>
+                          Close
+                        </Button>
+                        {order.status === "Ready to Publish" && (
+                          <Button onClick={() => {
+                            setIsFullScreen(false);
+                            handleApproveContent();
+                          }}>
+                            <CheckCircle className="mr-2 h-4 w-4" />
+                            Approve Content
+                          </Button>
+                        )}
+                      </div>
+                    </div>
+                  </DialogFooter>
+                </DialogContent>
+              </Dialog>
+            </CardContent>
+            {order.status === "Ready to Publish" && (
+              <CardFooter className="bg-muted/30 border-t pt-4">
+                <Button onClick={handleApproveContent} disabled={isLoading} className="w-full sm:w-auto">
+                  {isLoading ? (
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  ) : <CheckCircle className="mr-2 h-4 w-4" />}
+                  Approve Content
+                </Button>
+              </CardFooter>
+            )}
+          </Card>
+        </div>
+
+        {/* Sidebar Column */}
+        <div className="space-y-6">
+
+          {/* Assignment Card */}
+          <Card className="border-l-4 border-l-primary shadow-sm">
+            <CardHeader className="pb-3">
+              <CardTitle className="text-lg">Assignment</CardTitle>
+              <CardDescription>Manage publisher assignment</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="space-y-2">
+                <Label>Assigned Publisher</Label>
+
+                <PublisherSelector
+                  publishers={publishers}
+                  onAssign={handleAssignPublisher}
+                  isAssigning={isAssigning}
+                  currentPublisherId={order.publisherId}
+                />
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Published URL Card */}
+          {order.status === "Published" && order.publishedUrl && (
+            <Card className="bg-green-50/50 border-green-100">
+              <CardHeader className="pb-2">
+                <CardTitle className="text-base text-green-800 flex items-center gap-2">
+                  <CheckCircle className="h-4 w-4" />
+                  Published Live
+                </CardTitle>
               </CardHeader>
               <CardContent>
-                <div className="space-y-4">
-                  {order.status === "Processing" ? (
-                    <div className="rounded-md bg-muted p-4">
-                      <p>{order.content}</p>
-                    </div>
-                  ) : (
-                    <div className="rounded-md border p-4 max-h-96 overflow-y-auto whitespace-pre-wrap">
-                      {order.content}
-                    </div>
-                  )}
+                <a
+                  href={order.publishedUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-sm text-green-700 hover:underline break-all flex items-start gap-2"
+                >
+                  <ExternalLink className="h-4 w-4 shrink-0 mt-0.5" />
+                  {order.publishedUrl}
+                </a>
+              </CardContent>
+            </Card>
+          )}
 
-                  {order.status === "Published" && (
-                    <div className="mt-4">
-                      <h3 className="font-medium mb-2">Published URL:</h3>
-                      <a
-                        href={order.publishedUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-primary hover:underline break-all"
-                      >
-                        {order.publishedUrl}
-                      </a>
-                    </div>
-                  )}
+          {/* Writer Info (Read Only) */}
+          <Card>
+            <CardHeader className="pb-3">
+              <CardTitle className="text-base">Writer Info</CardTitle>
+            </CardHeader>
+            <CardContent>
+              {order?.contentType === "writer-provided" && order.assignedWriter ? (
+                <div className="flex items-center gap-3">
+                  <div className="h-8 w-8 rounded-full bg-primary/10 flex items-center justify-center text-primary font-bold text-xs">
+                    {order.assignedWriter.charAt(0)}
+                  </div>
+                  <div>
+                    <p className="font-medium text-sm">{order.assignedWriter}</p>
+                    <Link href={`/admin/writers/${order.writerId}`} className="text-xs text-muted-foreground hover:underline">
+                      View Profile
+                    </Link>
+                  </div>
                 </div>
-              </CardContent>
-              {order.status === "Ready to Publish" && (
-                <CardFooter>
-                  <Button onClick={handleApproveContent} disabled={isLoading}>
-                    {isLoading ? (
-                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                    ) : null}
-                    {isLoading ? "Approving..." : "Approve Content"}
-                  </Button>
-                </CardFooter>
+              ) : (
+                <div className="text-sm text-muted-foreground italic">
+                  Writer not required for this order.
+                </div>
               )}
-            </Card>
+            </CardContent>
+          </Card>
 
-            {!order.assignedWriter && order.status === "Processing" && (
-              <Card>
-                <CardHeader>
-                  <CardTitle>Assign Writer</CardTitle>
-                  <CardDescription>
-                    Assign a writer to this order
-                  </CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <form
-                    id="assignWriterForm"
-                    className="space-y-4"
-                    onSubmit={handleAssignWriter}
-                  >
-                    <div className="space-y-2">
-                      <Label htmlFor="writer">Select Writer</Label>
-                      <select
-                        id="writer"
-                        className="w-full rounded-md border border-input bg-background px-3 py-2"
-                        value={selectedWriter}
-                        onChange={(e) => setSelectedWriter(e.target.value)}
-                        required
-                      >
-                        <option value="">Select a writer...</option>
-                        <option value="WRI-001">
-                          Alex Writer (Technology, Health, Finance)
-                        </option>
-                      </select>
-                    </div>
-                  </form>
-                </CardContent>
-                <CardFooter>
-                  <Button
-                    type="submit"
-                    form="assignWriterForm"
-                    disabled={isAssigning}
-                  >
-                    {isAssigning ? (
-                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                    ) : null}
-                    {isAssigning ? "Assigning..." : "Assign Writer"}
-                  </Button>
-                </CardFooter>
-              </Card>
-            )}
-
-            <Card>
-              <CardHeader>
-                <CardTitle>Actions</CardTitle>
-                <CardDescription>Manage order</CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-2">
-                <Button variant="outline" className="w-full justify-start">
-                  Send Message to Client
-                </Button>
-                <Button variant="outline" className="w-full justify-start">
-                  Send Message to Publisher
-                </Button>
-                {order.assignedWriter && (
-                  <Button variant="outline" className="w-full justify-start">
-                    Send Message to Writer
-                  </Button>
-                )}
-                <Button variant="destructive" className="w-full justify-start">
-                  Cancel Order
-                </Button>
-              </CardContent>
-            </Card>
-          </div>
+          {/* Actions */}
+          <Card>
+            <CardHeader className="pb-3">
+              <CardTitle className="text-base">Quick Actions</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-2">
+              <Button variant="outline" className="w-full justify-start" size="sm">
+                <MessageSquare className="mr-2 h-4 w-4" />
+                Message Client
+              </Button>
+              <Button variant="outline" className="w-full justify-start" size="sm">
+                <MessageSquare className="mr-2 h-4 w-4" />
+                Message Publisher
+              </Button>
+            </CardContent>
+          </Card>
         </div>
       </div>
     </div>

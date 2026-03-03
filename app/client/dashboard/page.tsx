@@ -17,7 +17,7 @@
 
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import Link from "next/link";
 import { 
   DollarSign, 
@@ -30,7 +30,8 @@ import {
   Plus, 
   ArrowRight,
   CreditCard,
-  ExternalLink
+  ExternalLink,
+  Layers
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -50,80 +51,83 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
+import { Progress } from "@/components/ui/progress";
 import { useAuth } from "@/components/auth-provider";
-import { mockProjects } from "@/lib/mock-data";
-
-/**
- * Mock data for client orders
- */
-const mockOrders = [
-  {
-    id: "ORD-001",
-    publisherName: "Tech Insights Blog",
-    status: "Processing",
-    date: "2023-05-15",
-    price: 50,
-    contentStatus: "Writing in progress",
-  },
-  {
-    id: "ORD-002",
-    publisherName: "Digital Marketing Hub",
-    status: "Published",
-    date: "2023-05-10",
-    price: 50,
-    contentStatus: "Published",
-    url: "https://example.com/blog-post",
-  },
-];
-
-/**
- * Mock data for available publishers
- */
-const mockPublishers = [
-  {
-    id: "PUB-001",
-    name: "Tech Insights Blog",
-    niche: "Technology",
-    country: "USA",
-    language: "English",
-    domainAuthority: 45,
-    spamScore: 2,
-    pricePerLink: 50,
-  },
-  {
-    id: "PUB-002",
-    name: "Health & Wellness Today",
-    niche: "Health",
-    country: "UK",
-    language: "English",
-    domainAuthority: 38,
-    spamScore: 1,
-    pricePerLink: 45,
-  },
-  {
-    id: "PUB-003",
-    name: "Finance Matters",
-    niche: "Finance",
-    country: "Canada",
-    language: "English",
-    domainAuthority: 52,
-    spamScore: 3,
-    pricePerLink: 60,
-  },
-  {
-    id: "PUB-004",
-    name: "Travel Adventures",
-    niche: "Travel",
-    country: "Australia",
-    language: "English",
-    domainAuthority: 41,
-    spamScore: 2,
-    pricePerLink: 55,
-  },
-];
 
 export default function ClientDashboard() {
-  const { user } = useAuth();
+  const { user, supabase } = useAuth();
+  const [projects, setProjects] = useState<any[]>([]);
+  const [orders, setOrders] = useState<any[]>([]);
+  const [subscriptionPlan, setSubscriptionPlan] = useState<string>("starter");
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    async function fetchData() {
+      if (!user) return;
+
+      try {
+        const [projectsResponse, ordersResponse, profileResponse] = await Promise.all([
+          supabase
+            .from("projects")
+            .select("*")
+            .order("created_at", { ascending: false }),
+          supabase
+            .from("orders")
+            .select(`
+              id,
+              status,
+              created_at,
+              price,
+              content_status,
+              domains (
+                domain
+              )
+            `)
+            .eq("client_id", user.id)
+            .order("created_at", { ascending: false }),
+          supabase
+             .from("profiles")
+             .select("*")
+             .eq("id", user.id)
+             .single()
+        ]);
+
+        if (projectsResponse.data) {
+          const mappedProjects = projectsResponse.data.map((p) => ({
+            ...p,
+            domainAuthority: p.domain_authority || 0,
+            initialDomainAuthority: p.domain_authority || 0,
+            spamScore: p.spam_score || 0,
+            backlinksCount: p.backlinks_count || 0,
+          }));
+          setProjects(mappedProjects);
+        }
+
+        if (ordersResponse.data) {
+          const mappedOrders = ordersResponse.data.map((o: any) => ({
+            id: o.id,
+            publisherName: o.domains?.domain || "Unknown Publisher",
+            status: o.status,
+            date: new Date(o.created_at).toLocaleDateString(),
+            price: o.price,
+            contentStatus: o.content_status || "Pending",
+          }));
+          setOrders(mappedOrders);
+        }
+
+        if (profileResponse.data) {
+          setSubscriptionPlan(profileResponse.data.subscription_plan || "starter");
+        }
+
+      } catch (error) {
+        console.error("Error fetching dashboard data:", error);
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    fetchData();
+  }, [user, supabase]);
 
   // Access control - redirect if not a client
   if (!user || user.role !== "client") {
@@ -136,23 +140,64 @@ export default function ClientDashboard() {
 
   // Calculate DA improvement percentage
   const calculateImprovement = (current: number, initial: number) => {
+    if (initial === 0) return "0.0";
     const improvement = ((current - initial) / initial) * 100;
     return improvement.toFixed(1);
   };
 
-  return (
-    <div className="flex flex-col space-y-8 animate-in fade-in duration-500">
-      <div className="flex items-center justify-between">
-        <h1 className="text-3xl font-bold tracking-tight">Dashboard Overview</h1>
-        <Button asChild>
-          <Link href="/client/projects/new">
-            <Plus className="mr-2 h-4 w-4" /> Add Project
-          </Link>
-        </Button>
-      </div>
-
-      {/* Metrics Cards */}
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+  const PLAN_LIMITS: Record<string, number> = {
+    starter: 3,
+    professional: 10,
+    enterprise: Infinity,
+  };
+  const projectLimit = PLAN_LIMITS[subscriptionPlan] || 3;
+   const projectsUsed = projects.length;
+   const isUnlimited = projectLimit === Infinity;
+   const usagePercent = isUnlimited ? 0 : (projectsUsed / projectLimit) * 100;
+   const isLimitReached = !isUnlimited && projectsUsed >= projectLimit;
+ 
+   return (
+     <div className="flex flex-col space-y-8 animate-in fade-in duration-500">
+       <div className="flex items-center justify-between">
+         <h1 className="text-3xl font-bold tracking-tight">Dashboard Overview</h1>
+         {isLimitReached ? (
+           <Button disabled>
+             <Plus className="mr-2 h-4 w-4" /> Limit Reached
+           </Button>
+         ) : (
+           <Button asChild>
+             <Link href="/client/projects/new">
+               <Plus className="mr-2 h-4 w-4" /> Add Project
+             </Link>
+           </Button>
+         )}
+       </div>
+ 
+       {/* Metrics Cards */}
+      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-5">
+        <Card className="hover:shadow-md transition-shadow">
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">
+              Subscription
+            </CardTitle>
+            <CreditCard className="h-4 w-4 text-muted-foreground" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold capitalize">
+              {subscriptionPlan}
+            </div>
+            <div className="mt-2 space-y-2">
+              <div className="flex justify-between text-xs text-muted-foreground">
+                <span>Projects</span>
+                <span>{projectsUsed} / {isUnlimited ? '∞' : projectLimit}</span>
+              </div>
+              {!isUnlimited && <Progress value={usagePercent} className="h-1.5" />}
+            </div>
+            <Button variant="link" className="px-0 h-auto mt-2 text-xs" asChild>
+              <Link href="/client/subscription">Manage Plan</Link>
+            </Button>
+          </CardContent>
+        </Card>
         <Card className="hover:shadow-md transition-shadow">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">
@@ -172,12 +217,30 @@ export default function ClientDashboard() {
         <Card className="hover:shadow-md transition-shadow">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">
+              Active Projects
+            </CardTitle>
+            <Layers className="h-4 w-4 text-muted-foreground" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">
+              {projects.length}
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Projects being tracked
+            </p>
+          </CardContent>
+        </Card>
+        <Card className="hover:shadow-md transition-shadow">
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">
               Active Orders
             </CardTitle>
             <Package className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{mockOrders.length}</div>
+            <div className="text-2xl font-bold">
+              {orders.filter(o => o.status !== 'Published' && o.status !== 'Rejected').length}
+            </div>
             <p className="text-xs text-muted-foreground">
               Orders in progress
             </p>
@@ -191,25 +254,11 @@ export default function ClientDashboard() {
             <LinkIcon className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">1</div>
-            <p className="text-xs text-muted-foreground">
-              Total links published
-            </p>
-          </CardContent>
-        </Card>
-        <Card className="hover:shadow-md transition-shadow">
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">
-              Available Publishers
-            </CardTitle>
-            <Users className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
             <div className="text-2xl font-bold">
-              {mockPublishers.length}
+              {orders.filter(o => o.status === 'Published').length}
             </div>
             <p className="text-xs text-muted-foreground">
-              Publishers to choose from
+              Total links published
             </p>
           </CardContent>
         </Card>
@@ -230,7 +279,7 @@ export default function ClientDashboard() {
         </div>
         
         <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-          {mockProjects.slice(0, 3).map((project) => (
+          {projects.slice(0, 3).map((project) => (
             <Card key={project.id} className="overflow-hidden hover:border-primary/50 transition-colors">
               <CardContent className="p-6">
                 <div className="flex justify-between items-start mb-4">
@@ -279,17 +328,25 @@ export default function ClientDashboard() {
           ))}
           
           {/* Add Project Card */}
-          <Card className="flex flex-col items-center justify-center p-6 border-dashed hover:border-primary/50 transition-colors cursor-pointer bg-muted/5">
+          <Card className={`flex flex-col items-center justify-center p-6 border-dashed transition-colors bg-muted/5 ${isLimitReached ? 'opacity-50 cursor-not-allowed' : 'hover:border-primary/50 cursor-pointer'}`}>
             <div className="h-12 w-12 rounded-full bg-primary/10 flex items-center justify-center mb-4">
               <Plus className="h-6 w-6 text-primary" />
             </div>
             <h3 className="font-semibold text-lg mb-2">Add New Project</h3>
-            <p className="text-sm text-muted-foreground text-center mb-4">Start tracking a new domain</p>
-            <Button asChild variant="secondary" size="sm">
-              <Link href="/client/projects/new">
-                Create Project
-              </Link>
-            </Button>
+            <p className="text-sm text-muted-foreground text-center mb-4">
+              {isLimitReached ? "Plan Limit Reached" : "Start tracking a new domain"}
+            </p>
+            {isLimitReached ? (
+              <Button variant="secondary" size="sm" disabled>
+                Limit Reached
+              </Button>
+            ) : (
+              <Button asChild variant="secondary" size="sm">
+                <Link href="/client/projects/new">
+                  Create Project
+                </Link>
+              </Button>
+            )}
           </Card>
         </div>
       </div>
@@ -313,24 +370,38 @@ export default function ClientDashboard() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {mockOrders.map((order) => (
-                  <TableRow key={order.id}>
-                    <TableCell>
-                      <div className="font-medium">{order.publisherName}</div>
-                      <div className="text-xs text-muted-foreground">
-                        {order.id}
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      <Badge variant={order.status === "Published" ? "default" : "secondary"}>
-                        {order.status}
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="text-right font-medium">
-                      €{order.price}
+                {loading ? (
+                  <TableRow>
+                    <TableCell colSpan={3} className="text-center py-4 text-muted-foreground">
+                      Loading orders...
                     </TableCell>
                   </TableRow>
-                ))}
+                ) : orders.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={3} className="text-center py-4 text-muted-foreground">
+                      No orders found
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  orders.slice(0, 5).map((order) => (
+                    <TableRow key={order.id}>
+                      <TableCell>
+                        <div className="font-medium">{order.publisherName}</div>
+                        <div className="text-xs text-muted-foreground">
+                          {order.id}
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        <Badge variant={order.status === "Published" ? "default" : "secondary"}>
+                          {order.status}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="text-right font-medium">
+                        €{order.price}
+                      </TableCell>
+                    </TableRow>
+                  ))
+                )}
               </TableBody>
             </Table>
           </CardContent>

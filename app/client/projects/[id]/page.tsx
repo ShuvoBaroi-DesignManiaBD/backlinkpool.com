@@ -85,6 +85,8 @@ interface Competitor {
   avg_traffic: number;
 }
 
+import { createLandingPage, deleteLandingPage } from "@/app/actions/landing-page";
+
 export default function ProjectDetailsPage() {
   const { user } = useAuth();
   const params = useParams();
@@ -207,85 +209,24 @@ export default function ProjectDetailsPage() {
         }
       }
 
-      // Check if URL belongs to project domain
-      try {
-        const urlObj = new URL(url);
-        // We use include because subdomain might be involved or www vs non-www
-        if (!urlObj.hostname.includes(cleanProjectDomain)) {
-          toast.error(`URL must belong to the project domain: ${cleanProjectDomain}`);
-          setSaving(false);
-          return;
-        }
-      } catch (e) {
-        // If URL parsing fails, stop
-        toast.error("Invalid URL format");
-        setSaving(false);
+      const result = await createLandingPage(
+        projectId,
+        url,
+        newLandingPageName,
+        newLandingPageBudget ? parseFloat(newLandingPageBudget) : 0
+      );
+
+      if (result.error) {
+        toast.error(result.error);
         return;
       }
 
-      // Trigger On-Page Analysis via API
-      let analysisResult: any = null;
-      try {
-        const analysisResponse = await fetch('/api/page-analysis', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            domain: project.domain,
-            landingPageUrl: url,
-            budget: newLandingPageBudget ? parseFloat(newLandingPageBudget) : 0,
-            // Optionally pass serp_task_id if available to trigger AI summary
-          })
-        });
-        
-        if (analysisResponse.ok) {
-           analysisResult = await analysisResponse.json();
-        }
-      } catch (apiError) {
-        console.error("Analysis API failed:", apiError);
-      }
-
-      // Prepare insert data
-      const insertData: any = {
-        project_id: projectId,
-        url: url,
-        name: newLandingPageName || url, 
-        budget: newLandingPageBudget ? parseFloat(newLandingPageBudget) : 0,
-        analysis_status: analysisResult?.onpage?.id ? 'completed' : 'pending'
-      };
-
-      // If we got SEO data, add it
-      if (analysisResult?.seo_data) {
-        insertData.title_tag = analysisResult.seo_data.title;
-        insertData.meta_description = analysisResult.seo_data.description;
-        insertData.h1_tag = analysisResult.seo_data.h1;
-        insertData.load_time = analysisResult.seo_data.load_time ? parseFloat(analysisResult.seo_data.load_time) : null;
-        insertData.seo_score = analysisResult.seo_data.score ? Math.round(analysisResult.seo_data.score) : 0;
-        
-        // Add new metrics
-        insertData.internal_links_count = analysisResult.seo_data.internal_links_count || 0;
-        insertData.external_links_count = analysisResult.seo_data.external_links_count || 0;
-        insertData.broken_resources = analysisResult.seo_data.broken_resources || false;
-        insertData.broken_links = analysisResult.seo_data.broken_links || false;
-        insertData.duplicate_title = analysisResult.seo_data.duplicate_title || false;
-        insertData.duplicate_description = analysisResult.seo_data.duplicate_description || false;
-        insertData.duplicate_content = analysisResult.seo_data.duplicate_content || false;
-        insertData.size = analysisResult.seo_data.size || 0;
-      }
-
-      const { data, error } = await supabase
-        .from("project_landing_pages")
-        .insert(insertData)
-        .select()
-        .single();
-
-      if (error) throw error;
-
-      setLandingPages([data, ...landingPages]);
+      setLandingPages([result.data, ...landingPages]);
       setNewLandingPageUrl("");
       setNewLandingPageName("");
       setNewLandingPageBudget("");
       setIsLandingPageDialogOpen(false);
-      toast.success(analysisResult?.seo_data ? "Landing page added with SEO data" : "Landing page added (analysis pending)");
+      toast.success(result.data.analysis_status === 'completed' ? "Landing page added with SEO data" : "Landing page added (analysis pending)");
     } catch (error) {
       console.error("Error adding landing page:", error);
       toast.error("Failed to add landing page");

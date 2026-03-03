@@ -1,5 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
 import { NextResponse } from "next/server";
+import { PLAN_LIMITS, PlanType } from "@/lib/limits";
 
 export async function POST(request: Request) {
   try {
@@ -19,6 +20,37 @@ export async function POST(request: Request) {
       return NextResponse.json(
         { error: "Domain is required" },
         { status: 400 },
+      );
+    }
+
+    // Check subscription limits
+    const { data: profile } = await supabase
+      .from("profiles")
+      .select("*")
+      .eq("id", user.id)
+      .single();
+
+    const plan = (profile?.subscription_plan || "starter") as PlanType;
+    const limit = PLAN_LIMITS[plan]?.projects ?? 3;
+
+    // Count existing projects
+    const { count, error: countError } = await supabase
+      .from("projects")
+      .select("*", { count: "exact", head: true })
+      .eq("owner_id", user.id);
+
+    if (countError) {
+      console.error("Error counting projects:", countError);
+      return NextResponse.json(
+        { error: "Failed to check project limits" },
+        { status: 500 }
+      );
+    }
+
+    if ((count || 0) >= limit) {
+      return NextResponse.json(
+        { error: `Project limit reached for ${plan} plan. Please upgrade to add more projects.` },
+        { status: 403 }
       );
     }
 

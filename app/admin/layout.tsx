@@ -1,28 +1,21 @@
-import DashboardNav from "@/components/dashboard-nav";
-import { DashboardTabs } from "../components/dashboard-tabs";
+import { AdminSidebar } from "./components/admin-sidebar";
+import { AdminHeader } from "./components/admin-header";
 import ProtectedRoute from "@/components/protected-route";
 
-export default function PublisherLayout({
+export default function AdminLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
   return (
     <ProtectedRoute>
-      <div className="flex min-h-screen flex-col">
-        <DashboardNav />
-        <div className="container py-10">
-          <div className="flex flex-col space-y-2">
-            {/* Dashboard Header */}
-            <div className="space-y-2">
-              <h1 className="text-3xl font-bold">Admin Dashboard</h1>
-              <p className="text-muted-foreground">
-                Manage the backlink marketplace
-              </p>
-            </div>
-            <DashboardTabs />
+      <div className="fixed inset-0 flex overflow-hidden bg-gray-50/40 dark:bg-zinc-900/40">
+        <AdminSidebar />
+        <div className="flex-1 flex flex-col h-full overflow-hidden">
+          <AdminHeader />
+          <main className="flex-1 overflow-y-auto p-6 md:p-10 w-full">
             {children}
-          </div>
+          </main>
         </div>
       </div>
     </ProtectedRoute>

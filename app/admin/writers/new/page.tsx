@@ -13,7 +13,6 @@ import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { useToast } from "@/hooks/use-toast"
 import { useAuth } from "@/components/auth-provider"
-import DashboardNav from "@/components/dashboard-nav"
 
 export default function AdminAddWriterPage() {
   const { user } = useAuth()
@@ -46,11 +45,8 @@ export default function AdminAddWriterPage() {
   }
 
   return (
-    <div className="flex min-h-screen flex-col">
-      <DashboardNav />
-
-      <div className="container py-10">
-        <div className="mb-4">
+    <div className="flex flex-col space-y-6">
+      <div className="mb-4">
           <Button variant="outline" asChild>
             <Link href="/admin/writers">
               <ArrowLeft className="mr-2 h-4 w-4" />
@@ -124,7 +120,6 @@ export default function AdminAddWriterPage() {
             </Button>
           </CardFooter>
         </Card>
-      </div>
     </div>
   )
 }

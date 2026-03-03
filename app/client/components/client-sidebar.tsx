@@ -16,8 +16,9 @@ import {
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/components/auth-provider";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import Image from "next/image";
+import { Progress } from "@/components/ui/progress";
 
 const sidebarItems = [
   {
@@ -52,10 +53,41 @@ const sidebarItems = [
   },
 ];
 
+import { Badge } from "@/components/ui/badge";
+
 export function ClientSidebar() {
   const pathname = usePathname();
-  const { logout } = useAuth();
+  const { user, logout, supabase } = useAuth();
   const [isCollapsed, setIsCollapsed] = useState(false);
+  const [projectCount, setProjectCount] = useState(0);
+
+  useEffect(() => {
+    async function fetchProjectCount() {
+      if (!user) return;
+      
+      const { count, error } = await supabase
+        .from("projects")
+        .select("*", { count: "exact", head: true })
+        .eq("owner_id", user.id);
+        
+      if (!error) {
+        setProjectCount(count || 0);
+      }
+    }
+    
+    fetchProjectCount();
+  }, [user, supabase]);
+
+  const PLAN_LIMITS: Record<string, number> = {
+    starter: 3,
+    professional: 10,
+    enterprise: Infinity,
+  };
+  
+  const plan = user?.subscription_plan || "starter";
+  const limit = PLAN_LIMITS[plan] || 3;
+  const isUnlimited = limit === Infinity;
+  const usagePercent = isUnlimited ? 0 : Math.min((projectCount / limit) * 100, 100);
 
   return (
     <aside
@@ -135,6 +167,39 @@ export function ClientSidebar() {
       </div>
 
       <div className="border-t p-4">
+        {!isCollapsed && user?.role === "client" && (
+          <div className="mb-4">
+            <div className="flex items-center justify-between mb-2">
+              <span className="text-xs font-semibold text-muted-foreground uppercase">
+                Subscription
+              </span>
+              <Badge variant="outline" className="text-[10px] h-5 capitalize">
+                {user.subscription_status || "Active"}
+              </Badge>
+            </div>
+            <div className="bg-muted/50 rounded-lg p-3 border">
+              <div className="font-medium capitalize mb-2">
+                {user.subscription_plan || "Starter"} Plan
+              </div>
+              
+              <div className="space-y-1 mb-3">
+                <div className="flex justify-between text-xs text-muted-foreground">
+                  <span>Projects</span>
+                  <span>{projectCount} / {isUnlimited ? '∞' : limit}</span>
+                </div>
+                {!isUnlimited && <Progress value={usagePercent} className="h-1.5" />}
+              </div>
+
+              <Button
+                variant="link"
+                className="h-auto p-0 text-xs text-primary"
+                asChild
+              >
+                <Link href="/client/subscription">Manage Subscription</Link>
+              </Button>
+            </div>
+          </div>
+        )}
         <Button
           variant="ghost"
           className={cn(

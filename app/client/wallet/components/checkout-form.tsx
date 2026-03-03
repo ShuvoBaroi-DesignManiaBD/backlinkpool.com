@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import { Loader2 } from "lucide-react";
 
-export default function CheckoutForm({ amount, onSuccess }: { amount: number, onSuccess: () => void }) {
+export default function CheckoutForm({ amount, onSuccess, returnUrl }: { amount: number, onSuccess: () => void, returnUrl?: string }) {
   const stripe = useStripe();
   const elements = useElements();
   const { toast } = useToast();
@@ -31,7 +31,7 @@ export default function CheckoutForm({ amount, onSuccess }: { amount: number, on
     const { error } = await stripe.confirmPayment({
       elements,
       confirmParams: {
-        return_url: `${window.location.origin}/client/wallet`,
+        return_url: returnUrl || `${window.location.origin}/client/wallet`,
       },
       redirect: "if_required",
     });

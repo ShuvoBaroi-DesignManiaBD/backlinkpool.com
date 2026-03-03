@@ -7,7 +7,6 @@ import { Globe, Menu } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/components/auth-provider";
 import { cn } from "@/lib/utils";
-import { ThemeSwitcher } from "./theme-switcher";
 
 export default function MainNav() {
   const pathname = usePathname();

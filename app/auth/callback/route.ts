@@ -9,44 +9,38 @@ export async function GET(request: Request) {
 
   if (code) {
     const supabase = await createClient();
-    const { error } = await supabase.auth.exchangeCodeForSession(code);
-    if (!error) {
-      // Check if profile exists and create if missing
-      const { data: { user } } = await supabase.auth.getUser();
+    const { data, error } = await supabase.auth.exchangeCodeForSession(code);
+    if (!error && data?.session?.user) {
+      const user = data.session.user;
       
-      if (user) {
-        const { data: existingProfile } = await supabase
-          .from("profiles")
-          .select("id")
-          .eq("id", user.id)
-          .single();
+      // Check if profile exists and create if missing
+      const metadata = user.user_metadata || {};
+      
+      console.log("Auth callback: ensuring profile exists for user", user.id);
+      
+      const { error: insertError } = await supabase.from("profiles").upsert({
+        id: user.id,
+        email: user.email,
+        full_name: metadata.full_name,
+        username: metadata.username,
+        role: metadata.role || "client",
+        // Publisher fields
+        website: metadata.website || null,
+        niche: metadata.niche || null,
+        country: metadata.country || null,
+        language: metadata.language || null,
+        price_per_link: metadata.pricePerLink ? Number(metadata.pricePerLink) : null,
+        // Client fields
+        company: metadata.company || null,
+        // Writer fields
+        specialties: metadata.specialties || null,
+        experience: metadata.experience ? Number(metadata.experience) : null,
+      });
 
-        if (!existingProfile) {
-          const metadata = user.user_metadata || {};
-          
-          const { error: insertError } = await supabase.from("profiles").upsert({
-            id: user.id,
-            email: user.email,
-            full_name: metadata.full_name,
-            username: metadata.username,
-            role: metadata.role || "client",
-            // Publisher fields
-            website: metadata.website || null,
-            niche: metadata.niche || null,
-            country: metadata.country || null,
-            language: metadata.language || null,
-            price_per_link: metadata.pricePerLink ? Number(metadata.pricePerLink) : null,
-            // Client fields
-            company: metadata.company || null,
-            // Writer fields
-            specialties: metadata.specialties || null,
-            experience: metadata.experience ? Number(metadata.experience) : null,
-          });
-
-          if (insertError) {
-            console.error("Error creating profile in callback:", insertError);
-          }
-        }
+      if (insertError) {
+        console.error("Error creating/updating profile in callback:", insertError);
+      } else {
+        console.log("Profile ensured successfully in callback");
       }
 
       const forwardedHost = request.headers.get("x-forwarded-host"); // original origin before load balancer

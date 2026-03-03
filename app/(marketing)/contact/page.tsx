@@ -29,15 +29,15 @@ export default function ContactPage() {
 
       <motion.div
         variants={staggerContainer}
-        className="mt-16 grid gap-8 md:grid-cols-3"
+        className="mt-16 grid gap-8 md:grid-cols-2"
       >
         {[
           {
             icon: Phone,
             title: "Phone",
             subtitle: "Mon-Fri from 8am to 5pm",
-            contact: "+1 (555) 123-4567",
-            href: "tel:+1-555-123-4567",
+            contact: "+371 29277647",
+            href: "tel:+371-29277647",
           },
           {
             icon: Mail,
@@ -45,14 +45,7 @@ export default function ContactPage() {
             subtitle: "We'll respond within 24 hours",
             contact: "support@BacklinkPool.com",
             href: "mailto:support@BacklinkPool.com",
-          },
-          {
-            icon: MapPin,
-            title: "Office",
-            subtitle: "Come say hello at our office",
-            contact: "123 Market St, Suite 456\nSan Francisco, CA 94103",
-            href: null,
-          },
+          }
         ].map((item, index) => (
           <motion.div key={index} variants={listItem}>
             <Card className="group hover:shadow-lg transition-shadow duration-300">

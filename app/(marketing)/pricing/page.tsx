@@ -26,7 +26,7 @@ export default function PricingPage() {
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.5 }}
       >
-        <h1 className="text-4xl font-bold tracking-tight sm:text-5xl">
+        <h1 className="text-4xl font-bold tracking-tight sm:text-4xl">
           Transparent Pricing
         </h1>
         <p className="mt-4 text-lg text-gray-600">
@@ -47,8 +47,8 @@ export default function PricingPage() {
         >
           <div className="p-6">
             <h3 className="text-xl font-bold">Starter</h3>
-            <div className="mt-4 flex items-baseline text-5xl font-extrabold">
-              $99
+            <div className="mt-4 flex items-baseline text-4xl font-extrabold">
+              0 EUR
               <span className="ml-1 text-xl font-medium text-gray-500">
                 /month
               </span>
@@ -61,11 +61,10 @@ export default function PricingPage() {
           <div className="flex flex-1 flex-col p-6 pt-0">
             <ul className="space-y-3">
               {[
-                "5 backlinks per month",
-                "DA 20-40 websites",
-                "Basic content creation",
+                "Up to 3 projects",
+                "DA up to 50",
+                "Premium content creation",
                 "Email support",
-                "Basic reporting",
               ].map((feature, index) => (
                 <li key={index} className="flex items-start">
                   <svg
@@ -105,8 +104,8 @@ export default function PricingPage() {
               Most Popular
             </div>
             <h3 className="text-xl font-bold">Professional</h3>
-            <div className="mt-4 flex items-baseline text-5xl font-extrabold">
-              $249
+            <div className="mt-4 flex items-baseline text-4xl font-extrabold">
+              299 EUR
               <span className="ml-1 text-xl font-medium text-gray-500">
                 /month
               </span>
@@ -118,12 +117,13 @@ export default function PricingPage() {
           <div className="flex flex-1 flex-col p-6 pt-0">
             <ul className="space-y-3">
               {[
-                "15 backlinks per month",
-                "DA 30-60 websites",
+                "AI planning tool",
+                "AI analytics",
+                "Up to 10 projects",
+                "Up to 15 landing pages per project",
+                "DA up to 80",
                 "Premium content creation",
-                "Priority email & chat support",
-                "Advanced reporting & analytics",
-                "Competitor backlink analysis",
+                "Email support",
               ].map((feature, index) => (
                 <li key={index} className="flex items-start">
                   <svg
@@ -160,8 +160,8 @@ export default function PricingPage() {
         >
           <div className="p-6">
             <h3 className="text-xl font-bold">Enterprise</h3>
-            <div className="mt-4 flex items-baseline text-5xl font-extrabold">
-              $599
+            <div className="mt-4 flex items-baseline text-4xl font-extrabold">
+              999 EUR
               <span className="ml-1 text-xl font-medium text-gray-500">
                 /month
               </span>
@@ -173,12 +173,14 @@ export default function PricingPage() {
           <div className="flex flex-1 flex-col p-6 pt-0">
             <ul className="space-y-3">
               {[
-                "40 backlinks per month",
-                "DA 40-80+ websites",
-                "Expert content creation",
-                "Dedicated account manager",
-                "Comprehensive SEO reporting",
-                "White-label reporting",
+                "AI planning tool",
+                "AI analytics",
+                "Unlimited projects",
+                "Unlimited landing pages",
+                "No limits for DA",
+                "Premium content creation",
+                "Advanced SEO reporting",
+                "White label reporting",
                 "API access",
               ].map((feature, index) => (
                 <li key={index} className="flex items-start">

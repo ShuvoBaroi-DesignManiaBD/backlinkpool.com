@@ -11,7 +11,6 @@ import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { useToast } from "@/hooks/use-toast"
 import { useAuth } from "@/components/auth-provider"
-import DashboardNav from "@/components/dashboard-nav"
 
 export default function AdminSettingsPage() {
   const { user } = useAuth()
@@ -42,22 +41,19 @@ export default function AdminSettingsPage() {
   }
 
   return (
-    <div className="flex min-h-screen flex-col">
-      <DashboardNav />
+    <div className="flex flex-col space-y-6">
+      <div className="mb-8">
+        <h1 className="text-3xl font-bold">Platform Settings</h1>
+        <p className="text-muted-foreground">Manage marketplace settings</p>
+      </div>
 
-      <div className="container py-10">
-        <div className="mb-8">
-          <h1 className="text-3xl font-bold">Platform Settings</h1>
-          <p className="text-muted-foreground">Manage marketplace settings</p>
-        </div>
-
-        <div className="grid gap-6">
-          <Card>
-            <CardHeader>
-              <CardTitle>General Settings</CardTitle>
-              <CardDescription>Configure marketplace settings</CardDescription>
-            </CardHeader>
-            <CardContent>
+      <div className="grid gap-6">
+        <Card>
+          <CardHeader>
+            <CardTitle>General Settings</CardTitle>
+            <CardDescription>Configure marketplace settings</CardDescription>
+          </CardHeader>
+          <CardContent>
               <form className="space-y-4" onSubmit={handleSaveSettings}>
                 <div className="space-y-2">
                   <Label htmlFor="platformName">Platform Name</Label>
@@ -141,7 +137,6 @@ export default function AdminSettingsPage() {
             </CardContent>
           </Card>
         </div>
-      </div>
     </div>
   )
 }

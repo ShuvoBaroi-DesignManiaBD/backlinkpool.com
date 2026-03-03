@@ -4,7 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import Stripe from "stripe";
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, {
-  apiVersion: "2025-02-24.acacia",
+  apiVersion: "2026-01-28.clover",
 });
 
 export async function createPaymentIntent(amount: number) {
@@ -28,6 +28,8 @@ export async function createPaymentIntent(amount: number) {
       currency: "eur",
       metadata: {
         userId: user.id,
+        type: "wallet_topup",
+        payment_for: "topup", // Explicit payment_for column value
       },
       automatic_payment_methods: {
         enabled: true,

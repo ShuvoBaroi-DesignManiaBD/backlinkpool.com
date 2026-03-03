@@ -3,8 +3,7 @@
 import Link from "next/link"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { useAuth } from "@/components/auth-provider"
-import DashboardNav from "@/components/dashboard-nav"
+import { useAuth } from "@/components/auth-provider";
 
 // Mock data for writers
 const mockWriters = [
@@ -30,27 +29,20 @@ export default function AdminWritersPage() {
   }
 
   return (
-    <div className="flex min-h-screen flex-col">
-      <DashboardNav />
-
-      <div className="container py-10">
-        <div className="mb-8">
+    <div className="flex flex-col space-y-6">
+      <div className="flex items-center justify-between">
+        <div>
           <h1 className="text-3xl font-bold">Writers</h1>
           <p className="text-muted-foreground">Manage content writers</p>
         </div>
+        <Button asChild>
+          <Link href="/admin/writers/new">Add Writer</Link>
+        </Button>
+      </div>
 
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between">
-            <div>
-              <CardTitle>All Writers</CardTitle>
-              <CardDescription>Manage content writers</CardDescription>
-            </div>
-            <Button asChild>
-              <Link href="/admin/writers/new">Add Writer</Link>
-            </Button>
-          </CardHeader>
-          <CardContent>
-            <div className="rounded-md border">
+      <Card>
+        <CardContent className="p-0">
+            <div className="rounded-md">
               <div className="grid grid-cols-6 bg-muted p-4 font-medium">
                 <div>ID</div>
                 <div>Name</div>
@@ -82,7 +74,6 @@ export default function AdminWritersPage() {
             </div>
           </CardContent>
         </Card>
-      </div>
     </div>
   )
 }

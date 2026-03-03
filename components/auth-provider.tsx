@@ -22,6 +22,8 @@ export type User = {
   email: string;
   role: "publisher" | "client" | "writer" | "admin";
   balance?: number;
+  subscription_plan?: string;
+  subscription_status?: string;
 };
 
 export type RegisterData = {
@@ -120,7 +122,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     initializeAuth();
   }, []);
 
-  const fetchUserProfile = async (supabaseUser: SupabaseUser) => {
+  const fetchUserProfile = async (supabaseUser: SupabaseUser): Promise<User | null> => {
     try {
       // First try to get profile from 'profiles' table
       const { data: profile, error } = await supabase
@@ -129,8 +131,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         .eq("id", supabaseUser.id)
         .single();
 
+      let userData: User;
+
       if (profile) {
-        setUser({
+        userData = {
           id: profile.id,
           name:
             profile.full_name || supabaseUser.email?.split("@")[0] || "User",
@@ -138,30 +142,37 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           email: supabaseUser.email || "",
           role: (profile.role as User["role"]) || "client",
           balance: profile.balance || 0,
-        });
+          subscription_plan: profile.subscription_plan || "starter",
+          subscription_status: profile.subscription_status || "active",
+        };
       } else {
         // Fallback to metadata if profile doesn't exist yet (e.g. before trigger runs)
         // or if using mock users without running schema
         const meta = supabaseUser.user_metadata;
-        setUser({
+        userData = {
           id: supabaseUser.id,
           name: meta.full_name || supabaseUser.email?.split("@")[0] || "User",
           username: meta.username || supabaseUser.email?.split("@")[0],
           email: supabaseUser.email || "",
           role: (meta.role as User["role"]) || "client",
-        });
+        };
       }
+      
+      setUser(userData);
+      return userData;
     } catch (error) {
       console.error("Error fetching user profile:", error);
       // Fallback to minimal user info
-      setUser({
+      const userData: User = {
         id: supabaseUser.id,
         name: supabaseUser.email?.split("@")[0] || "User",
         username: supabaseUser.email?.split("@")[0],
         email: supabaseUser.email || "",
         role: (supabaseUser.user_metadata?.role as User["role"]) || "client",
         balance: 0,
-      });
+      };
+      setUser(userData);
+      return userData;
     } finally {
       setIsLoading(false);
     }
@@ -217,12 +228,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
       if (data.user) {
         // fetchUserProfile will be triggered by onAuthStateChange, but we can also do it here to be sure before redirect
-        await fetchUserProfile(data.user);
+        const userProfile = await fetchUserProfile(data.user);
 
         // Redirect based on role (need to get it from profile or metadata)
         // We can access user state but it might not be updated yet due to closure
         // So we use the fetched data or metadata
-        const role = data.user.user_metadata?.role || "client";
+        const role = userProfile?.role || data.user.user_metadata?.role || "client";
 
         switch (role) {
           case "publisher":

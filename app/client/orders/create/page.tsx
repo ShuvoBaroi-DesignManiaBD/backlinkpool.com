@@ -107,6 +107,7 @@ function CreateOrderForm() {
         setAiKeywords(data.keywords);
         setContent(data.content); // Use the main content state so it's submitted
         toast.success("Content generated successfully!");
+        setContentType("ai-generated")
       } else {
         toast.error(data.error || "Failed to generate content");
       }
@@ -188,10 +189,11 @@ function CreateOrderForm() {
           anchor_text: anchorText,
           status: "Processing",
           type: typeParam,
-          content_type: contentType === 'ai-generated' ? 'client-provided' : contentType,
+          content_type: contentType,
           content: contentType === 'ai-generated' ? `<h1>${aiTitle}</h1><p><strong>Keywords:</strong> ${aiKeywords}</p>${content}` : content,
           requirements: requirements,
-          domain_id: domainId
+          domain_id: domainId,
+          keywords: aiKeywords || null
       };
       console.log("Order payload:", orderPayload);
 

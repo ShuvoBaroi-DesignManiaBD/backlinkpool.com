@@ -13,7 +13,6 @@ import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { useToast } from "@/hooks/use-toast"
 import { useAuth } from "@/components/auth-provider"
-import DashboardNav from "@/components/dashboard-nav"
 
 // Mock data for writers
 const mockWriters = {
@@ -52,11 +51,9 @@ export default function AdminWriterDetailPage() {
 
   if (!writer) {
     return (
-      <div className="flex min-h-screen flex-col">
-        <DashboardNav />
-        <div className="container py-10">
-          <div className="flex flex-col items-center justify-center py-20">
-            <h1 className="text-2xl font-bold">Writer not found</h1>
+      <div className="flex flex-col space-y-6">
+        <div className="flex flex-col items-center justify-center py-20">
+          <h1 className="text-2xl font-bold">Writer not found</h1>
             <p className="text-muted-foreground mt-2">The writer you're looking for doesn't exist.</p>
             <Button className="mt-4" asChild>
               <Link href="/admin/writers">
@@ -65,7 +62,6 @@ export default function AdminWriterDetailPage() {
               </Link>
             </Button>
           </div>
-        </div>
       </div>
     )
   }
@@ -86,11 +82,8 @@ export default function AdminWriterDetailPage() {
   }
 
   return (
-    <div className="flex min-h-screen flex-col">
-      <DashboardNav />
-
-      <div className="container py-10">
-        <div className="mb-4">
+    <div className="flex flex-col space-y-6">
+      <div className="mb-4">
           <Button variant="outline" asChild>
             <Link href="/admin/writers">
               <ArrowLeft className="mr-2 h-4 w-4" />
@@ -233,7 +226,6 @@ export default function AdminWriterDetailPage() {
           </div>
         </div>
       </div>
-    </div>
   )
 }
 
