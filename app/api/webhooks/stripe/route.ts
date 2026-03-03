@@ -127,7 +127,7 @@ export async function POST(req: Request) {
         const { error: transactionError } = await supabase.from("transactions").insert({
           user_id: userId,
           amount: amount,
-          type: "debit", // Subscription payment is an expense/debit from user perspective
+          type: "credit", // Changed to credit as requested (Income for platform)
           description: `Subscription to plan ${planName}`, // Explicit description as requested
           status: "Completed",
           payment_for: "subscription" // Explicit column value
