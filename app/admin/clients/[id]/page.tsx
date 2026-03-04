@@ -1,4 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { redirect } from "next/navigation";
 import AdminClientDetailsClient from "./client-details-client";
 import { Button } from "@/components/ui/button";
@@ -18,8 +19,11 @@ export default async function AdminClientDetailPage({
     redirect("/auth/login");
   }
 
+  // Use Admin Client to bypass RLS
+  const adminSupabase = createAdminClient();
+
   // Fetch client profile
-  const { data: client, error } = await supabase
+  const { data: client, error } = await adminSupabase
     .from("profiles")
     .select("*")
     .eq("id", clientId)
@@ -43,7 +47,7 @@ export default async function AdminClientDetailPage({
   }
 
   // Calculate order stats
-  const { data: orders } = await supabase
+  const { data: orders } = await adminSupabase
     .from("orders")
     .select("price")
     .eq("client_id", clientId);
@@ -54,17 +58,15 @@ export default async function AdminClientDetailPage({
   const formattedClient = {
     id: client.id,
     name: client.full_name || "Unknown",
-    email: client.email || "", // Email might not be in profiles if using auth.users, but often copied. 
-    // If email is not in profiles, we can't easily get it from auth.users via client sdk unless we are admin and use service role or it's exposed.
-    // Assuming profiles has email or we skip it.
-    company: client.company || "",
+    email: client.email || "", 
+    company: client.company || "", 
     phone: client.phone || "",
     country: client.country || "",
     balance: client.balance || 0,
     ordersPlaced,
     totalSpent,
     date: new Date(client.created_at).toLocaleDateString(),
-    status: "Active", // Assuming active if they exist
+    status: client.account_status || "active", 
   };
 
   return <AdminClientDetailsClient client={formattedClient} />;
