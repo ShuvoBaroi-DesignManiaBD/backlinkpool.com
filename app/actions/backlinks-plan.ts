@@ -117,7 +117,7 @@ export async function generateLinkPlan(formOrObj: FormData | any) {
 
     const budget = Number(data.budget || 0);
     const months = Number(data.months || 1);
-    const costPerLink = 6; // Fixed cost as per requirement (6 EUR)
+    const costPerPost= 6; // Fixed cost as per requirement (6 EUR)
     
     const da = data.DA || 0;
     const backlinksCount = data.backlinks || 0;
@@ -149,7 +149,7 @@ export async function generateLinkPlan(formOrObj: FormData | any) {
       **Campaign Constraints:**
       - Total Budget: ${budget} EUR
       - Campaign Duration: ${months} months
-      - Fixed Cost per Link: ${costPerLink} EUR
+      - Fixed Cost per guest post: ${costPerPost} EUR
       
       **Objectives:**
       1. Bridge the gap in Referring Domains and DA between the client and competitors.
@@ -159,8 +159,10 @@ export async function generateLinkPlan(formOrObj: FormData | any) {
       **Instructions:**
       - Calculate the maximum number of links possible: floor(Budget / ${costPerLink}).
       - Distribute these links across the ${months} months.
+      - Calculate the number of guest posts needed to achieve the "Domain Gap" across the ${months} months.
       - Provide a strategy for each month (e.g., focus on guest posts, niche edits, diversity).
       - Analyze the "Domain Gap" and estimate how much this plan will close it.
+      - Analyze what should be the DA of the target domains to achieve the "Domain Gap"
       
       **Output Format:**
       You MUST return ONLY a valid JSON object. Do not include markdown code blocks or any other text.
@@ -176,6 +178,7 @@ export async function generateLinkPlan(formOrObj: FormData | any) {
           {
             "month": number,
             "links_count": number,
+            "guest_posts_count": number,
             "cost": number,
             "focus_strategy": "string",
             "expected_outcome": "string"
@@ -239,7 +242,7 @@ export async function generateLinkPlan(formOrObj: FormData | any) {
                 domain: domain,
                 budget: budget,
                 months: months,
-                cost_per_link: costPerLink,
+                cost_per_guest_post: costPerPost,
                 plan_data: planData
             });
 

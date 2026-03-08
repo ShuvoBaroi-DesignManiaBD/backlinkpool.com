@@ -84,17 +84,16 @@ export default function BacklinkPlanTab({
   const handleConfirmOrder = async (monthData: any, index: number) => {
     setAddingToCart(index);
     try {
-        const result = await generateAndAddToCart(project.id, monthData);
-        if (result.error) {
-            toast.error(result.error);
-        } else {
-            toast.success(`Added ${result.count} items to cart for Month ${monthData.month}`);
-            router.refresh();
-        }
+        const params = new URLSearchParams();
+        params.set("domain", `Monthly Plan - Month ${monthData.month}`);
+        params.set("price", monthData.cost.toString());
+        params.set("type", "link-insertion");
+        params.set("projectId", project.id);
+        
+        router.push(`/client/orders/create?${params.toString()}`);
     } catch (error) {
         console.error(error);
-        toast.error("Failed to add items to cart");
-    } finally {
+        toast.error("Failed to navigate to order page");
         setAddingToCart(null);
     }
   };
@@ -205,6 +204,7 @@ export default function BacklinkPlanTab({
                             <TableRow>
                                 <TableHead>Month</TableHead>
                                 <TableHead>Links</TableHead>
+                                <TableHead>Guest posts</TableHead>
                                 <TableHead>Cost</TableHead>
                                 <TableHead>Strategy</TableHead>
                                 <TableHead>Expected Outcome</TableHead>
@@ -215,6 +215,7 @@ export default function BacklinkPlanTab({
                                 <TableRow key={i}>
                                     <TableCell className="font-bold">Month {m.month}</TableCell>
                                     <TableCell>{m.links_count}</TableCell>
+                                    <TableCell>{m.guest_posts_count}</TableCell>
                                     <TableCell>${m.cost}</TableCell>
                                     <TableCell>{m.focus_strategy}</TableCell>
                                     <TableCell className="text-muted-foreground text-sm">{m.expected_outcome}</TableCell>
@@ -261,6 +262,7 @@ export default function BacklinkPlanTab({
                              <TableRow>
                                  <TableHead>Month</TableHead>
                                  <TableHead>Items</TableHead>
+                                 <TableHead>Guest posts</TableHead>
                                  <TableHead>Estimated Cost</TableHead>
                                  <TableHead>Strategy</TableHead>
                                  <TableHead className="text-right">Action</TableHead>
@@ -271,6 +273,7 @@ export default function BacklinkPlanTab({
                                  <TableRow key={i}>
                                      <TableCell className="font-bold">Month {m.month}</TableCell>
                                      <TableCell>{m.links_count} Links</TableCell>
+                                     <TableCell>{m.guest_posts_count} Guest posts</TableCell>
                                      <TableCell>${m.cost}</TableCell>
                                      <TableCell className="max-w-[200px] truncate" title={m.focus_strategy}>{m.focus_strategy}</TableCell>
                                      <TableCell className="text-right">
