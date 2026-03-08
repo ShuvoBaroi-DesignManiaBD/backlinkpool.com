@@ -104,6 +104,7 @@ interface ProjectDetailsClientProps {
   backlinks: any[];
   avgDA: number;
   doFollowPercentage: number;
+  initialPlan?: any;
 }
 
 export default function ProjectDetailsClient({
@@ -114,6 +115,7 @@ export default function ProjectDetailsClient({
   backlinks,
   avgDA,
   doFollowPercentage,
+  initialPlan,
 }: ProjectDetailsClientProps) {
   const router = useRouter();
   const [landingPages, setLandingPages] = useState<LandingPage[]>(initialLandingPages);
@@ -130,7 +132,13 @@ export default function ProjectDetailsClient({
   const [planBudget, setPlanBudget] = useState("500");
   const [planMonths, setPlanMonths] = useState("3");
   const [generatingPlan, setGeneratingPlan] = useState(false);
-  const [generatedPlan, setGeneratedPlan] = useState<any>(null);
+  const [generatedPlan, setGeneratedPlan] = useState<any>(initialPlan);
+
+  useEffect(() => {
+    if (initialPlan) {
+      setGeneratedPlan(initialPlan);
+    }
+  }, [initialPlan]);
 
   // Extract data from project (assuming DB has these fields now)
   const checks = project.checks || {};
