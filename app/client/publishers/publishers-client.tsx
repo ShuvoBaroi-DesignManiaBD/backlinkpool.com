@@ -15,6 +15,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ExternalLink, Loader2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { NicheSelector } from "./niche-selector";
 
 // Mapping for Niche to DataForSEO Category Code
 const NICHE_MAPPING: Record<string, number> = {
@@ -72,11 +73,17 @@ interface Publisher {
   includesAiWriting: boolean;
 }
 
-interface PublishersClientProps {
-  initialPublishers: any[];
+interface Category {
+  id: number;
+  name: string;
 }
 
-export default function PublishersClient({ initialPublishers }: PublishersClientProps) {
+interface PublishersClientProps {
+  initialPublishers: any[];
+  categories: Category[];
+}
+
+export default function PublishersClient({ initialPublishers, categories }: PublishersClientProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [loading, setLoading] = useState(false);
@@ -134,11 +141,13 @@ export default function PublishersClient({ initialPublishers }: PublishersClient
   }, [initialPublishers]);
 
   // Map initialPublishers to Publisher type (adding missing fields)
-  const publishers: Publisher[] = initialPublishers.map((item: any) => ({
+  const publishers: Publisher[] = initialPublishers.map((item: any) => {
+    const categoryName = categories.find(c => c.id.toString() === filters.niche)?.name || "Various";
+    return {
     id: item.domain,
     name: item.domain,
     domain: item.domain,
-    niche: filters.niche || "Various",
+    niche: categoryName,
     country: filters.country || "USA",
     language: filters.language || "English",
     domainAuthority: item.rank ? Math.max(0, 100 - Math.floor(item.rank / 100)) : 0,
@@ -148,7 +157,7 @@ export default function PublishersClient({ initialPublishers }: PublishersClient
     pricePerLink: 42,
     status: "active",
     includesAiWriting: true,
-  }));
+  }});
 
   // Client-side filtering for Search Term and other fields that API might not support perfectly
   // (API supports category, location, language, but maybe not price/DA range directly in the fetch call logic we built)
@@ -217,32 +226,20 @@ export default function PublishersClient({ initialPublishers }: PublishersClient
 
                 <div className="col-span-1">
                   <Label htmlFor="niche" className="mb-2 block">Niche</Label>
-                  <select
-                    id="niche"
-                    className="w-full rounded-md border border-input bg-background px-3 py-2 h-10"
+                  <NicheSelector 
+                    categories={categories}
                     value={filters.niche}
-                    onChange={(e) => {
-                         setFilters({ ...filters, niche: e.target.value });
-                         // Auto apply for main dropdowns if desired, or wait for explicit apply?
-                         // Let's require explicit apply or effect? 
-                         // For better UX, let's auto-apply major filters via effect if we wanted, 
-                         // but here we stick to "Apply" or just update state and let user click Search/Apply?
-                         // The original code auto-fetched on change.
-                         // Let's auto-apply these dropdowns.
-                         setTimeout(() => {
+                    onChange={(val) => {
+                        setFilters({ ...filters, niche: val });
+                        setTimeout(() => {
                              const params = new URLSearchParams(searchParams.toString());
-                             if (e.target.value) params.set("niche", e.target.value);
+                             if (val) params.set("niche", val);
                              else params.delete("niche");
                              router.push(`/client/publishers?${params.toString()}`);
                              setLoading(true);
                          }, 0);
                     }}
-                  >
-                    <option value="">All Niches</option>
-                    {Object.keys(NICHE_MAPPING).map((niche) => (
-                        <option key={niche} value={niche}>{niche}</option>
-                    ))}
-                  </select>
+                  />
                 </div>
 
                 <div className="col-span-1">

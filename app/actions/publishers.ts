@@ -2,6 +2,7 @@
 
 import { createClient } from "@supabase/supabase-js";
 import { createClient as createServerClient } from "@/lib/supabase/server";
+import { headers } from "next/headers";
 
 type PublisherFilter = {
   category_code?: number | number[];
@@ -10,6 +11,7 @@ type PublisherFilter = {
   first_date?: string;
   second_date?: string;
   topN?: number;
+  fetchAllFromDB?: boolean;
 };
 
 type DomainItem = {
@@ -25,9 +27,10 @@ export async function getPublishers(filters: PublisherFilter) {
       category_code = [13418],
       location_code = 2840,
       language_code = "en",
-      first_date,
-      second_date,
-      topN = 100
+      // first_date,
+      // second_date,
+      topN = 100,
+      fetchAllFromDB = false
     } = filters;
 
     // Use server-side env vars
@@ -47,171 +50,83 @@ export async function getPublishers(filters: PublisherFilter) {
     }
 
     const authHeader = "Basic " + Buffer.from(`${login}:${password}`).toString("base64");
-    const categoryCodes = Array.isArray(category_code) ? category_code : [category_code];
+    let categoryCodes = Array.isArray(category_code) ? category_code : [category_code];
 
-    // --- Supabase Cache Check ---
     const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
     const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-    
-    if (supabaseUrl && supabaseKey && categoryCodes.length === 1) {
+
+    // --- Fetch All From DB Mode ---
+    if (fetchAllFromDB && supabaseUrl && supabaseKey) {
       try {
         const supabase = createClient(supabaseUrl, supabaseKey);
-        const targetCategory = categoryCodes[0];
-        
-        const { data: cachedData, error: cacheError } = await supabase
+
+        const { data: allData, error: dbError } = await supabase
           .from('domains')
           .select('domain, organic_etv, spam_score, rank')
-          .eq('category_code', targetCategory)
           .order('organic_etv', { ascending: false })
-          .limit(topN);
+          .limit(topN || 1000); // Higher limit for "all"
 
-        if (!cacheError && cachedData && cachedData.length > 0) {
-          return cachedData;
+        if (!dbError && allData && allData.length > 0) {
+          // Deduplicate by domain
+          const uniqueDomains = Array.from(new Map(allData.map(item => [item.domain, item])).values());
+          return uniqueDomains;
+        } else {
+          console.log("DB fetch returned empty, falling back to popular categories API fetch.");
+          // Fallback to popular categories if DB is empty
+          categoryCodes = [13418, 13420, 13422, 13423];
         }
-      } catch (cacheErr) {
-        console.error("Cache check failed:", cacheErr);
+      } catch (dbErr) {
+        console.error("DB fetch all failed:", dbErr);
+        // Fallback to popular categories on error
+        categoryCodes = [13418, 13420, 13422, 13423];
       }
+      // If we are here, we fell through from DB fetch (empty or error). 
+      // Proceed to API fetch with updated categoryCodes.
     }
 
-    // Build Domain Metrics payload
-    const domainMetricsPayload = [
-      {
-        location_code,
-        language_code,
-        category_codes: categoryCodes,
-        first_date,
-        second_date,
-        limit: Math.min(topN, 1000),
-        order_by: ["organic_etv,desc"],
-        include_subdomains: false
+    // Call internal API for data fetching (which handles cache and DataForSEO)
+    try {
+      const headerList = await headers();
+      const host = headerList.get("host") || "localhost:3000";
+      // Determine protocol - simplistic check, assume http for localhost
+      const protocol = host.includes("localhost") ? "http" : "https";
+      const baseUrl = `${protocol}://${host}`;
+
+      const apiUrl = `${baseUrl}/api/top-websites`;
+
+      console.log(`Calling internal API: ${apiUrl} for categories: ${categoryCodes}`);
+
+      const apiRes = await fetch(apiUrl, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          // Forward cookie if needed?
+        },
+        body: JSON.stringify({
+          category_code: categoryCodes,
+          location_code,
+          language_code,
+          first_date: "2025-10-01",
+          second_date: "2026-2-25",
+          // Dates removed as they are not supported by domain_metrics_by_categories/live
+          topN
+        })
+      });
+
+      if (!apiRes.ok) {
+        console.error("Internal API call failed:", apiRes.status);
+        const errText = await apiRes.text();
+        console.error("Error details:", errText);
+        return [];
       }
-    ];
 
-    // 1) Domain Metrics By Categories
-    const dmRes = await fetch(`${API_BASE}dataforseo_labs/google/domain_metrics_by_categories/live`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: authHeader
-      },
-      body: JSON.stringify(domainMetricsPayload)
-    });
+      const apiData = await apiRes.json();
+      return apiData.domains || [];
 
-    if (!dmRes.ok) {
-      console.error("Domain metrics request failed:", dmRes.status);
+    } catch (apiErr) {
+      console.error("Failed to call internal API:", apiErr);
       return [];
     }
-
-    const dmJson = await dmRes.json();
-    const dmTasks = dmJson.tasks || [];
-    if (!Array.isArray(dmTasks) || dmTasks.length === 0) return [];
-
-    const dmTask = dmTasks[0];
-    if (dmTask.status_code && dmTask.status_code !== 20000) return [];
-
-    const dmResultItems = dmTask.result?.[0]?.items || dmTask.data?.result?.[0]?.items || [];
-    if (!Array.isArray(dmResultItems) || dmResultItems.length === 0) return [];
-
-    const domainsInfo = dmResultItems
-      .map((item: any) => {
-        const domainRaw = (item.main_domain || item.domain || item.target || "") as string;
-        const domain = domainRaw.replace(/^www\./i, "");
-        const organic_etv = (item.organic_etv ?? item.organic?.etv ?? null) as number | null;
-        return domain ? { domain, organic_etv } : null;
-      })
-      .filter(Boolean) as { domain: string; organic_etv: number | null }[];
-
-    if (domainsInfo.length === 0) return [];
-
-    // Helper to batch arrays
-    const batch = <T,>(arr: T[], size = 1000): T[][] => {
-      const out: T[][] = [];
-      for (let i = 0; i < arr.length; i += size) out.push(arr.slice(i, i + size));
-      return out;
-    };
-
-    const domainTargets = domainsInfo.map((d) => d.domain);
-    const batches = batch(domainTargets, 1000);
-
-    const spamResultsMap: Record<string, number | null> = {};
-    const rankResultsMap: Record<string, number | null> = {};
-
-    await Promise.all(
-      batches.map(async (b) => {
-        const payload = [{ targets: b }];
-        
-        const [spamRes, rankRes] = await Promise.all([
-          fetch(`${API_BASE}backlinks/bulk_spam_score/live`, {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              Authorization: authHeader
-            },
-            body: JSON.stringify(payload)
-          }),
-          fetch(`${API_BASE}backlinks/bulk_ranks/live`, {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              Authorization: authHeader
-            },
-            body: JSON.stringify(payload)
-          })
-        ]);
-
-        if (spamRes.ok) {
-          const json = await spamRes.json();
-          const items = json.tasks?.[0]?.result?.[0]?.items || [];
-          for (const it of items) {
-            const t = (it.target || "").replace(/^www\./i, "");
-            const score = it.spam_score ?? null;
-            if (t) spamResultsMap[t] = score;
-          }
-        }
-
-        if (rankRes.ok) {
-          const json = await rankRes.json();
-          const items = json.tasks?.[0]?.result?.[0]?.items || [];
-          for (const it of items) {
-            const t = (it.target || "").replace(/^www\./i, "");
-            const rank = it.rank ?? null;
-            if (t) rankResultsMap[t] = rank;
-          }
-        }
-      })
-    );
-
-    const merged: DomainItem[] = domainsInfo.slice(0, topN).map((d) => ({
-      domain: d.domain,
-      organic_etv: d.organic_etv ?? null,
-      spam_score: spamResultsMap[d.domain] ?? null,
-      rank: rankResultsMap[d.domain] ?? null
-    }));
-
-    // --- Save to Supabase Cache ---
-    if (supabaseUrl && supabaseKey && merged.length > 0 && categoryCodes.length === 1) {
-      const targetCategory = categoryCodes[0];
-      const supabase = createClient(supabaseUrl, supabaseKey);
-      
-      const rowsToUpsert = merged.map(d => ({
-        domain: d.domain,
-        category_code: targetCategory,
-        organic_etv: d.organic_etv,
-        spam_score: d.spam_score,
-        rank: d.rank,
-        updated_at: new Date().toISOString()
-      }));
-
-      // Fire and forget
-      supabase
-        .from('domains')
-        .upsert(rowsToUpsert, { onConflict: 'domain,category_code' })
-        .then(({ error }) => {
-          if (error) console.error("Cache upsert failed:", error);
-        });
-    }
-
-    return merged;
   } catch (err: any) {
     console.error("getPublishers error:", err);
     return [];

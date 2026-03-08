@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
@@ -26,7 +26,13 @@ import {
   Plus,
   Trash2,
   DollarSign,
+  AlertTriangle,
+  ArrowRight,
+  TrendingDown,
+  Info,
+  Loader2,
   ArrowLeft,
+  Globe2,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -59,6 +65,9 @@ import {
 import { toast } from "sonner";
 import { createLandingPage, deleteLandingPage } from "@/app/actions/landing-page";
 import { refreshCompetitors } from "@/app/actions/competitors";
+import { refreshProjectData } from "@/app/actions/projects";
+import { generateLinkPlan } from "@/app/actions/backlinks-plan";
+import BacklinkPlanTab from "./backlink-plan-tab";
 
 interface LandingPage {
   id: string;
@@ -76,7 +85,16 @@ interface Competitor {
   backlinks_count: number;
   spam_score: number;
   avg_traffic: number;
+  avg_position: number;
+  sum_position: number;
+  intersections: number;
+  full_domain_metrics: any;
+  competitor_metrics: any;
+  metrics: any;
+  seo_metrics: any;
 }
+
+
 
 interface ProjectDetailsClientProps {
   project: any;
@@ -105,18 +123,140 @@ export default function ProjectDetailsClient({
   const [newLandingPageName, setNewLandingPageName] = useState("");
   const [newLandingPageBudget, setNewLandingPageBudget] = useState("");
   const [saving, setSaving] = useState(false);
+  const [refreshingData, setRefreshingData] = useState(false);
+
+  // Plan Generation States
+  const [isPlanDialogOpen, setIsPlanDialogOpen] = useState(false);
+  const [planBudget, setPlanBudget] = useState("500");
+  const [planMonths, setPlanMonths] = useState("3");
+  const [generatingPlan, setGeneratingPlan] = useState(false);
+  const [generatedPlan, setGeneratedPlan] = useState<any>(null);
+
+  // Extract data from project (assuming DB has these fields now)
+  const checks = project.checks || {};
+  const metaInfo = project.meta_info || {};
+
+  // Transform checks into SEO Health Errors
+  const seoErrors = Object.entries(checks)
+    .filter(([key, val]) => {
+      // Filter for "bad" conditions
+      // e.g. duplicate_meta_tags: true is bad
+      // e.g. no_title: true is bad
+      // e.g. is_broken: true is bad
+      // e.g. is_4xx_code: true is bad
+      if (typeof val !== 'boolean') return false;
+
+      // List of keys where 'true' is an error
+      const errorKeys = [
+        'is_broken', 'no_title', 'no_h1_tag', 'no_favicon', 'is_4xx_code', 'is_5xx_code',
+        'no_image_alt', 'no_description', 'title_too_long', 'title_too_short', 'irrelevant_title',
+        'low_content_rate', 'high_loading_time', 'duplicate_meta_tags', 'duplicate_title_tag',
+        'https_to_http_links', 'no_encoding_meta_tag', 'has_micromarkup_errors', 'has_render_blocking_resources'
+      ];
+
+      return errorKeys.includes(key) && val === true;
+    })
+    .reduce((acc, [key, _]) => {
+      acc[key] = 1; // Count as 1 error
+      return acc;
+    }, {} as Record<string, number>);
+
+  const keywords = metaInfo.meta_keywords
+    ? metaInfo.meta_keywords.split(',').map((k: string) => ({ keyword: k.trim(), rank: '-' }))
+    : (project.keywords || []);
+
+  // useEffect removed - competitor fetching moved to server component and actions
+
+
+  // Calculate aggregated metrics from the competitors prop (fetched from DB)
+  const avgCompetitorBacklinks = competitors.length > 0
+    ? Math.round(competitors.reduce((sum, c) => sum + (c.seo_metrics?.backlinks || 0), 0) / competitors.length)
+    : 0;
+
+  const avgCompetitorDA = competitors.length > 0
+    ? Math.round(competitors.reduce((sum, c) => sum + (c.seo_metrics?.main_domain_rank || 0), 0) / competitors.length)
+    : 0;
+
+    const avgCompetitorReferringDomains = competitors.length > 0
+    ? Math.round(competitors.reduce((sum, c) => sum + (c.seo_metrics?.referring_main_domains || 0), 0) / competitors.length)
+    : 0;
+
+
+
+  const gapAnalysis = project.gap_analysis || {};
+
+  // const backlinksNeeded = gapAnalysis.keyword_estimates 
+  //   ? gapAnalysis.keyword_estimates.reduce((max: number, k: any) => Math.max(max, k.backlinks_needed_estimate || 0), 0)
+  //   : 0;
+  const backlinksNeeded = avgCompetitorBacklinks - (project.backlinksCount || 0);
+
+  const DANeeded = avgCompetitorDA - (project.domain_authority || 0);
+  let project_referring_domains = 0;
+
+  const handleGeneratePlan = async () => {
+    try {
+      setGeneratingPlan(true);
+      const formData = new FormData();
+      formData.append("budget", planBudget);
+      formData.append("months", planMonths);
+      formData.append("project_id", project.id);
+      formData.append("domain", project.domain);
+      formData.append('DA',project.domain_authority || 0);
+      formData.append("backlinks", project.backlinksCount || 0);
+      formData.append("referring_domains", project_referring_domains.toString());
+      formData.append("competitors_average_backlinks", avgCompetitorBacklinks.toString());
+      formData.append("competitors_average_DA", avgCompetitorDA.toString());
+      formData.append("competitors_average_referring_domains", avgCompetitorReferringDomains.toString());
+
+      const result = await generateLinkPlan(formData);
+
+      if (result.success) {
+        setGeneratedPlan(result.plan);
+        toast.success("Backlink plan generated!");
+        setIsPlanDialogOpen(false);
+        // Ideally we should save this plan to the DB or pass it to the Plan tab
+        // For now, let's just switch to the plan tab
+        const planTabTrigger = document.querySelector('[value="plan"]') as HTMLElement;
+        if (planTabTrigger) planTabTrigger.click();
+      } else if (result.error) {
+        toast.error(result.error);
+      }
+    } catch (error) {
+      console.error("Plan generation error:", error);
+      toast.error("Failed to generate plan");
+    } finally {
+      setGeneratingPlan(false);
+    }
+  };
+
+  const handleRefreshData = async () => {
+    try {
+      setRefreshingData(true);
+      const result = await refreshProjectData(project.id);
+      if (result.error) {
+        toast.error(result.error);
+      } else {
+        toast.success(result.message || "Project data refreshed");
+        router.refresh();
+      }
+    } catch (error) {
+      toast.error("Failed to refresh data");
+    } finally {
+      setRefreshingData(false);
+    }
+  };
 
   const handleAddLandingPage = async () => {
     if (!newLandingPageUrl) return;
 
     try {
       setSaving(true);
-      
+
       // Construct full URL logic
       let url = newLandingPageUrl.trim();
       // Remove protocol and www from project domain for cleaner comparison/construction
       const cleanProjectDomain = project.domain.replace(/^https?:\/\//, '').replace(/^www\./, '').replace(/\/$/, '');
-      
+
       if (url.startsWith("/")) {
         // Handle absolute path from root: /path -> https://domain.com/path
         url = `https://${cleanProjectDomain}${url}`;
@@ -169,12 +309,13 @@ export default function ProjectDetailsClient({
       }
 
       if (result.data) {
-        setCompetitors([...result.data, ...competitors].sort((a, b) => b.domain_authority - a.domain_authority).slice(0, 20));
+        setCompetitors(result.data.sort((a: any, b: any) => b.domain_authority - a.domain_authority));
+        
       }
       toast.success("Competitors updated");
     } catch (error) {
       console.error("Error refreshing competitors:", error);
-      toast.error("Failed to refresh competitors");
+      toast.error(error instanceof Error ? error.message : "Failed to refresh competitors");
     } finally {
       setSaving(false);
     }
@@ -202,6 +343,10 @@ export default function ProjectDetailsClient({
     return improvement.toFixed(1);
   };
 
+  if(competitors.length > 0){
+    project_referring_domains = competitors.find((c) => c.domain === project.domain)?.seo_metrics?.referring_domains || 0;
+  }
+        
   return (
     <div className="space-y-6">
       <div className="flex items-center gap-4">
@@ -226,14 +371,26 @@ export default function ProjectDetailsClient({
           </div>
         </div>
         <div className="ml-auto flex gap-2">
-           <Button size="sm" variant="outline" asChild>
-              <Link href={`/client/projects/${project.id}/edit`}>
-                Edit Project
-              </Link>
-           </Button>
-           <Button size="sm" asChild>
-              <Link href="/client/publishers">Add Backlink</Link>
-           </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={handleRefreshData}
+            disabled={refreshingData}
+          >
+            {refreshingData ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              "Refresh Data"
+            )}
+          </Button>
+          <Button size="sm" variant="outline" asChild>
+            <Link href={`/client/projects/${project.id}/edit`}>
+              Edit Project
+            </Link>
+          </Button>
+          <Button size="sm" asChild>
+            <Link href="/client/publishers">Add Backlink</Link>
+          </Button>
         </div>
       </div>
 
@@ -247,16 +404,15 @@ export default function ProjectDetailsClient({
             <div className="text-2xl font-bold">{project.domainAuthority}</div>
             <div className="text-xs text-muted-foreground flex items-center">
               <TrendingUp
-                className={`h-3 w-3 mr-1 ${
-                  Number(
-                    calculateImprovement(
-                      project.domainAuthority,
-                      project.initialDomainAuthority
-                    )
-                  ) > 0
+                className={`h-3 w-3 mr-1 ${Number(
+                  calculateImprovement(
+                    project.domainAuthority,
+                    project.initialDomainAuthority
+                  )
+                ) > 0
                     ? "text-green-500"
                     : "text-red-500"
-                }`}
+                  }`}
               />
               {calculateImprovement(
                 project.domainAuthority,
@@ -291,29 +447,185 @@ export default function ProjectDetailsClient({
         <Card>
           <CardContent className="p-4 flex flex-col justify-between h-full">
             <div>
-                <div className="text-sm font-medium text-muted-foreground">
+              <div className="text-sm font-medium text-muted-foreground">
+                Backlink hosted domains
+              </div>
+              <div className="text-2xl font-bold flex items-center">
+                <Globe2 className="h-5 w-5 text-muted-foreground mr-1" />
+                {competitors.find((c) => c.domain === project.domain)?.seo_metrics?.referring_domains || 0}
+              </div>
+              <div className="text-xs text-muted-foreground">
+                Unique domains
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="p-4 flex flex-col justify-between h-full">
+            <div>
+              <div className="text-sm font-medium text-muted-foreground">
                 Expense
-                </div>
-                <div className="text-2xl font-bold flex items-center">
+              </div>
+              <div className="text-2xl font-bold flex items-center">
                 <DollarSign className="h-5 w-5 text-muted-foreground mr-1" />
                 {totalExpense.toFixed(2)}
-                </div>
-                <div className="text-xs text-muted-foreground">
+              </div>
+              <div className="text-xs text-muted-foreground">
                 Total spent on backlinks
-                </div>
+              </div>
             </div>
           </CardContent>
         </Card>
       </div>
 
       {/* Tabs for History, Backlinks, and Landing Pages */}
-      <Tabs defaultValue="landing-pages" className="space-y-4">
+      <Tabs defaultValue="overview" className="space-y-4">
+        <div className="flex justify-between items-center">
+
         <TabsList>
+          <TabsTrigger value="overview">Overview</TabsTrigger>
           <TabsTrigger value="landing-pages">Landing Pages</TabsTrigger>
           <TabsTrigger value="backlinks">Backlinks</TabsTrigger>
+          <TabsTrigger value="plan">Backlink Plan</TabsTrigger>
           <TabsTrigger value="competitors">Competitors</TabsTrigger>
           <TabsTrigger value="da-history">DA History</TabsTrigger>
         </TabsList>
+          <div className="ml-10">{/* Generate Plan Action */}
+            <Button size="lg" variant="default" onClick={() => setIsPlanDialogOpen(true)} className="gap-2">
+              <ArrowRight className="h-5 w-5" />
+              Generate Backlink Plan
+            </Button>
+          </div>
+        </div>
+
+        {/* Overview Tab */}
+        <TabsContent value="overview">
+          <div className="space-y-6">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              {/* SEO Errors Card */}
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2">
+                    <AlertTriangle className="h-5 w-5 text-amber-500" />
+                    SEO Health
+                  </CardTitle>
+                  <CardDescription>Critical on-page issues detected</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <div className="space-y-2">
+                    {Object.keys(seoErrors).length > 0 ? (
+                      Object.keys(seoErrors).map((key: string) => (
+                        <div key={key} className="flex justify-between items-center text-sm border-b pb-2 last:border-0">
+                          <span className="capitalize">{key.replace(/_/g, ' ')}</span>
+                          <Badge variant="destructive">Failed</Badge>
+                        </div>
+                      ))
+                    ) : (
+                      <div className="text-muted-foreground text-sm flex items-center gap-2">
+                        <CheckCircle className="h-4 w-4 text-green-500" />
+                        All SEO checks passed!
+                      </div>
+                    )}
+                  </div>
+                </CardContent>
+              </Card>
+
+              {/* Competitor Gap Analysis Card */}
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2">
+                    <TrendingDown className="h-5 w-5 text-blue-500" />
+                    Competitor Gap
+                  </CardTitle>
+                  <CardDescription>Comparison against top competitors</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <div className="space-y-4">
+                    <div className="flex justify-between items-center">
+                      <div className="text-sm">
+                        <p className="font-medium">Avg. Competitor Backlinks</p>
+                        <p className="text-xs text-muted-foreground">Referring domains count</p>
+                      </div>
+                      <span className="text-xl font-bold">{avgCompetitorBacklinks}</span>
+                    </div>
+                    <div className="flex justify-between items-center">
+                      <div className="text-sm">
+                        <p className="font-medium">Avg. Competitor DA</p>
+                        <p className="text-xs text-muted-foreground">Domain Authority</p>
+                      </div>
+                      <span className="text-xl font-bold">{avgCompetitorDA}</span>
+                    </div>
+                    <div className="flex justify-between items-center">
+                      <div className="text-sm">
+                        <p className="font-medium">Avg. Competitor backlinks referring domains</p>
+                        <p className="text-xs text-muted-foreground">Referring domains count</p>
+                      </div>
+                      <span className="text-xl font-bold">{avgCompetitorReferringDomains}</span>
+                    </div>
+                    <div className="pt-2 border-t">
+                      <div className="flex justify-between items-center text-primary">
+                        <div className="text-sm font-medium">Backlinks Needed to Win</div>
+                        <span className="text-xl font-bold">{backlinksNeeded}</span>
+                      </div>
+                      <p className="text-xs text-muted-foreground mt-1">
+                        Estimated referring domains needed to outrank competitors on shared keywords.
+                      </p>
+                    </div>
+                    <div className="pt-2">
+                      <div className="flex justify-between items-center text-primary">
+                        <div className="text-sm font-medium">DA target to Win</div>
+                        <span className="text-xl font-bold">{avgCompetitorDA + 1}</span>
+                      </div>
+                      <p className="text-xs text-muted-foreground mt-1">
+                        Estimated Domain Authority needed to outrank competitors on shared keywords.
+                      </p>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
+
+            {/* Top Keywords Section */}
+            <Card>
+              <CardHeader>
+                <CardTitle>Top Ranked Keywords</CardTitle>
+                <CardDescription>Keywords where your domain appears in search results</CardDescription>
+              </CardHeader>
+              <CardContent>
+                {keywords.length > 0 ? (
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Keyword</TableHead>
+                        <TableHead>Rank</TableHead>
+                        <TableHead>Search Volume</TableHead>
+                        <TableHead className="text-right">Est. Traffic</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {keywords.slice(0, 5).map((kw: any, i: number) => (
+                        <TableRow key={i}>
+                          <TableCell className="font-medium">{kw.keyword}</TableCell>
+                          <TableCell>
+                            <Badge variant={kw.rank <= 3 ? "default" : kw.rank <= 10 ? "default" : "secondary"}>
+                              #{kw.rank}
+                            </Badge>
+                          </TableCell>
+                          <TableCell>{kw.search_volume?.toLocaleString() || '-'}</TableCell>
+                          <TableCell className="text-right">{kw.monthly_searches?.toLocaleString() || '-'}</TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                ) : (
+                  <div className="text-center py-6 text-muted-foreground text-sm">
+                    No ranked keywords found. Try refreshing project data.
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </div>
+        </TabsContent>
 
         {/* Landing Pages Tab */}
         <TabsContent value="landing-pages">
@@ -349,9 +661,9 @@ export default function ProjectDetailsClient({
                           {page.name || "Untitled Page"}
                         </TableCell>
                         <TableCell>
-                          <a 
-                            href={page.url} 
-                            target="_blank" 
+                          <a
+                            href={page.url}
+                            target="_blank"
                             rel="noopener noreferrer"
                             className="flex items-center hover:underline hover:text-primary max-w-[200px] truncate"
                             title={page.url}
@@ -364,17 +676,17 @@ export default function ProjectDetailsClient({
                           ${page.budget?.toFixed(2) || "0.00"}
                         </TableCell>
                         <TableCell>
-                           {page.seo_score ? (
-                             <Badge variant={page.seo_score >= 80 ? "success" : page.seo_score >= 50 ? "warning" : "destructive"}>
-                               {page.seo_score}/100
-                             </Badge>
-                           ) : (
-                             <span className="text-muted-foreground text-xs">Pending</span>
-                           )}
+                          {page.seo_score ? (
+                            <Badge variant={page.seo_score >= 80 ? "default" : page.seo_score >= 50 ? "destructive" : "secondary"}>
+                              {page.seo_score}/100
+                            </Badge>
+                          ) : (
+                            <span className="text-muted-foreground text-xs">Pending</span>
+                          )}
                         </TableCell>
                         <TableCell className="text-right">
                           <div className="flex justify-end gap-2">
-                             <Button
+                            <Button
                               variant="outline"
                               size="sm"
                               asChild
@@ -406,6 +718,18 @@ export default function ProjectDetailsClient({
           </Card>
         </TabsContent>
 
+        {/* Backlink Plan Tab */}
+        <TabsContent value="plan">
+          <BacklinkPlanTab 
+            project={project} 
+            landingPages={landingPages}
+            avgCompetitorDA={avgCompetitorDA}
+            avgCompetitorBacklinks={avgCompetitorBacklinks}
+            avgCompetitorReferringDomains={avgCompetitorReferringDomains}
+            initialPlan={generatedPlan}
+          />
+        </TabsContent>
+
         {/* Competitors Tab */}
         <TabsContent value="competitors">
           <Card>
@@ -413,7 +737,7 @@ export default function ProjectDetailsClient({
               <div>
                 <CardTitle>Top Competitors</CardTitle>
                 <CardDescription>
-                  Track performance of top 20 competitors
+                  Track performance of top 30 competitors
                 </CardDescription>
               </div>
               <Button onClick={handleRefreshCompetitors} size="sm" variant="outline" disabled={saving}>
@@ -429,6 +753,9 @@ export default function ProjectDetailsClient({
                       <TableHead>DA</TableHead>
                       <TableHead>Backlinks</TableHead>
                       <TableHead>Spam Score</TableHead>
+                      <TableHead>Referring domains</TableHead>
+                      <TableHead>Paid Traffic & monthly cost</TableHead>
+                      <TableHead>Organic Traffic & monthly cost</TableHead>
                       <TableHead>Avg. Traffic</TableHead>
                     </TableRow>
                   </TableHeader>
@@ -441,9 +768,12 @@ export default function ProjectDetailsClient({
                             {comp.domain}
                           </div>
                         </TableCell>
-                        <TableCell>{comp.domain_authority}</TableCell>
-                        <TableCell>{comp.backlinks_count}</TableCell>
-                        <TableCell>{comp.spam_score}/10</TableCell>
+                        <TableCell>{comp.seo_metrics?.main_domain_rank || 0}</TableCell>
+                        <TableCell>{comp.seo_metrics?.backlinks || 0}</TableCell>
+                        <TableCell>{comp.seo_metrics?.backlinks_spam_score || 0}/10</TableCell>
+                        <TableCell>{comp.seo_metrics?.referring_domains || 0}</TableCell>
+                        <TableCell>{comp.full_domain_metrics?.paid?.etv?.toLocaleString() || "0"}, {comp.seo_metrics?.paid?.estimated_paid_traffic_cost?.toLocaleString() || "0"}</TableCell>
+                        <TableCell>{comp.full_domain_metrics?.organic?.etv?.toLocaleString() || "0"}, {comp.full_domain_metrics?.organic?.estimated_paid_traffic_cost?.toLocaleString() || "0"}</TableCell>
                         <TableCell>{comp.avg_traffic.toLocaleString()}</TableCell>
                       </TableRow>
                     ))}
@@ -460,135 +790,135 @@ export default function ProjectDetailsClient({
 
         {/* Backlinks Tab */}
         <TabsContent value="backlinks">
-            <Card>
-                <CardHeader>
-                    <CardTitle>Backlinks Details</CardTitle>
-                    <CardDescription>
-                        View all backlinks purchased for this project
-                    </CardDescription>
-                </CardHeader>
-                <CardContent>
-                    <div className="flex justify-end gap-2 mb-4">
-                        <Badge variant="outline" className="flex items-center gap-1">
-                            <span className="font-medium">Avg. DA:</span> {avgDA}
-                        </Badge>
-                        <Badge variant="outline" className="flex items-center gap-1">
-                            <span className="font-medium">doFollow:</span> {doFollowPercentage}%
-                        </Badge>
-                    </div>
-                    <Table>
-                    <TableHeader>
-                        <TableRow>
-                        <TableHead>Publisher</TableHead>
-                        <TableHead>Anchor Text</TableHead>
-                        <TableHead className="hidden md:table-cell">
-                            Target URL
-                        </TableHead>
-                        <TableHead className="hidden md:table-cell">
-                            Date Added
-                        </TableHead>
-                        <TableHead>Status & Order</TableHead>
-                        <TableHead className="text-right">
-                            DA
-                        </TableHead>
-                        </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                        {backlinks.map(
-                        (backlink) => (
-                            <TableRow key={backlink.id}>
-                            <TableCell>
-                                <div className="font-medium">
-                                <Link
-                                    href={`/client/publishers/${backlink.publisherId}`}
-                                    className="hover:text-primary hover:underline flex items-center gap-1"
-                                >
-                                    {backlink.publisherName}
-                                    <Store className="h-3 w-3 ml-1 text-muted-foreground" />
-                                </Link>
-                                </div>
-                                <div className="text-xs text-muted-foreground flex items-center">
-                                <a
-                                    href={backlink.publisherUrl}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="flex items-center hover:text-primary truncate max-w-[120px] md:max-w-none"
-                                >
-                                    {new URL(backlink.publisherUrl).hostname}
-                                    <ExternalLinkIcon className="h-3 w-3 ml-1" />
-                                </a>
-                                </div>
-                            </TableCell>
-                            <TableCell>
-                                <div className="font-medium truncate max-w-[100px] md:max-w-[200px]">
-                                {backlink.anchorText}
-                                </div>
-                                <div className="text-xs text-muted-foreground">
-                                {backlink.doFollow ? (
-                                    <span className="flex items-center text-green-600">
-                                    <CheckCircle className="h-3 w-3 mr-1" />{" "}
-                                    doFollow
-                                    </span>
-                                ) : (
-                                    <span className="flex items-center text-amber-600">
-                                    <XCircle className="h-3 w-3 mr-1" />{" "}
-                                    noFollow
-                                    </span>
-                                )}
-                                </div>
-                            </TableCell>
-                            <TableCell className="hidden md:table-cell">
-                                <a
-                                href={backlink.targetUrl}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="text-sm hover:text-primary truncate block max-w-[200px]"
-                                >
-                                {backlink.targetUrl.replace(
-                                    /^https?:\/\//,
-                                    "",
-                                )}
-                                </a>
-                            </TableCell>
-                            <TableCell className="hidden md:table-cell">
-                                <div className="flex items-center text-sm">
-                                <Calendar className="h-3 w-3 mr-1 text-muted-foreground" />
-                                {backlink.dateAdded}
-                                </div>
-                            </TableCell>
-                            <TableCell>
-                                <div className="flex flex-col gap-1">
-                                <Badge
-                                    variant={
-                                    backlink.status === "Active"
-                                        ? "success"
-                                        : backlink.status === "Pending"
-                                        ? "warning"
-                                        : "destructive"
-                                    }
-                                    className="text-xs"
-                                >
-                                    {backlink.status}
-                                </Badge>
-                                <Link
-                                    href={`/client/orders/${backlink.orderId}`}
-                                    className="text-xs text-muted-foreground hover:text-primary flex items-center gap-1"
-                                >
-                                    <FileText className="h-3 w-3" />
-                                    View Order
-                                </Link>
-                                </div>
-                            </TableCell>
-                            <TableCell className="text-right font-medium">
-                                {backlink.domainAuthority}
-                            </TableCell>
-                            </TableRow>
-                        ),
-                        )}
-                    </TableBody>
-                    </Table>
-                </CardContent>
-            </Card>
+          <Card>
+            <CardHeader>
+              <CardTitle>Backlinks Details</CardTitle>
+              <CardDescription>
+                View all backlinks purchased for this project
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="flex justify-end gap-2 mb-4">
+                <Badge variant="outline" className="flex items-center gap-1">
+                  <span className="font-medium">Avg. DA:</span> {avgDA}
+                </Badge>
+                <Badge variant="outline" className="flex items-center gap-1">
+                  <span className="font-medium">doFollow:</span> {doFollowPercentage}%
+                </Badge>
+              </div>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Publisher</TableHead>
+                    <TableHead>Anchor Text</TableHead>
+                    <TableHead className="hidden md:table-cell">
+                      Target URL
+                    </TableHead>
+                    <TableHead className="hidden md:table-cell">
+                      Date Added
+                    </TableHead>
+                    <TableHead>Status & Order</TableHead>
+                    <TableHead className="text-right">
+                      DA
+                    </TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {backlinks.map(
+                    (backlink) => (
+                      <TableRow key={backlink.id}>
+                        <TableCell>
+                          <div className="font-medium">
+                            <Link
+                              href={`/client/publishers/${backlink.publisherId}`}
+                              className="hover:text-primary hover:underline flex items-center gap-1"
+                            >
+                              {backlink.publisherName}
+                              <Store className="h-3 w-3 ml-1 text-muted-foreground" />
+                            </Link>
+                          </div>
+                          <div className="text-xs text-muted-foreground flex items-center">
+                            <a
+                              href={backlink.publisherUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="flex items-center hover:text-primary truncate max-w-[120px] md:max-w-none"
+                            >
+                              {new URL(backlink.publisherUrl).hostname}
+                              <ExternalLinkIcon className="h-3 w-3 ml-1" />
+                            </a>
+                          </div>
+                        </TableCell>
+                        <TableCell>
+                          <div className="font-medium truncate max-w-[100px] md:max-w-[200px]">
+                            {backlink.anchorText}
+                          </div>
+                          <div className="text-xs text-muted-foreground">
+                            {backlink.doFollow ? (
+                              <span className="flex items-center text-green-600">
+                                <CheckCircle className="h-3 w-3 mr-1" />{" "}
+                                doFollow
+                              </span>
+                            ) : (
+                              <span className="flex items-center text-amber-600">
+                                <XCircle className="h-3 w-3 mr-1" />{" "}
+                                noFollow
+                              </span>
+                            )}
+                          </div>
+                        </TableCell>
+                        <TableCell className="hidden md:table-cell">
+                          <a
+                            href={backlink.targetUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-sm hover:text-primary truncate block max-w-[200px]"
+                          >
+                            {backlink.targetUrl.replace(
+                              /^https?:\/\//,
+                              "",
+                            )}
+                          </a>
+                        </TableCell>
+                        <TableCell className="hidden md:table-cell">
+                          <div className="flex items-center text-sm">
+                            <Calendar className="h-3 w-3 mr-1 text-muted-foreground" />
+                            {backlink.dateAdded}
+                          </div>
+                        </TableCell>
+                        <TableCell>
+                          <div className="flex flex-col gap-1">
+                            <Badge
+                              variant={
+                                backlink.status === "Active"
+                                  ? "default"
+                                  : backlink.status === "Pending"
+                                    ? "secondary"
+                                    : "destructive"
+                              }
+                              className="text-xs"
+                            >
+                              {backlink.status}
+                            </Badge>
+                            <Link
+                              href={`/client/orders/${backlink.orderId}`}
+                              className="text-xs text-muted-foreground hover:text-primary flex items-center gap-1"
+                            >
+                              <FileText className="h-3 w-3" />
+                              View Order
+                            </Link>
+                          </div>
+                        </TableCell>
+                        <TableCell className="text-right font-medium">
+                          {backlink.domainAuthority}
+                        </TableCell>
+                      </TableRow>
+                    ),
+                  )}
+                </TableBody>
+              </Table>
+            </CardContent>
+          </Card>
         </TabsContent>
 
         {/* DA History Tab */}
@@ -683,6 +1013,59 @@ export default function ProjectDetailsClient({
             </Button>
             <Button onClick={handleAddLandingPage} disabled={saving}>
               {saving ? "Adding..." : "Add Page"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Generate Plan Dialog */}
+      <Dialog open={isPlanDialogOpen} onOpenChange={setIsPlanDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Generate Backlink Plan</DialogTitle>
+            <DialogDescription>
+              Create a strategic backlink acquisition plan for {project.domain}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="grid gap-4 py-4">
+            <div className="grid grid-cols-4 items-center gap-4">
+              <Label htmlFor="plan-budget" className="text-right">
+                Budget ($)
+              </Label>
+              <Input
+                id="plan-budget"
+                type="number"
+                value={planBudget}
+                onChange={(e) => setPlanBudget(e.target.value)}
+                className="col-span-3"
+              />
+            </div>
+            <div className="grid grid-cols-4 items-center gap-4">
+              <Label htmlFor="plan-months" className="text-right">
+                Period (Months)
+              </Label>
+              <Input
+                id="plan-months"
+                type="number"
+                value={planMonths}
+                onChange={(e) => setPlanMonths(e.target.value)}
+                className="col-span-3"
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setIsPlanDialogOpen(false)}>
+              Cancel
+            </Button>
+            <Button onClick={handleGeneratePlan} disabled={generatingPlan}>
+              {generatingPlan ? (
+                <>
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  Generating...
+                </>
+              ) : (
+                "Generate Plan"
+              )}
             </Button>
           </DialogFooter>
         </DialogContent>

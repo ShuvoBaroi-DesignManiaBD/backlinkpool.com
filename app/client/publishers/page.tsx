@@ -2,21 +2,10 @@ import { createClient } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
 import PublishersClient from "./publishers-client";
 import { getPublishers } from "@/app/actions/publishers";
+import fs from "fs";
+import path from "path";
 
-// Mapping for Niche to DataForSEO Category Code (Server side reuse)
-const NICHE_MAPPING: Record<string, number> = {
-  Technology: 13420,
-  Health: 13423,
-  Finance: 13422,
-  Travel: 13421,
-  Food: 13423,
-  Marketing: 13418,
-  Fashion: 13424,
-  Sports: 13421,
-  Environment: 13418,
-  Business: 13418,
-};
-
+// Mapping for Country to DataForSEO Location Code
 const COUNTRY_MAPPING: Record<string, number> = {
   USA: 2840,
   UK: 2826,
@@ -63,11 +52,39 @@ export default async function PublishersPage({
   oneMonthAgo.setMonth(now.getMonth() - 1);
   const formatDate = (date: Date) => date.toISOString().split('T')[0];
 
-  let categoryCode: number | number[] = 13418;
-  if (niche && NICHE_MAPPING[niche]) {
-    categoryCode = NICHE_MAPPING[niche];
+  // Load Categories from CSV
+  const csvPath = path.join(process.cwd(), "public", "data", "domain_categories.csv");
+  const csvContent = fs.readFileSync(csvPath, "utf-8");
+  const categories = csvContent
+    .split("\n")
+    .slice(1) // Skip header
+    .map((line) => {
+      // Simple CSV parse: 10021,"/Apparel"
+      const match = line.match(/^"?(\d+)"?,"?(.+?)"?\r?$/);
+      if (match) {
+        return { id: Number(match[1]), name: match[2].replace(/^"|"$/g, "") };
+      }
+      return null;
+    })
+    .filter((c) => c !== null) as { id: number; name: string }[];
+
+  let categoryCode: number | number[] | undefined = undefined;
+  let fetchAllFromDB = false;
+
+  if (niche) {
+    if (!isNaN(Number(niche))) {
+      categoryCode = Number(niche);
+    } else {
+       // Try to match by name for backward compatibility
+       const found = categories.find(c => c.name === niche || c.name.endsWith("/" + niche));
+       if (found) {
+         categoryCode = found.id;
+       } else {
+         fetchAllFromDB = true;
+       }
+    }
   } else {
-    categoryCode = [13418, 13420, 13422, 13423];
+    fetchAllFromDB = true;
   }
 
   let locationCode = 2840;
@@ -80,14 +97,18 @@ export default async function PublishersPage({
     languageCode = LANGUAGE_MAPPING[language];
   }
 
+  console.log(categoryCode,languageCode,locationCode);
+  
   const publishers = await getPublishers({
     category_code: categoryCode,
     location_code: locationCode,
     language_code: languageCode,
-    first_date: formatDate(oneMonthAgo),
-    second_date: formatDate(now),
-    topN: 100
+    // Dates removed as they are not supported by DataForSEO Live endpoint
+    // first_date: formatDate(oneMonthAgo),
+    // second_date: formatDate(now),
+    topN: 100,
+    fetchAllFromDB
   });
 
-  return <PublishersClient initialPublishers={publishers} />;
+  return <PublishersClient initialPublishers={publishers} categories={categories} />;
 }

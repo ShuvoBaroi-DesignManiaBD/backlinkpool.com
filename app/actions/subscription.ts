@@ -6,7 +6,7 @@ import Stripe from "stripe";
 import { PLAN_LIMITS, PlanType } from "@/lib/limits";
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, {
-  apiVersion: "2025-01-27.acacia", // Use latest supported or matched version
+  apiVersion: "2026-01-28.clover", // Use latest supported or matched version
 });
 
 export async function updateSubscription(plan: string) {

@@ -34,9 +34,10 @@ export async function POST(req: Request) {
     if (!category_code) {
       return NextResponse.json({ error: "Missing required parameter: category_code" }, { status: 400 });
     }
-    if (!first_date || !second_date) {
-      return NextResponse.json({ error: "Missing required parameters: first_date and second_date" }, { status: 400 });
-    }
+    // Dates are not required for domain_metrics_by_categories/live
+    // if (!first_date || !second_date) {
+    //   return NextResponse.json({ error: "Missing required parameters: first_date and second_date" }, { status: 400 });
+    // }
 
     // Use server-side env vars (do NOT expose credentials as NEXT_PUBLIC_*)
     const login = process.env.NEXT_PUBLIC_API_USER;
@@ -95,9 +96,9 @@ export async function POST(req: Request) {
         location_code,
         language_code,
         category_codes: categoryCodes,
+        limit: Math.min(topN, 1000),
         first_date,
         second_date,
-        limit: Math.min(topN, 1000),
         // IMPORTANT: order_by entries must be strings "field,direction"
         order_by: ["organic_etv,desc"],
         include_subdomains: false
@@ -114,7 +115,7 @@ export async function POST(req: Request) {
       },
       body: JSON.stringify(domainMetricsPayload)
     });
-
+    
     if (!dmRes.ok) {
       const txt = await dmRes.text();
       console.error("Domain metrics request failed (http):", dmRes.status, txt);

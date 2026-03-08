@@ -1,6 +1,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { redirect, notFound } from "next/navigation";
 import ProjectDetailsClient from "./project-details-client";
+import { refreshCompetitors } from "@/app/actions/competitors";
 import {
   getBacklinksForProject,
   getAverageDA,
@@ -93,14 +94,24 @@ export default async function ProjectDetailsPage({
   const landingPages = lpError ? [] : lpData;
 
   // Fetch competitors
-  const { data: compData, error: compError } = await supabase
+  let { data: compData, error: compError } = await supabase
     .from("project_competitors")
     .select("*")
     .eq("project_id", projectId)
     .order("domain_authority", { ascending: false })
-    .limit(20);
+    .limit(30);
 
-  const competitors = compError ? [] : compData;
+  let competitors = compError ? [] : (compData || []);
+
+  // If no competitors found, fetch them (Server-side replacement for client-side useEffect)
+  if (competitors.length === 0 && projectData.domain) {
+      console.log("No competitors found in DB, fetching...");
+      // We call the server action directly to populate the DB and get the data
+      const result = await refreshCompetitors(projectId);
+      if (result && result.success && result.data) {
+          competitors = result.data.sort((a: any, b: any) => b.domain_authority - a.domain_authority);
+      }
+  }
 
   // Get Mock Backlinks Data
   const backlinks = getBacklinksForProject(projectId);
