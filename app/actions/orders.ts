@@ -4,19 +4,30 @@ import { createClient } from "@/lib/supabase/server";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
+export type GuestPostDetail = {
+  contentType: string;
+  content: string;
+  aiTitle?: string;
+  aiKeywords?: string;
+  aiPrompt?: string;
+};
+
 export type OrderData = {
   projectId: string;
   price: number;
   targetUrl: string;
   anchorText: string;
   type: string;
-  contentType: string;
-  content?: string;
+  contentType: string; // Keep for backward compatibility or primary type
+  content?: string; // Keep for backward compatibility
   requirements?: string;
   domain?: string;
-  aiTitle?: string;
-  aiKeywords?: string;
-  aiPrompt?: string;
+  aiTitle?: string; // Keep for backward compatibility
+  aiKeywords?: string; // Keep for backward compatibility
+  aiPrompt?: string; // Keep for backward compatibility
+  backlinksCount?: number;
+  guestPostsCount?: number;
+  guestPostDetails?: GuestPostDetail[];
 };
 
 export async function createOrder(data: OrderData) {
@@ -40,6 +51,9 @@ export async function createOrder(data: OrderData) {
     aiTitle,
     aiKeywords,
     aiPrompt,
+    backlinksCount,
+    guestPostsCount,
+    guestPostDetails
   } = data;
 
   // Check balance
@@ -85,7 +99,9 @@ export async function createOrder(data: OrderData) {
     content: contentType === 'ai-generated' ? `<h1>${aiTitle}</h1><p><strong>Keywords:</strong> ${aiKeywords}</p>${content}` : content,
     requirements: requirements,
     domain_id: domainId,
-    keywords: aiKeywords || null
+    keywords: aiKeywords || null,
+    backlinks: backlinksCount || 0,
+    guest_posts: guestPostsCount || 0
   };
 
   const { data: orderData, error: orderError } = await supabase
@@ -99,21 +115,40 @@ export async function createOrder(data: OrderData) {
     return { error: orderError.message };
   }
 
-  // 3. Create Guest Post Record
-  const guestPostPayload = {
-    order_id: orderData.id,
-    prompt: aiPrompt || null,
-    article_title: aiTitle || null,
-    keywords: aiKeywords || null,
-    content: content || "",
-    ai_generated: contentType === 'ai-generated',
-    writer_id: (contentType === 'client-provided' && user.id) ? user.id : null,
-    price: price
-  };
+  // 3. Create Guest Post Records
+  const guestPostsToInsert = [];
+
+  if (guestPostDetails && guestPostDetails.length > 0) {
+      // If we have detailed guest posts array
+      guestPostDetails.forEach(detail => {
+          guestPostsToInsert.push({
+            order_id: orderData.id,
+            prompt: detail.aiPrompt || null,
+            article_title: detail.aiTitle || null,
+            keywords: detail.aiKeywords || null,
+            content: detail.content || "",
+            ai_generated: detail.contentType === 'ai-generated',
+            writer_id: (detail.contentType === 'client-provided' && user.id) ? user.id : null,
+            price: price / (guestPostDetails.length || 1) // Distribute price? Or is price total? Price is total for order. Guest post individual price not tracked? Let's just store 0 or null if not needed.
+          });
+      });
+  } else {
+      // Backward compatibility / Single guest post
+      guestPostsToInsert.push({
+        order_id: orderData.id,
+        prompt: aiPrompt || null,
+        article_title: aiTitle || null,
+        keywords: aiKeywords || null,
+        content: content || "",
+        ai_generated: contentType === 'ai-generated',
+        writer_id: (contentType === 'client-provided' && user.id) ? user.id : null,
+        price: price
+      });
+  }
 
   const { error: guestPostError } = await supabase
     .from("guest_posts")
-    .insert(guestPostPayload);
+    .insert(guestPostsToInsert);
 
   if (guestPostError) {
     console.error("Error creating guest post:", guestPostError);

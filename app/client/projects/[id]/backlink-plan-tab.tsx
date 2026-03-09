@@ -25,8 +25,8 @@ interface BacklinkPlanTabProps {
   initialPlan?: any;
 }
 
-export default function BacklinkPlanTab({ 
-  project, 
+export default function BacklinkPlanTab({
+  project,
   landingPages,
   avgCompetitorDA = 0,
   avgCompetitorBacklinks = 0,
@@ -37,11 +37,13 @@ export default function BacklinkPlanTab({
   const [activeTab, setActiveTab] = useState("gap-analysis");
   const [budget, setBudget] = useState<string>("500");
   const [months, setMonths] = useState<string>("3");
-  
+
   // States for Gap Analysis Plan
   const [loadingGap, setLoadingGap] = useState(false);
   const [gapPlan, setGapPlan] = useState<any | null>(initialPlan);
   const [addingToCart, setAddingToCart] = useState<number | null>(null);
+
+  console.log("initialPlan:", initialPlan);
 
   useEffect(() => {
     if (initialPlan) {
@@ -57,7 +59,7 @@ export default function BacklinkPlanTab({
       formData.append("domain", project.domain);
       formData.append("budget", budget);
       formData.append("months", months);
-      
+
       // Add competitor stats
       formData.append('DA', project.domain_authority || 0);
       formData.append("backlinks", project.backlinksCount || 0);
@@ -84,17 +86,21 @@ export default function BacklinkPlanTab({
   const handleConfirmOrder = async (monthData: any, index: number) => {
     setAddingToCart(index);
     try {
-        const params = new URLSearchParams();
-        params.set("domain", `Monthly Plan - Month ${monthData.month}`);
-        params.set("price", monthData.cost.toString());
-        params.set("type", "link-insertion");
-        params.set("projectId", project.id);
-        
-        router.push(`/client/orders/create?${params.toString()}`);
+      const params = new URLSearchParams();
+      params.set("domain", `${project.domain} - Month ${monthData.month}`);
+      if (gapPlan?.id) {
+        params.set("plan", gapPlan.id);
+      }
+      // params.set("price", monthData.cost.toString());
+      if(monthData.month) params.set("month", monthData.month.toString());
+      params.set("type", "article-posting");
+      params.set("projectId", project.id);
+
+      router.push(`/client/orders/create?${params.toString()}`);
     } catch (error) {
-        console.error(error);
-        toast.error("Failed to navigate to order page");
-        setAddingToCart(null);
+      console.error(error);
+      toast.error("Failed to navigate to order page");
+      setAddingToCart(null);
     }
   };
 
@@ -183,11 +189,11 @@ export default function BacklinkPlanTab({
                     <div className="text-2xl font-bold text-amber-600">{gapPlan.overview?.domain_gap || 0}</div>
                   </CardContent>
                 </Card>
-                 <Card>
+                <Card>
                   <CardContent className="pt-6">
                     <div className="text-sm font-medium text-muted-foreground">Strategy</div>
                     <div className="text-sm text-muted-foreground mt-1 line-clamp-3" title={gapPlan.overview?.strategy_summary}>
-                        {gapPlan.overview?.strategy_summary || "N/A"}
+                      {gapPlan.overview?.strategy_summary || "N/A"}
                     </div>
                   </CardContent>
                 </Card>
@@ -196,33 +202,33 @@ export default function BacklinkPlanTab({
               {/* Monthly Plan */}
               <Card>
                 <CardHeader>
-                    <CardTitle>Monthly Schedule</CardTitle>
+                  <CardTitle>Monthly Schedule</CardTitle>
                 </CardHeader>
                 <CardContent>
-                    <Table>
-                        <TableHeader>
-                            <TableRow>
-                                <TableHead>Month</TableHead>
-                                <TableHead>Links</TableHead>
-                                <TableHead>Guest posts</TableHead>
-                                <TableHead>Cost</TableHead>
-                                <TableHead>Strategy</TableHead>
-                                <TableHead>Expected Outcome</TableHead>
-                            </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                            {gapPlan.monthly_plan?.map((m: any, i: number) => (
-                                <TableRow key={i}>
-                                    <TableCell className="font-bold">Month {m.month}</TableCell>
-                                    <TableCell>{m.links_count}</TableCell>
-                                    <TableCell>{m.guest_posts_count}</TableCell>
-                                    <TableCell>${m.cost}</TableCell>
-                                    <TableCell>{m.focus_strategy}</TableCell>
-                                    <TableCell className="text-muted-foreground text-sm">{m.expected_outcome}</TableCell>
-                                </TableRow>
-                            ))}
-                        </TableBody>
-                    </Table>
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Month</TableHead>
+                        <TableHead>Links</TableHead>
+                        <TableHead>Guest posts</TableHead>
+                        <TableHead>Cost</TableHead>
+                        <TableHead>Strategy</TableHead>
+                        <TableHead>Expected Outcome</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {gapPlan.monthly_plan?.map((m: any, i: number) => (
+                        <TableRow key={i}>
+                          <TableCell className="font-bold">Month {m.month}</TableCell>
+                          <TableCell>{m.links_count}</TableCell>
+                          <TableCell>{m.guest_posts_count}</TableCell>
+                          <TableCell>${m.cost}</TableCell>
+                          <TableCell>{m.focus_strategy}</TableCell>
+                          <TableCell className="text-muted-foreground text-sm">{m.expected_outcome}</TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
                 </CardContent>
               </Card>
 
@@ -248,60 +254,60 @@ export default function BacklinkPlanTab({
 
         {/* Tab 2: Orders to confirm */}
         <TabsContent value="orders-confirm" className="space-y-6">
-            <Card>
-                <CardHeader>
-                    <CardTitle>Confirm Orders</CardTitle>
-                    <CardDescription>
-                        Review the generated plan and confirm orders for each month. This will generate specific link building tasks and add them to your cart.
-                    </CardDescription>
-                </CardHeader>
-                <CardContent>
-                    {gapPlan ? (
-                         <Table>
-                         <TableHeader>
-                             <TableRow>
-                                 <TableHead>Month</TableHead>
-                                 <TableHead>Items</TableHead>
-                                 <TableHead>Guest posts</TableHead>
-                                 <TableHead>Estimated Cost</TableHead>
-                                 <TableHead>Strategy</TableHead>
-                                 <TableHead className="text-right">Action</TableHead>
-                             </TableRow>
-                         </TableHeader>
-                         <TableBody>
-                             {gapPlan.monthly_plan?.map((m: any, i: number) => (
-                                 <TableRow key={i}>
-                                     <TableCell className="font-bold">Month {m.month}</TableCell>
-                                     <TableCell>{m.links_count} Links</TableCell>
-                                     <TableCell>{m.guest_posts_count} Guest posts</TableCell>
-                                     <TableCell>${m.cost}</TableCell>
-                                     <TableCell className="max-w-[200px] truncate" title={m.focus_strategy}>{m.focus_strategy}</TableCell>
-                                     <TableCell className="text-right">
-                                         <Button 
-                                            size="sm" 
-                                            onClick={() => handleConfirmOrder(m, i)} 
-                                            disabled={addingToCart === i}
-                                            className="gap-2"
-                                         >
-                                            {addingToCart === i ? (
-                                                <Loader2 className="h-4 w-4 animate-spin" />
-                                            ) : (
-                                                <ShoppingCart className="h-4 w-4" />
-                                            )}
-                                            {addingToCart === i ? "Adding..." : "Add to Cart"}
-                                         </Button>
-                                     </TableCell>
-                                 </TableRow>
-                             ))}
-                         </TableBody>
-                     </Table>
-                    ) : (
-                        <div className="text-center py-8 text-muted-foreground">
-                            No plan generated yet. Please run the Competitor Gap Analysis first.
-                        </div>
-                    )}
-                </CardContent>
-            </Card>
+          <Card>
+            <CardHeader>
+              <CardTitle>Confirm Orders</CardTitle>
+              <CardDescription>
+                Review the generated plan and confirm orders for each month. This will generate specific link building tasks and add them to your cart.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              {gapPlan ? (
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Month</TableHead>
+                      <TableHead>Items</TableHead>
+                      <TableHead>Guest posts</TableHead>
+                      <TableHead>Estimated Cost</TableHead>
+                      <TableHead>Strategy</TableHead>
+                      <TableHead className="text-right">Action</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {gapPlan.monthly_plan?.map((m: any, i: number) => (
+                      <TableRow key={i}>
+                        <TableCell className="font-bold">Month {m.month}</TableCell>
+                        <TableCell>{m.links_count} Links</TableCell>
+                        <TableCell>{m.guest_posts_count || 0} Guest posts</TableCell>
+                        <TableCell>${m.cost}</TableCell>
+                        <TableCell className="max-w-[200px] truncate" title={m.focus_strategy}>{m.focus_strategy}</TableCell>
+                        <TableCell className="text-right">
+                          <Button
+                            size="sm"
+                            onClick={() => handleConfirmOrder(m, i)}
+                            disabled={addingToCart === i}
+                            className="gap-2"
+                          >
+                            {addingToCart === i ? (
+                              <Loader2 className="h-4 w-4 animate-spin" />
+                            ) : (
+                              <ShoppingCart className="h-4 w-4" />
+                            )}
+                            {addingToCart === i ? "Adding..." : "Add to Cart"}
+                          </Button>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              ) : (
+                <div className="text-center py-8 text-muted-foreground">
+                  No plan generated yet. Please run the Competitor Gap Analysis first.
+                </div>
+              )}
+            </CardContent>
+          </Card>
         </TabsContent>
       </Tabs>
     </div>

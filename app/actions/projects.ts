@@ -251,12 +251,13 @@ export async function refreshProjectData(projectId: string) {
           Authorization: `Basic ${auth}`,
           "Content-Type": "application/json",
         },
-        body: JSON.stringify([{ target: domain, include_subdomains: true, backlinks_status_type: "live" }]),
+        body: JSON.stringify([{ target: domain, include_subdomains: true, backlinks_status_type: "live",rank_scale: "one_hundred" }]),
       });
 
       if (response.ok) {
         const data = await response.json();
         const result = data.tasks?.[0]?.result?.[0];
+        console.log("Backlink summary result:", result);
 
         if (result) {
           updates.domain_authority = result.rank || 0;

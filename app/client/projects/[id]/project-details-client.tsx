@@ -104,7 +104,6 @@ interface ProjectDetailsClientProps {
   backlinks: any[];
   avgDA: number;
   doFollowPercentage: number;
-  initialPlan?: any;
 }
 
 export default function ProjectDetailsClient({
@@ -115,9 +114,10 @@ export default function ProjectDetailsClient({
   backlinks,
   avgDA,
   doFollowPercentage,
-  initialPlan,
-}: ProjectDetailsClientProps) {
+  initialPlan
+}: ProjectDetailsClientProps & { initialPlan?: any }) {
   const router = useRouter();
+  const [activeTab, setActiveTab] = useState("overview");
   const [landingPages, setLandingPages] = useState<LandingPage[]>(initialLandingPages);
   const [competitors, setCompetitors] = useState<Competitor[]>(initialCompetitors);
   const [isLandingPageDialogOpen, setIsLandingPageDialogOpen] = useState(false);
@@ -132,13 +132,7 @@ export default function ProjectDetailsClient({
   const [planBudget, setPlanBudget] = useState("500");
   const [planMonths, setPlanMonths] = useState("3");
   const [generatingPlan, setGeneratingPlan] = useState(false);
-  const [generatedPlan, setGeneratedPlan] = useState<any>(initialPlan);
-
-  useEffect(() => {
-    if (initialPlan) {
-      setGeneratedPlan(initialPlan);
-    }
-  }, [initialPlan]);
+  const [generatedPlan, setGeneratedPlan] = useState<any>(initialPlan || null);
 
   // Extract data from project (assuming DB has these fields now)
   const checks = project.checks || {};
@@ -224,8 +218,7 @@ export default function ProjectDetailsClient({
         setIsPlanDialogOpen(false);
         // Ideally we should save this plan to the DB or pass it to the Plan tab
         // For now, let's just switch to the plan tab
-        const planTabTrigger = document.querySelector('[value="plan"]') as HTMLElement;
-        if (planTabTrigger) planTabTrigger.click();
+        setActiveTab("plan");
       } else if (result.error) {
         toast.error(result.error);
       }
@@ -487,7 +480,7 @@ export default function ProjectDetailsClient({
       </div>
 
       {/* Tabs for History, Backlinks, and Landing Pages */}
-      <Tabs defaultValue="overview" className="space-y-4">
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
         <div className="flex justify-between items-center">
 
         <TabsList>

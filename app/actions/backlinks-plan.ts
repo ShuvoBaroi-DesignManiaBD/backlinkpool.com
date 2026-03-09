@@ -157,7 +157,7 @@ export async function generateLinkPlan(formOrObj: FormData | any) {
       3. Distribute the budget effectively over ${months} months.
       
       **Instructions:**
-      - Calculate the maximum number of links possible: floor(Budget / ${costPerLink}).
+      - Calculate the maximum number of links possible: floor(Budget / ${costPerPost}).
       - Distribute these links across the ${months} months.
       - Calculate the number of guest posts needed to achieve the "Domain Gap" across the ${months} months.
       - Provide a strategy for each month (e.g., focus on guest posts, niche edits, diversity).
@@ -183,6 +183,9 @@ export async function generateLinkPlan(formOrObj: FormData | any) {
             "focus_strategy": "string",
             "expected_outcome": "string"
           }
+        ],
+        "key_recommendations": ["string", "string", "string"]
+      }
         ],
         "key_recommendations": ["string", "string", "string"]
       }
@@ -233,8 +236,9 @@ export async function generateLinkPlan(formOrObj: FormData | any) {
     }
 
     // If project_id is present, save to Supabase
+    let savedPlanId = null;
     if (projectId) {
-        const { error: dbError } = await supabase
+        const { data: insertedPlan, error: dbError } = await supabase
             .from('backlink_plans')
             .insert({
                 project_id: projectId,
@@ -242,9 +246,11 @@ export async function generateLinkPlan(formOrObj: FormData | any) {
                 domain: domain,
                 budget: budget,
                 months: months,
-                cost_per_guest_post: costPerPost,
+                cost_per_post: costPerPost,
                 plan_data: planData
-            });
+            })
+            .select('id')
+            .single();
 
         if (dbError) {
             console.error("Database Save Error:", dbError);
@@ -252,6 +258,8 @@ export async function generateLinkPlan(formOrObj: FormData | any) {
             // but we log it. Or strictly throw if saving is mandatory.
             // Let's throw to alert the user.
             throw new Error("Failed to save plan to database: " + dbError.message);
+        } else if (insertedPlan) {
+            savedPlanId = insertedPlan.id;
         }
     } else {
         console.warn("No project_id provided, plan not saved to DB.");
@@ -259,7 +267,8 @@ export async function generateLinkPlan(formOrObj: FormData | any) {
 
     return { 
         success: true, 
-        plan: planData 
+        plan: planData,
+        planId: savedPlanId
     };
 
   } catch (e: any) {

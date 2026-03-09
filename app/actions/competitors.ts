@@ -25,6 +25,8 @@ export async function refreshCompetitors(projectId: string) {
       topCompetitorsLimit: 30
     });
 
+    console.log("Competitors fetched:", competitorsList);
+    
     if (!competitorsList || competitorsList.length === 0) {
       // If no competitors found, just return empty list (and maybe clear DB?)
       await supabase.from('project_competitors').delete().eq('project_id', projectId);
