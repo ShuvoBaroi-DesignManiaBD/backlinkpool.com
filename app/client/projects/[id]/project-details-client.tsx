@@ -63,7 +63,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { toast } from "sonner";
-import { createLandingPage, deleteLandingPage } from "@/app/actions/landing-page";
+import { createLandingPage, deleteLandingPage, analyzeLandingPage } from "@/app/actions/landing-page";
 import { refreshCompetitors } from "@/app/actions/competitors";
 import { refreshProjectData } from "@/app/actions/projects";
 import { generateLinkPlan } from "@/app/actions/backlinks-plan";
@@ -286,12 +286,23 @@ export default function ProjectDetailsClient({
 
       if (result.data) {
         setLandingPages([result.data, ...landingPages]);
+        
+        setNewLandingPageUrl("");
+        setNewLandingPageName("");
+        setNewLandingPageBudget("");
+        setIsLandingPageDialogOpen(false);
+        toast.success("Landing page added. Analyzing SEO...");
+
+        // Trigger analysis in background
+        analyzeLandingPage(result.data.id).then((analysisResult) => {
+          if (analysisResult.success && analysisResult.data) {
+            setLandingPages((prev) => 
+              prev.map(p => p.id === result.data.id ? analysisResult.data : p)
+            );
+            toast.success("SEO analysis completed");
+          }
+        });
       }
-      setNewLandingPageUrl("");
-      setNewLandingPageName("");
-      setNewLandingPageBudget("");
-      setIsLandingPageDialogOpen(false);
-      toast.success(result.data?.analysis_status === 'completed' ? "Landing page added with SEO data" : "Landing page added (analysis pending)");
     } catch (error) {
       console.error("Error adding landing page:", error);
       toast.error("Failed to add landing page");

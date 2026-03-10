@@ -110,15 +110,15 @@ export async function createLandingPage(projectId: string, url: string, name?: s
   }
 
   // 3. Analysis and DB Insert
-  const analysis = await performSEOAnalysis(url);
+  // const analysis = await performSEOAnalysis(url);
   
   const insertData = {
     project_id: projectId,
     url,
     name: name || url,
     budget: budget || 0,
-    analysis_status: analysis ? 'completed' : 'pending',
-    ...analysis
+    analysis_status: 'pending',
+    // ...analysis
   };
 
   const { data, error } = await supabase.from("project_landing_pages").insert(insertData).select().single();
@@ -126,6 +126,54 @@ export async function createLandingPage(projectId: string, url: string, name?: s
   if (error) return { error: error.message };
 
   revalidatePath(`/client/projects/${projectId}`);
+  return { success: true, data };
+}
+
+/**
+ * Action: Analyze a landing page (async)
+ */
+export async function analyzeLandingPage(landingPageId: string) {
+  const supabase = await createClient();
+  
+  // Fetch the landing page to get the URL
+  const { data: landingPage } = await supabase
+    .from("project_landing_pages")
+    .select("url, project_id")
+    .eq("id", landingPageId)
+    .single();
+
+  if (!landingPage) return { error: "Landing page not found" };
+
+  const analysis = await performSEOAnalysis(landingPage.url);
+
+  if (!analysis) {
+    return { error: "Analysis failed" };
+  }
+
+  const { data, error } = await supabase
+    .from("project_landing_pages")
+    .update({
+      ...analysis,
+      analysis_status: 'completed'
+    })
+    .eq("id", landingPageId)
+    .select()
+    .single();
+
+  if (error) return { error: error.message };
+
+  revalidatePath(`/client/projects/${landingPage.project_id}`);
+  return { success: true, data };
+}
+
+/**
+ * Action: Get a single landing page
+ */
+export async function getLandingPage(id: string) {
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("project_landing_pages").select("*").eq("id", id).single();
+  
+  if (error) return { error: error.message };
   return { success: true, data };
 }
 

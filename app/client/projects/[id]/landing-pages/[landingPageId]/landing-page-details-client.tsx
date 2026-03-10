@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import Link from "next/link";
 import {
   ArrowLeft,
@@ -27,6 +27,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Separator } from "@/components/ui/separator";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
@@ -60,6 +61,7 @@ import {
 import { useCart } from "@/app/client/components/cart-provider";
 import { addToCart } from "@/app/actions/cart";
 import { refreshPageAnalysis } from "@/app/actions/landing-pages";
+import { getLandingPage } from "@/app/actions/landing-page";
 import { getPublishers } from "@/app/actions/publishers";
 
 interface LandingPageDetailsClientProps {
@@ -88,6 +90,22 @@ export default function LandingPageDetailsClient({
   // Pagination State
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 10;
+
+  // Poll for analysis completion if pending
+  useEffect(() => {
+    if (page?.analysis_status !== 'pending') return;
+
+    const interval = setInterval(async () => {
+      const result = await getLandingPage(landingPageId);
+      if (result.success && result.data && result.data.analysis_status === 'completed') {
+        setPage(result.data);
+        toast.success("SEO analysis completed");
+        clearInterval(interval);
+      }
+    }, 2000); // Check every 2 seconds
+
+    return () => clearInterval(interval);
+  }, [page?.analysis_status, landingPageId]);
 
   const totalPages = Math.ceil(suggestions.length / itemsPerPage);
   const paginatedSuggestions = suggestions.slice(
@@ -144,10 +162,15 @@ export default function LandingPageDetailsClient({
         throw new Error(response.error);
       }
 
-      toast.success("Analysis updated successfully");
-      // Since revalidatePath was called server-side, the page might reload or we should refresh router
-      // But for better UX, we might want to reload page data locally or force router refresh
-      window.location.reload(); 
+      // Fetch the updated page data immediately
+      const result = await getLandingPage(landingPageId);
+      if (result.success && result.data) {
+        setPage(result.data);
+        toast.success("Analysis updated successfully");
+      } else {
+        // Fallback if fetch fails
+        window.location.reload(); 
+      }
     } catch (error: any) {
       console.error("Error refreshing analysis:", error);
       toast.error("Failed to refresh analysis");
@@ -242,16 +265,23 @@ export default function LandingPageDetailsClient({
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="flex items-center justify-between">
-              <div className="text-3xl font-bold">
-                {page.seo_score || 0}/100
+            {page.analysis_status === 'pending' || refreshing ? (
+              <div className="flex items-center justify-between">
+                <Skeleton className="h-9 w-24" />
+                <Skeleton className="h-6 w-16 rounded-full" />
               </div>
-              <span
-                className={`px-2 py-1 rounded-full text-xs font-medium border ${scoreStatus.color}`}
-              >
-                {scoreStatus.label}
-              </span>
-            </div>
+            ) : (
+              <div className="flex items-center justify-between">
+                <div className="text-3xl font-bold">
+                  {page.seo_score || 0}/100
+                </div>
+                <span
+                  className={`px-2 py-1 rounded-full text-xs font-medium border ${scoreStatus.color}`}
+                >
+                  {scoreStatus.label}
+                </span>
+              </div>
+            )}
           </CardContent>
         </Card>
         <Card>
@@ -261,12 +291,19 @@ export default function LandingPageDetailsClient({
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="flex items-center gap-2">
-              <Clock className="h-5 w-5 text-muted-foreground" />
-              <div className="text-3xl font-bold">
-                {page.load_time ? `${page.load_time}s` : "N/A"}
+            {page.analysis_status === 'pending' || refreshing ? (
+              <div className="flex items-center gap-2">
+                <Clock className="h-5 w-5 text-muted-foreground" />
+                <Skeleton className="h-9 w-24" />
               </div>
-            </div>
+            ) : (
+              <div className="flex items-center gap-2">
+                <Clock className="h-5 w-5 text-muted-foreground" />
+                <div className="text-3xl font-bold">
+                  {page.load_time ? `${page.load_time}s` : "N/A"}
+                </div>
+              </div>
+            )}
           </CardContent>
         </Card>
         <Card>
@@ -276,9 +313,13 @@ export default function LandingPageDetailsClient({
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-3xl font-bold">
-              {page.size ? `${(page.size / 1024).toFixed(1)} KB` : "0 KB"}
-            </div>
+            {page.analysis_status === 'pending' || refreshing ? (
+              <Skeleton className="h-9 w-24" />
+            ) : (
+              <div className="text-3xl font-bold">
+                {page.size ? `${(page.size / 1024).toFixed(1)} KB` : "0 KB"}
+              </div>
+            )}
           </CardContent>
         </Card>
         <Card>

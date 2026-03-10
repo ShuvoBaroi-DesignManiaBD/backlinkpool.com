@@ -233,7 +233,7 @@ export default function BacklinkPlanTab({
                             ) : (
                               <ShoppingCart className="h-4 w-4" />
                             )}
-                            {addingToCart === i ? "Adding..." : "Add to Cart"}
+                            {addingToCart === i ? "Processing..." : "Order now"}
                           </Button>
                         </TableCell>
                         </TableRow>
