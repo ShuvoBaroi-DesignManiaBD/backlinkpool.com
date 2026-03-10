@@ -159,7 +159,7 @@ function LoginContent() {
             </CardHeader>
             <CardContent>
               {/* Demo Account Information */}
-              <motion.div
+              {/* <motion.div
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 transition={{ duration: 0.5, delay: 0.3 }}
@@ -184,9 +184,9 @@ function LoginContent() {
                   </li>
                   <li>
                     <strong>Admin:</strong> admin@example.com / password
-                  </li> */}
+                  </li>
                 </ul>
-              </motion.div>
+              </motion.div> */}
 
               {/* Login Form */}
               <motion.form

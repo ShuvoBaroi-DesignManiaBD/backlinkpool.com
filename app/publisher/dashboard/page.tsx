@@ -595,6 +595,13 @@ export default function PublisherDashboard() {
       animate="animate"
       className="space-y-4"
     >
+      <div className="mb-8">
+        <h1 className="text-3xl font-bold tracking-tight">Publisher Dashboard</h1>
+        <p className="text-muted-foreground">
+          Manage your websites and backlink orders
+        </p>
+      </div>
+
       {/* Metrics Cards */}
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         <AnimatedCard>

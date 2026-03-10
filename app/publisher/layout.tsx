@@ -1,53 +1,21 @@
-"use client";
-import { useState } from "react";
-import DashboardNav from "@/components/dashboard-nav";
-import { DashboardTabs } from "../components/dashboard-tabs";
+import { PublisherSidebar } from "./components/publisher-sidebar";
+import { PublisherHeader } from "./components/publisher-header";
 import ProtectedRoute from "@/components/protected-route";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { usePathname, useSearchParams } from "next/navigation";
-import { Button } from "@/components/ui/button";
-import Link from "next/link";
-import { Plus } from "lucide-react";
-import { mockWebsites } from "@/lib/mock-data";
-import { WebsiteStats } from "./components/website-stats";
-
-
-// No need for chart data generation here as it's moved to the WebsiteStats component
 
 export default function PublisherLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
-  const pathname = usePathname();
-  const searchParams = useSearchParams();
-  const websiteId = searchParams.get('websiteId');
-  
   return (
     <ProtectedRoute>
-      <div className="flex min-h-screen flex-col">
-        <DashboardNav />
-        <div className="container py-10">
-          <div className="flex flex-col space-y-6">
-            <div className="mb-8 flex justify-between items-center">
-              <div>
-                <h1 className="text-3xl font-bold">Publisher Dashboard</h1>
-                <p className="text-muted-foreground">
-                  Manage your websites and backlink orders
-                </p>
-              </div>
-              {/* {pathname === "/publisher/dashboard" && (
-                <Button asChild>
-                  <Link href="/publisher/websites/new">
-                    <Plus className="mr-2 h-4 w-4" />
-                    Add Website
-                  </Link>
-                </Button>
-              )} */}
-            </div>
-            <DashboardTabs />
+      <div className="fixed inset-0 flex overflow-hidden bg-gray-50/40 dark:bg-zinc-900/40">
+        <PublisherSidebar />
+        <div className="flex-1 flex flex-col h-full overflow-hidden">
+          <PublisherHeader />
+          <main className="flex-1 overflow-y-auto p-6 md:p-10 w-full">
             {children}
-          </div>
+          </main>
         </div>
       </div>
     </ProtectedRoute>

@@ -33,6 +33,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { useAuth } from "@/components/auth-provider";
+import { useRouter } from "next/navigation";
 
 interface DashboardClientProps {
   projects: any[];
@@ -46,6 +47,7 @@ export default function DashboardClient({
   profile 
 }: DashboardClientProps) {
   const { user } = useAuth();
+  const router = useRouter();
   
   // Use profile data or fallback to user data if available
   const subscriptionPlan = profile?.subscription_plan || "starter";
@@ -193,7 +195,7 @@ export default function DashboardClient({
         
         <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
           {projects.slice(0, 3).map((project) => (
-            <Card key={project.id} className="overflow-hidden hover:border-primary/50 transition-colors">
+            <Card key={project.id} onClick={() => router.push(`/client/projects/${project.id}`)} className="cursor-pointer overflow-hidden hover:border-primary/50 transition-colors">
               <CardContent className="p-6">
                 <div className="flex justify-between items-start mb-4">
                   <div>

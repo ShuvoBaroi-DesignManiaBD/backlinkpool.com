@@ -106,15 +106,10 @@ export default function BacklinkPlanTab({
 
   return (
     <div className="space-y-6">
-      <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-        <TabsList className="grid w-full grid-cols-2">
-          <TabsTrigger value="gap-analysis">Competitor Gap Analysis</TabsTrigger>
-          <TabsTrigger value="orders-confirm">Orders to confirm</TabsTrigger>
-        </TabsList>
 
         {/* Tab 1: Competitor Gap Analysis */}
-        <TabsContent value="gap-analysis" className="space-y-6">
-          <Card>
+        <div className="space-y-6">
+          {/* <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <TrendingUp className="h-5 w-5 text-primary" />
@@ -165,7 +160,7 @@ export default function BacklinkPlanTab({
                 </Button>
               </div>
             </CardContent>
-          </Card>
+          </Card> */}
 
           {gapPlan && (
             <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
@@ -214,6 +209,7 @@ export default function BacklinkPlanTab({
                         <TableHead>Cost</TableHead>
                         <TableHead>Strategy</TableHead>
                         <TableHead>Expected Outcome</TableHead>
+                        <TableHead>Actions</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -225,6 +221,21 @@ export default function BacklinkPlanTab({
                           <TableCell>${m.cost}</TableCell>
                           <TableCell>{m.focus_strategy}</TableCell>
                           <TableCell className="text-muted-foreground text-sm">{m.expected_outcome}</TableCell>
+                          <TableCell className="text-right">
+                          <Button
+                            size="sm"
+                            onClick={() => handleConfirmOrder(m, i)}
+                            disabled={addingToCart === i}
+                            className="gap-2"
+                          >
+                            {addingToCart === i ? (
+                              <Loader2 className="h-4 w-4 animate-spin" />
+                            ) : (
+                              <ShoppingCart className="h-4 w-4" />
+                            )}
+                            {addingToCart === i ? "Adding..." : "Add to Cart"}
+                          </Button>
+                        </TableCell>
                         </TableRow>
                       ))}
                     </TableBody>
@@ -250,10 +261,10 @@ export default function BacklinkPlanTab({
               </Card>
             </div>
           )}
-        </TabsContent>
+        </div>
 
         {/* Tab 2: Orders to confirm */}
-        <TabsContent value="orders-confirm" className="space-y-6">
+        {/* <TabsContent value="orders-confirm" className="space-y-6">
           <Card>
             <CardHeader>
               <CardTitle>Confirm Orders</CardTitle>
@@ -308,8 +319,7 @@ export default function BacklinkPlanTab({
               )}
             </CardContent>
           </Card>
-        </TabsContent>
-      </Tabs>
+        </TabsContent> */}
     </div>
   );
 }

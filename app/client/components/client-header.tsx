@@ -72,7 +72,7 @@ export function ClientHeader() {
               <Link href="/client/wallet">Billing</Link>
             </DropdownMenuItem>
             <DropdownMenuSeparator />
-            <DropdownMenuItem onClick={logout} className="text-red-600">
+            <DropdownMenuItem onSelect={() => logout()} className="text-red-600 cursor-pointer">
               Logout
             </DropdownMenuItem>
           </DropdownMenuContent>

@@ -201,7 +201,7 @@ export function Header() {
                       Settings
                     </Link>
                   </DropdownMenuItem>
-                  <DropdownMenuItem onSelect={logout} className="text-red-600">
+                  <DropdownMenuItem onSelect={() => logout()} className="text-red-600 cursor-pointer">
                     <LogOut className="mr-2 h-4 w-4" />
                     Logout
                   </DropdownMenuItem>

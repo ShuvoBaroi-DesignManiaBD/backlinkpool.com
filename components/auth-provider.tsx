@@ -341,9 +341,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
    */
   const logout = async () => {
     try {
-      await supabase.auth.signOut();
+      // Optimistic update - clear user immediately
       setUser(null);
       router.push("/");
+      router.refresh();
+      
+      // Perform server-side logout
+      await supabase.auth.signOut();
     } catch (error) {
       console.error("Logout failed:", error);
     }

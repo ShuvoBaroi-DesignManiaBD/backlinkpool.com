@@ -17,16 +17,31 @@ export function PageLayout({
   isHeader = true,
   className = "",
 }: PageLayoutProps) {
-  return (
-    <div className="flex min-h-screen flex-col">
-      {showNav && isHeader && <DashboardNav />}
+  if (!isHeader) {
+    return (
       <motion.main
         variants={staggerContainer}
         initial="initial"
         animate="animate"
         className={`flex-1 ${className}`}
       >
-        <motion.div variants={fadeInUp} className={`${isHeader && 'container'} py-10`}>
+        <motion.div variants={fadeInUp}>
+          {children}
+        </motion.div>
+      </motion.main>
+    );
+  }
+
+  return (
+    <div className="flex min-h-screen flex-col">
+      {showNav && <DashboardNav />}
+      <motion.main
+        variants={staggerContainer}
+        initial="initial"
+        animate="animate"
+        className={`flex-1 ${className}`}
+      >
+        <motion.div variants={fadeInUp} className="container py-10">
           {children}
         </motion.div>
       </motion.main>

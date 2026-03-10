@@ -43,7 +43,7 @@ export function AdminHeader() {
               <Link href="/admin/settings">Settings</Link>
             </DropdownMenuItem>
             <DropdownMenuSeparator />
-            <DropdownMenuItem onClick={logout} className="text-red-600">
+            <DropdownMenuItem onSelect={() => logout()} className="text-red-600 cursor-pointer">
               Logout
             </DropdownMenuItem>
           </DropdownMenuContent>
