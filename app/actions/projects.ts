@@ -6,7 +6,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import locations_languages from "@/public/data/location_and_languages.json"
 import { Buffer } from 'buffer';
-import { analyzeDomain } from "@/app/actions/analyze-domain";
+import { analyzeDomain, getDomainKeywords } from "@/app/actions/analyze-domain";
 
 export async function createProject(formData: FormData) {
   const name = formData.get("name") as string;
@@ -173,6 +173,10 @@ export async function createProject(formData: FormData) {
 
     }
 
+    // 1. Get Domain Keywords
+    const domainKeywords = await getDomainKeywords(domain, {location_code, language_code});
+    console.log("domainKeywords", domainKeywords);
+    
     // Insert into projects table
     const { data: project, error: insertError } = await supabase
       .from("projects")
@@ -180,6 +184,7 @@ export async function createProject(formData: FormData) {
         owner_id: user.id,
         name,
         domain,
+        keywords: domainKeywords,
         description,
         domain_authority: domainAuthority,
         spam_score: spamScore,

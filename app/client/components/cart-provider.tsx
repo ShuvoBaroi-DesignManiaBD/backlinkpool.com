@@ -1,7 +1,7 @@
 "use client";
 
 import React, { createContext, useContext, useState, useEffect } from "react";
-import { createBClient } from "@/lib/supabase/client";
+import supabaseClient from "@/lib/supabase/client";
 
 interface CartContextType {
   cartCount: number;
@@ -12,7 +12,7 @@ const CartContext = createContext<CartContextType | undefined>(undefined);
 
 export function CartProvider({ children }: { children: React.ReactNode }) {
   const [cartCount, setCartCount] = useState(0);
-  const supabase = createBClient();
+  const supabase = supabaseClient();
 
   const refreshCart = async () => {
     try {

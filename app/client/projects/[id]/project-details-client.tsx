@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
@@ -33,6 +33,10 @@ import {
   Loader2,
   ArrowLeft,
   Globe2,
+  GitGraph,
+  ChartColumnIncreasing,
+  Eye,
+  OctagonAlert,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -68,6 +72,8 @@ import { refreshCompetitors } from "@/app/actions/competitors";
 import { refreshProjectData } from "@/app/actions/projects";
 import { generateLinkPlan } from "@/app/actions/backlinks-plan";
 import BacklinkPlanTab from "./backlink-plan-tab";
+import { getDomainKeywords } from "@/app/actions/analyze-domain";
+import supabaseClient from "@/lib/supabase/client";
 
 interface LandingPage {
   id: string;
@@ -121,11 +127,13 @@ export default function ProjectDetailsClient({
   const [landingPages, setLandingPages] = useState<LandingPage[]>(initialLandingPages);
   const [competitors, setCompetitors] = useState<Competitor[]>(initialCompetitors);
   const [isLandingPageDialogOpen, setIsLandingPageDialogOpen] = useState(false);
+  const [isMetaDetailsDialogOpen, setIsMetaDetailsDialogOpen] = useState(false);
   const [newLandingPageUrl, setNewLandingPageUrl] = useState("");
   const [newLandingPageName, setNewLandingPageName] = useState("");
   const [newLandingPageBudget, setNewLandingPageBudget] = useState("");
   const [saving, setSaving] = useState(false);
   const [refreshingData, setRefreshingData] = useState(false);
+  const [refreshingKeywords, setRefreshingKeywords] = useState(false);
 
   // Plan Generation States
   const [isPlanDialogOpen, setIsPlanDialogOpen] = useState(false);
@@ -137,9 +145,10 @@ export default function ProjectDetailsClient({
   // Extract data from project (assuming DB has these fields now)
   const checks = project.checks || {};
   const metaInfo = project.meta_info || {};
+  // const keywords = project.keywords || [];
 
   // Transform checks into SEO Health Errors
-  const seoErrors = Object.entries(checks)
+  const checksErrors = Object.entries(checks)
     .filter(([key, val]) => {
       // Filter for "bad" conditions
       // e.g. duplicate_meta_tags: true is bad
@@ -163,9 +172,23 @@ export default function ProjectDetailsClient({
       return acc;
     }, {} as Record<string, number>);
 
-  const keywords = metaInfo.meta_keywords
+  // Check meta_info for missing critical data
+  const metaErrors: Record<string, number> = {};
+  if (!metaInfo.htags) metaErrors['missing_htags'] = 1;
+  if (!metaInfo.title) metaErrors['missing_title'] = 1;
+  if (!metaInfo.meta_title) metaErrors['missing_meta_title'] = 1;
+  if (!metaInfo.description) metaErrors['missing_description'] = 1;
+  if (!metaInfo.meta_keywords) metaErrors['missing_meta_keywords'] = 1;
+  if (!metaInfo.canonical) metaErrors['missing_canonical'] = 1;
+  if (!metaInfo.favicon) metaErrors['missing_favicon'] = 1;
+
+  const seoErrors = { ...checksErrors, ...metaErrors };
+
+  const keywords = project.keywords || (metaInfo.meta_keywords
     ? metaInfo.meta_keywords.split(',').map((k: string) => ({ keyword: k.trim(), rank: '-' }))
-    : (project.keywords || []);
+    : (project.keywords || [])).filter((k: any) => k.keyword);
+
+  console.log(keywords);
 
   // useEffect removed - competitor fetching moved to server component and actions
 
@@ -179,7 +202,7 @@ export default function ProjectDetailsClient({
     ? Math.round(competitors.reduce((sum, c) => sum + (c.seo_metrics?.main_domain_rank || 0), 0) / competitors.length)
     : 0;
 
-    const avgCompetitorReferringDomains = competitors.length > 0
+  const avgCompetitorReferringDomains = competitors.length > 0
     ? Math.round(competitors.reduce((sum, c) => sum + (c.seo_metrics?.referring_main_domains || 0), 0) / competitors.length)
     : 0;
 
@@ -203,7 +226,7 @@ export default function ProjectDetailsClient({
       formData.append("months", planMonths);
       formData.append("project_id", project.id);
       formData.append("domain", project.domain);
-      formData.append('DA',project.domain_authority || 0);
+      formData.append('DA', project.domain_authority || 0);
       formData.append("backlinks", project.backlinksCount || 0);
       formData.append("referring_domains", project_referring_domains.toString());
       formData.append("competitors_average_backlinks", avgCompetitorBacklinks.toString());
@@ -247,6 +270,36 @@ export default function ProjectDetailsClient({
     }
   };
 
+  const handleRefreshKeywords = async () => {
+    try {
+      setRefreshingKeywords(true);
+      const result = await getDomainKeywords(project?.domain, { language_code: project?.language_code, location_code: project?.location_code });
+      console.log(result);
+
+      if (result?.error && result?.error !== "No keywords found") {
+        toast.error(result?.error || "Failed to refresh keywords");
+      } else {
+        // Insert into projects table
+        const { data: projectData, error: updateError } = await supabaseClient()
+          .from("projects")
+          .update({ keywords: result })
+          .eq("id", project.id);
+
+        if (updateError) {
+          console.error("Supabase Update Error:", updateError);
+          return { error: "Failed to save project" };
+        }
+        toast.success(result?.message || "Keywords refreshed");
+
+        router.refresh();
+      }
+    } catch (error) {
+      toast.error("Failed to refresh keywords");
+    } finally {
+      setRefreshingKeywords(false);
+    }
+  };
+
   const handleAddLandingPage = async () => {
     if (!newLandingPageUrl) return;
 
@@ -286,7 +339,7 @@ export default function ProjectDetailsClient({
 
       if (result.data) {
         setLandingPages([result.data, ...landingPages]);
-        
+
         setNewLandingPageUrl("");
         setNewLandingPageName("");
         setNewLandingPageBudget("");
@@ -296,7 +349,7 @@ export default function ProjectDetailsClient({
         // Trigger analysis in background
         analyzeLandingPage(result.data.id).then((analysisResult) => {
           if (analysisResult.success && analysisResult.data) {
-            setLandingPages((prev) => 
+            setLandingPages((prev) =>
               prev.map(p => p.id === result.data.id ? analysisResult.data : p)
             );
             toast.success("SEO analysis completed");
@@ -322,7 +375,7 @@ export default function ProjectDetailsClient({
 
       if (result.data) {
         setCompetitors(result.data.sort((a: any, b: any) => b.domain_authority - a.domain_authority));
-        
+
       }
       toast.success("Competitors updated");
     } catch (error) {
@@ -355,10 +408,10 @@ export default function ProjectDetailsClient({
     return improvement.toFixed(1);
   };
 
-  if(competitors.length > 0){
+  if (competitors.length > 0) {
     project_referring_domains = competitors.find((c) => c.domain === project.domain)?.seo_metrics?.referring_domains || 0;
   }
-        
+
   return (
     <div className="space-y-6">
       <div className="flex items-center gap-4">
@@ -422,8 +475,8 @@ export default function ProjectDetailsClient({
                     project.initialDomainAuthority
                   )
                 ) > 0
-                    ? "text-green-500"
-                    : "text-red-500"
+                  ? "text-green-500"
+                  : "text-red-500"
                   }`}
               />
               {calculateImprovement(
@@ -494,14 +547,14 @@ export default function ProjectDetailsClient({
       <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
         <div className="flex justify-between items-center">
 
-        <TabsList>
-          <TabsTrigger value="overview">Overview</TabsTrigger>
-          <TabsTrigger value="landing-pages">Landing Pages</TabsTrigger>
-          <TabsTrigger value="backlinks">Backlinks</TabsTrigger>
-          <TabsTrigger value="plan">Backlink Plan</TabsTrigger>
-          <TabsTrigger value="competitors">Competitors</TabsTrigger>
-          <TabsTrigger value="da-history">DA History</TabsTrigger>
-        </TabsList>
+          <TabsList>
+            <TabsTrigger value="overview">Overview</TabsTrigger>
+            <TabsTrigger value="landing-pages">Landing Pages</TabsTrigger>
+            <TabsTrigger value="backlinks">Backlinks</TabsTrigger>
+            <TabsTrigger value="plan">Backlink Plan</TabsTrigger>
+            <TabsTrigger value="competitors">Competitors</TabsTrigger>
+            <TabsTrigger value="da-history">DA History</TabsTrigger>
+          </TabsList>
           <div className="ml-10">{/* Generate Plan Action */}
             <Button size="lg" variant="default" onClick={() => setIsPlanDialogOpen(true)} className="gap-2">
               <ArrowRight className="h-5 w-5" />
@@ -516,12 +569,18 @@ export default function ProjectDetailsClient({
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               {/* SEO Errors Card */}
               <Card>
-                <CardHeader>
-                  <CardTitle className="flex items-center gap-2">
-                    <AlertTriangle className="h-5 w-5 text-amber-500" />
-                    SEO Health
-                  </CardTitle>
-                  <CardDescription>Critical on-page issues detected</CardDescription>
+                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                  <div className="space-y-1">
+                    <CardTitle className="flex items-center gap-2">
+                      <ChartColumnIncreasing className="h-5 w-5 text-green-500" />
+                      SEO Health
+                    </CardTitle>
+                    <CardDescription>Critical on-page issues detected</CardDescription>
+                  </div>
+                  <Button variant="ghost" size="sm" onClick={() => setIsMetaDetailsDialogOpen(true)}>
+                    <Eye className="h-4 w-4 mr-2" />
+                    View Details
+                  </Button>
                 </CardHeader>
                 <CardContent>
                   <div className="space-y-2">
@@ -529,7 +588,8 @@ export default function ProjectDetailsClient({
                       Object.keys(seoErrors).map((key: string) => (
                         <div key={key} className="flex justify-between items-center text-sm border-b pb-2 last:border-0">
                           <span className="capitalize">{key.replace(/_/g, ' ')}</span>
-                          <Badge variant="destructive">Failed</Badge>
+                          {/* <Badge variant="destructive">Failed</Badge> */}
+                          <OctagonAlert className="h-4 w-4 text-red-500" />
                         </div>
                       ))
                     ) : (
@@ -611,28 +671,44 @@ export default function ProjectDetailsClient({
                         <TableHead>Keyword</TableHead>
                         <TableHead>Rank</TableHead>
                         <TableHead>Search Volume</TableHead>
-                        <TableHead className="text-right">Est. Traffic</TableHead>
+                        <TableHead className="text-right">Keyword difficulty</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
                       {keywords.slice(0, 5).map((kw: any, i: number) => (
                         <TableRow key={i}>
-                          <TableCell className="font-medium">{kw.keyword}</TableCell>
+                          <TableCell className="font-medium">{kw?.item?.keyword_data?.keyword || kw.keyword || '-'}</TableCell>
                           <TableCell>
-                            <Badge variant={kw.rank <= 3 ? "default" : kw.rank <= 10 ? "default" : "secondary"}>
-                              #{kw.rank}
-                            </Badge>
+                            <Badge variant={kw?.item?.keyword_data?.avg_backlinks_info?.rank <= 3 ? "default" : kw?.item?.keyword_data?.avg_backlinks_info?.rank <= 10 ? "default" : "secondary"}>
+                              #{Math.round(kw?.item?.keyword_data?.avg_backlinks_info?.rank) || kw.rank || '-'}</Badge>
                           </TableCell>
-                          <TableCell>{kw.search_volume?.toLocaleString() || '-'}</TableCell>
-                          <TableCell className="text-right">{kw.monthly_searches?.toLocaleString() || '-'}</TableCell>
+                          <TableCell>{kw?.keyword_data?.search_volume?.toLocaleString() || kw.search_volume?.toLocaleString() || '-'}</TableCell>
+                          <TableCell className="text-right">
+                            {typeof kw?.item?.keyword_data?.keyword_properties?.keyword_difficulty === 'number' || typeof kw?.item?.keyword_data?.keyword_properties?.keyword_difficulty === 'string'
+                              ? kw?.item?.keyword_data?.keyword_properties?.keyword_difficulty.toLocaleString() || kw?.item?.keyword_data?.keyword_properties?.keyword_difficulty?.toLocaleString() || '-'
+                              : '-'}
+                          </TableCell>
                         </TableRow>
                       ))}
                     </TableBody>
                   </Table>
                 ) : (
-                  <div className="text-center py-6 text-muted-foreground text-sm">
+                  <div className="flex flex-col justify-center items-center text-center py-6 text-muted-foreground text-sm">
                     No ranked keywords found. Try refreshing project data.
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={handleRefreshKeywords}
+                      disabled={refreshingKeywords}
+                    >
+                      {refreshingKeywords ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : (
+                        "Refresh Keywords"
+                      )}
+                    </Button>
                   </div>
+
                 )}
               </CardContent>
             </Card>
@@ -732,8 +808,8 @@ export default function ProjectDetailsClient({
 
         {/* Backlink Plan Tab */}
         <TabsContent value="plan">
-          <BacklinkPlanTab 
-            project={project} 
+          <BacklinkPlanTab
+            project={project}
             landingPages={landingPages}
             avgCompetitorDA={avgCompetitorDA}
             avgCompetitorBacklinks={avgCompetitorBacklinks}
@@ -1079,6 +1155,91 @@ export default function ProjectDetailsClient({
                 "Generate Plan"
               )}
             </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Meta Info Details Dialog */}
+      <Dialog open={isMetaDetailsDialogOpen} onOpenChange={setIsMetaDetailsDialogOpen}>
+        <DialogContent className="max-w-3xl max-h-[80vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>SEO Meta Details</DialogTitle>
+            <DialogDescription>
+              Detailed on-page SEO analysis from connected database
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="grid gap-4 py-4">
+            {Object.keys(metaInfo).length > 0 ? (
+              <div className="space-y-6">
+                {/* Key SEO Fields Group */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {['title', 'meta_title', 'description', 'canonical', 'favicon'].map(key => (
+                    <div key={key} className="border p-3 rounded-md">
+                      <h4 className="font-semibold capitalize mb-1 text-sm text-muted-foreground">{key.replace(/_/g, ' ')}</h4>
+                      <p className="text-sm break-words">{metaInfo[key] ? String(metaInfo[key]) : <span className="text-red-500 italic">Missing</span>}</p>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Keywords */}
+                <div className="border p-3 rounded-md">
+                  <h4 className="font-semibold capitalize mb-1 text-sm text-muted-foreground">Meta Keywords</h4>
+                  <p className="text-sm break-words">{metaInfo.meta_keywords || <span className="text-red-500 italic">Missing</span>}</p>
+                </div>
+
+                {/* H-Tags */}
+                <div className="border p-3 rounded-md">
+                  <h4 className="font-semibold capitalize mb-1 text-sm text-muted-foreground">Heading Tags (htags)</h4>
+                  {metaInfo.htags ? (
+                    <pre className="text-xs overflow-auto bg-muted p-2 rounded max-h-40">
+                      {JSON.stringify(metaInfo.htags, null, 2)}
+                    </pre>
+                  ) : (
+                    <span className="text-sm text-red-500 italic">Missing / Null</span>
+                  )}
+                </div>
+
+                {/* Other Technical Details */}
+                <div className="space-y-2">
+                  <h4 className="font-semibold text-sm border-b pb-2">Technical Metrics</h4>
+                  <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+                    {Object.entries(metaInfo)
+                      .filter(([key]) => !['title', 'meta_title', 'description', 'meta_keywords', 'canonical', 'favicon', 'content', 'htags'].includes(key))
+                      .map(([key, value]) => (
+                        <div key={key} className="text-sm border-b pb-1 last:border-0">
+                          <span className="font-medium text-muted-foreground capitalize block text-xs mb-1">{key.replace(/_/g, ' ')}</span>
+                          <span className="truncate block font-mono" title={String(value)}>{value === null ? 'null' : String(value)}</span>
+                        </div>
+                      ))}
+                  </div>
+                </div>
+
+                {/* Content Analysis */}
+                {metaInfo.content && (
+                  <div className="space-y-2">
+                    <h4 className="font-semibold text-sm border-b pb-2">Content Analysis</h4>
+                    <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+                      {Object.entries(metaInfo.content).map(([key, value]) => (
+                        <div key={key} className="text-sm border-b pb-1 last:border-0">
+                          <span className="font-medium text-muted-foreground capitalize block text-xs mb-1">{key.replace(/_/g, ' ')}</span>
+                          <span className="font-mono">{typeof value === 'number' ? value.toFixed(4) : String(value)}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className="text-center py-8 text-muted-foreground">
+                <AlertTriangle className="h-8 w-8 mx-auto mb-2 opacity-50" />
+                No meta information available for this project yet.
+              </div>
+            )}
+          </div>
+
+          <DialogFooter>
+            <Button onClick={() => setIsMetaDetailsDialogOpen(false)}>Close</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

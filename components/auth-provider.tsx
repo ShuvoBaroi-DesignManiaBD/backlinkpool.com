@@ -3,7 +3,7 @@
 import type React from "react";
 import { createContext, useContext, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { createBClient } from "@/lib/supabase/client";
+import supabaseClient from "@/lib/supabase/client";
 import { User as SupabaseUser, SupabaseClient } from "@supabase/supabase-js";
 
 /**
@@ -77,7 +77,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const router = useRouter();
-  const [supabase] = useState(() => createBClient());
+  const [supabase] = useState(() => supabaseClient());
 
   // Check for existing user session on component mount
   useEffect(() => {
