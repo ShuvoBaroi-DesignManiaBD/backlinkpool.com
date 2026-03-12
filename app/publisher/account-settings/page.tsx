@@ -18,12 +18,11 @@ import { useAuth } from "@/components/auth-provider";
 import { PageLayout } from "@/components/page-layout";
 import Link from "next/link";
 import { motion } from "framer-motion";
+import supabaseClient from "@/lib/supabase/client";
 
-import { createBClient } from "@/lib/supabase/client";
 
 export default function AccountSettingsPage() {
   const { user } = useAuth();
-  const supabase = createBClient();
   const [isLoading, setIsLoading] = useState(false);
   const [profileData, setProfileData] = useState({
     name: "",
@@ -55,7 +54,7 @@ export default function AccountSettingsPage() {
 
     setIsLoading(true);
     try {
-      const { error } = await supabase
+      const { error } = await supabaseClient()
         .from("profiles")
         .update({
           full_name: profileData.name,

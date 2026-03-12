@@ -26,7 +26,7 @@ import {
 } from "@/components/ui/dialog";
 import CheckoutForm from "./components/checkout-form";
 import { createPaymentIntent } from "@/app/actions/stripe";
-import { createBClient } from "@/lib/supabase/client";
+import supabaseClient from "@/lib/supabase/client";
 
 const publishableKey = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY;
 const stripePromise = publishableKey ? loadStripe(publishableKey) : null;
@@ -38,7 +38,7 @@ interface WalletClientProps {
 export default function WalletClient({ initialTransactions }: WalletClientProps) {
   const { user, refreshUser } = useAuth();
   const { toast } = useToast();
-  const supabase = createBClient();
+  const supabase = supabaseClient();
   
   const [isLoading, setIsLoading] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
