@@ -118,13 +118,13 @@ export default async function ProjectDetailsPage({
   // Fetch latest backlink plan
   const { data: latestPlan } = await supabase
     .from("backlink_plans")
-    .select("id, plan_data")
+    .select("id, plan_data, landing_pages")
     .eq("project_id", projectId)
     .order("created_at", { ascending: false })
     .limit(1)
     .single();
 
-  const initialPlan = latestPlan ? { ...latestPlan.plan_data, id: latestPlan.id } : null;
+  const initialPlan = latestPlan ? { ...latestPlan.plan_data, id: latestPlan.id, landing_pages: latestPlan.landing_pages } : null;
 
   // Get Mock Backlinks Data
   const backlinks = getBacklinksForProject(projectId);

@@ -325,6 +325,54 @@ export default function LandingPageDetailsClient({
         <Card>
           <CardHeader className="pb-2">
             <CardTitle className="text-sm font-medium text-muted-foreground">
+              Backlinks
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            {page.analysis_status === 'pending' || refreshing ? (
+              <Skeleton className="h-9 w-24" />
+            ) : (
+              <div className="text-3xl font-bold">
+                {page.backlink_info?.backlinks || "0"}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm font-medium text-muted-foreground">
+              Backlinks spam score
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            {page.analysis_status === 'pending' || refreshing ? (
+              <Skeleton className="h-9 w-24" />
+            ) : (
+              <div className="text-3xl font-bold">
+                {page.backlink_info?.backlinks_spam_score || "0"}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm font-medium text-muted-foreground">
+             Referring Domains
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            {page.analysis_status === 'pending' || refreshing ? (
+              <Skeleton className="h-9 w-24" />
+            ) : (
+              <div className="text-3xl font-bold">
+                {page.backlink_info?.referring_main_domains || "0"}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm font-medium text-muted-foreground">
               Budget
             </CardTitle>
           </CardHeader>

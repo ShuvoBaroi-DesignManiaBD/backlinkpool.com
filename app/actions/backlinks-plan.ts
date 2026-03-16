@@ -5,6 +5,8 @@ import { generateBacklinkPlan } from './backlink-suggestions';
 
 const OPENROUTER_API_KEY = process.env.OPENROUTER_API_KEY;
 
+const supabase = createClient();
+
 export async function generateAndAddToCart(projectId: string, monthData: any) {
   try {
     const supabase = await createClient();
@@ -27,18 +29,18 @@ export async function generateAndAddToCart(projectId: string, monthData: any) {
       .eq('project_id', projectId);
 
     if (!landingPages || landingPages.length === 0) {
-        throw new Error('No landing pages found. Please add landing pages first.');
+      throw new Error('No landing pages found. Please add landing pages first.');
     }
 
     // 2. Generate detailed plan for this month
     // monthData has { cost: number, links_count: number }
     const result = await generateBacklinkPlan({
-        projectId: projectId,
-        domain: project.domain,
-        landings: landingPages.map(lp => lp.url),
-        months: 1,
-        budgetTotal: monthData.cost,
-        strategy: { type: 'even' }
+      projectId: projectId,
+      domain: project.domain,
+      landings: landingPages.map(lp => lp.url),
+      months: 1,
+      budgetTotal: monthData.cost,
+      strategy: { type: 'even' }
     });
 
     if (result.error) throw new Error(result.error);
@@ -46,46 +48,46 @@ export async function generateAndAddToCart(projectId: string, monthData: any) {
 
     // 3. Extract recommended items
     const candidates = result.monthly_plan[0].landing_allocations.flatMap(la => la.recommended);
-    
+
     // 4. Select top items based on links_count
     // The generateBacklinkPlan already tries to fit budget, but let's limit by count if needed
     const selectedCandidates = candidates.slice(0, monthData.links_count);
 
     if (selectedCandidates.length === 0) {
-        throw new Error('No suitable backlinks found within budget');
+      throw new Error('No suitable backlinks found within budget');
     }
 
     // 5. Add to cart
     // Get or create cart
     let { data: cart } = await supabase
-        .from('carts')
-        .select('id')
-        .eq('user_id', user.id)
-        .single();
+      .from('carts')
+      .select('id')
+      .eq('user_id', user.id)
+      .single();
 
     if (!cart) {
-        const { data: newCart, error: createError } = await supabase
-            .from('carts')
-            .insert({ user_id: user.id })
-            .select('id')
-            .single();
-        if (createError) throw new Error('Failed to create cart');
-        cart = newCart;
+      const { data: newCart, error: createError } = await supabase
+        .from('carts')
+        .insert({ user_id: user.id })
+        .select('id')
+        .single();
+      if (createError) throw new Error('Failed to create cart');
+      cart = newCart;
     }
 
     // Prepare items
     const cartItems = selectedCandidates.map(c => ({
-        cart_id: cart.id,
-        project_id: projectId,
-        domain: c.domain_from,
-        product_type: 'link-insertion', // Assuming link insertion for now
-        price: c.price || 0,
-        is_pro: false
+      cart_id: cart.id,
+      project_id: projectId,
+      domain: c.domain_from,
+      product_type: 'link-insertion', // Assuming link insertion for now
+      price: c.price || 0,
+      is_pro: false
     }));
 
     const { error: insertError } = await supabase
-        .from('cart_items')
-        .insert(cartItems);
+      .from('cart_items')
+      .insert(cartItems);
 
     if (insertError) throw new Error('Failed to add items to cart: ' + insertError.message);
 
@@ -109,28 +111,65 @@ export async function generateLinkPlan(formOrObj: FormData | any) {
     // Accept either FormData (from a <form action={generateLinkPlan}>) or an object
     const data = formOrObj instanceof FormData ? Object.fromEntries(formOrObj.entries()) : formOrObj || {};
     console.log(data);
-    
+
     const projectId = data.project_id;
     const domain = data.domain;
-    
+    const clientPrompt = data.client_prompt || "";
+
     if (!domain) throw new Error('domain is required');
 
     const budget = Number(data.budget || 0);
     const months = Number(data.months || 1);
-    const costPerPost= 6; // Fixed cost as per requirement (6 EUR)
-    
+    const costPerPost = 6; // Fixed cost as per requirement (6 EUR)
+
     const da = data.DA || 0;
     const backlinksCount = data.backlinks || 0;
     const referringDomains = data.referring_domains || 0;
     const avgCompetitorBacklinks = data.competitors_average_backlinks || 0;
     const avgCompetitorDA = data.competitors_average_DA || 0;
     const avgCompetitorReferringDomains = data.competitors_average_referring_domains || 0;
+    const landingPagesRaw = data.landing_pages;
+    let landingPages: any[] = [];
+    if (landingPagesRaw) {
+      try {
+        landingPages = JSON.parse(landingPagesRaw as string);
+      } catch (e) {
+        console.warn("Failed to parse landing_pages JSON", e);
+      }
+    }
+
+    // Fallback for single landing page (backward compatibility or if only one passed)
+    if (landingPages.length === 0 && data.landing_page_url) {
+      landingPages.push({
+        name: String(data.landing_page_name || "").trim().replace(/`/g, ""),
+        url: String(data.landing_page_url).trim().replace(/`/g, ""),
+        backlinks: Number(data.landing_page_backlinks || 0),
+        spam_score: Number(data.landing_page_spam_score || 0),
+        referring_domains: Number(data.landing_page_referring_domains || 0)
+      });
+    }
 
     if (!OPENROUTER_API_KEY) {
       console.warn("OpenRouter API Key is missing. Please set OPENROUTER_API_KEY in your .env file.");
       // You might want to throw an error or handle this gracefully in production
       throw new Error("OpenRouter API Key is missing");
     }
+
+    const targetPageBlock = landingPages.length > 0
+      ? `
+      
+      **Target Landing Pages (Selected):**
+      ${landingPages.map((lp, i) => `
+      ${i + 1}. URL: ${lp.url}
+         - Current Backlinks: ${lp.backlinks}
+         - Backlinks Spam Score: ${lp.spam_score}
+         - Referring Domains: ${lp.referring_domains}`).join('\n')}
+      
+      **Targeting Guidance:**
+      - Distribute backlinks across these selected landing pages based on their needs (e.g., lower authority pages might need more boost).
+      - Ensure a natural link profile by varying anchor text relevant to each page's content.
+      `
+      : "";
 
     // Optimized Prompt for AI
     const prompt = `
@@ -140,6 +179,7 @@ export async function generateLinkPlan(formOrObj: FormData | any) {
       - Domain Authority (DA): ${da}
       - Existing Backlinks: ${backlinksCount}
       - Referring Domains: ${referringDomains}
+      ${targetPageBlock}
       
       **Competitor Landscape (Average):**
       - DA: ${avgCompetitorDA}
@@ -160,9 +200,11 @@ export async function generateLinkPlan(formOrObj: FormData | any) {
       - Calculate the maximum number of links possible: floor(Budget / ${costPerPost}).
       - Distribute these links across the ${months} months.
       - Calculate the number of guest posts needed to achieve the "Domain Gap" across the ${months} months.
+      - Calculate the number of guest posts should add for each landing page in each month to achieve the "Domain Gap" based on each landing page backlinks,referring_domains, spam_score from ${landingPagesRaw}.
       - Provide a strategy for each month (e.g., focus on guest posts, niche edits, diversity).
       - Analyze the "Domain Gap" and estimate how much this plan will close it.
       - Analyze what should be the DA of the target domains to achieve the "Domain Gap"
+      - Analyze client prompt to understand the client's specific needs and goals: ${clientPrompt}
       
       **Output Format:**
       You MUST return ONLY a valid JSON object. Do not include markdown code blocks or any other text.
@@ -172,20 +214,23 @@ export async function generateLinkPlan(formOrObj: FormData | any) {
           "total_links_possible": number,
           "total_cost": number,
           "domain_gap": number,
-          "strategy_summary": "string (max 2 sentences)"
+          "strategy_summary": "string (max 2 sentences)",
+          "landing_pages": landingPages.map(lp => ({
+            url: lp.url,
+            name: lp.name || "",
+          }))
         },
         "monthly_plan": [
           {
             "month": number,
             "links_count": number,
             "guest_posts_count": number,
+            "post_per_landing_page": number,
+            "links_per_landing_page": number,
             "cost": number,
             "focus_strategy": "string",
             "expected_outcome": "string"
           }
-        ],
-        "key_recommendations": ["string", "string", "string"]
-      }
         ],
         "key_recommendations": ["string", "string", "string"]
       }
@@ -202,77 +247,170 @@ export async function generateLinkPlan(formOrObj: FormData | any) {
       body: JSON.stringify({
         "model": "google/gemini-2.0-flash-001",
         "messages": [
-          {"role": "system", "content": "You are a specialized SEO assistant that generates strict JSON responses."},
-          {"role": "user", "content": prompt}
+          { "role": "system", "content": "You are a specialized SEO assistant that generates strict JSON responses." },
+          { "role": "user", "content": prompt }
         ],
         "response_format": { "type": "json_object" }
       })
     });
 
     if (!response.ok) {
-        const errorText = await response.text();
-        console.error("OpenRouter API Error:", errorText);
-        throw new Error(`OpenRouter API error: ${response.statusText}`);
+      const errorText = await response.text();
+      console.error("OpenRouter API Error:", errorText);
+      throw new Error(`OpenRouter API error: ${response.statusText}`);
     }
 
     const jsonResponse = await response.json();
     let aiContent = jsonResponse.choices[0].message.content;
     console.log("Raw AI Response:", aiContent);
-    
-    
+
+
     // Clean up if the AI wrapped it in markdown code blocks despite instructions
     if (aiContent.startsWith('```json')) {
-        aiContent = aiContent.replace(/^```json\s*/, '').replace(/\s*```$/, '');
+      aiContent = aiContent.replace(/^```json\s*/, '').replace(/\s*```$/, '');
     } else if (aiContent.startsWith('```')) {
-        aiContent = aiContent.replace(/^```\s*/, '').replace(/\s*```$/, '');
+      aiContent = aiContent.replace(/^```\s*/, '').replace(/\s*```$/, '');
     }
 
     let planData;
     try {
-        planData = JSON.parse(aiContent);
+      planData = JSON.parse(aiContent);
     } catch (parseError) {
-        console.error("JSON Parse Error:", parseError, "Content:", aiContent);
-        throw new Error("Failed to parse AI response");
+      console.error("JSON Parse Error:", parseError, "Content:", aiContent);
+      throw new Error("Failed to parse AI response");
     }
 
     // If project_id is present, save to Supabase
     let savedPlanId = null;
     if (projectId) {
-        const { data: insertedPlan, error: dbError } = await supabase
-            .from('backlink_plans')
-            .insert({
-                project_id: projectId,
-                user_id: user.id,
-                domain: domain,
-                budget: budget,
-                months: months,
-                cost_per_post: costPerPost,
-                plan_data: planData
-            })
-            .select('id')
-            .single();
-
-        if (dbError) {
-            console.error("Database Save Error:", dbError);
-            // We don't throw here to at least return the plan to the user, 
-            // but we log it. Or strictly throw if saving is mandatory.
-            // Let's throw to alert the user.
-            throw new Error("Failed to save plan to database: " + dbError.message);
-        } else if (insertedPlan) {
-            savedPlanId = insertedPlan.id;
+      const uuidRe =
+        /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+      const landingPageIds: string[] = (() => {
+        if (!landingPagesRaw) return [];
+        if (Array.isArray(landingPagesRaw)) {
+          return (landingPagesRaw as unknown[])
+            .map((v) => (typeof v === 'string' ? v : (v as any)?.id))
+            .filter((v): v is string => typeof v === 'string')
+            .map((v) => v.trim())
+            .filter((v) => uuidRe.test(v));
         }
+        if (typeof landingPagesRaw !== 'string') return [];
+        try {
+          const parsed = JSON.parse(landingPagesRaw);
+          if (!Array.isArray(parsed)) return [];
+          return (parsed as unknown[])
+            .map((v) => (typeof v === 'string' ? v : (v as any)?.id))
+            .filter((v): v is string => typeof v === 'string')
+            .map((v) => v.trim())
+            .filter((v) => uuidRe.test(v));
+        } catch {
+          return [];
+        }
+      })();
+
+      const { data: existingPlans, error: existingError } = await supabase
+        .from('backlink_plans')
+        .select('id, landing_pages')
+        .eq('project_id', projectId)
+        .eq('user_id', user.id)
+        .limit(1);
+
+      const existingPlan = existingPlans?.[0] ?? null;
+      const planId = existingPlan?.id || null;
+
+      if (existingError) {
+        console.error(existingError?.message || "Unknown error while fetching existing plan:", existingError);
+        throw new Error(existingError?.message || "Failed to fetch existing plan");
+      }
+
+      const existingLandingPages = Array.isArray(existingPlan?.landing_pages)
+        ? (existingPlan?.landing_pages as unknown[])
+          .filter((v): v is string => typeof v === 'string')
+          .map((v) => v.trim())
+          .filter((v) => uuidRe.test(v))
+        : [];
+      const mergedLandingPages = Array.from(
+        new Set([...existingLandingPages, ...landingPageIds])
+      );
+
+      console.log("existing plan & Merged Landing Pages:", existingPlan, existingPlan?.id, mergedLandingPages);
+
+      const { data: insertedPlan, error: dbError } = planId
+        ? await supabase
+          .from('backlink_plans')
+          .update({
+            budget: budget,
+            months: months,
+            cost_per_post: costPerPost,
+            plan_data: planData,
+            landing_pages: mergedLandingPages,
+            user_prompt: clientPrompt,
+          })
+          .eq('id', planId)
+          .select('id')
+        : await supabase
+          .from('backlink_plans')
+          .insert({
+            project_id: projectId,
+            user_id: user.id,
+            domain: domain,
+            budget: budget,
+            months: months,
+            cost_per_post: costPerPost,
+            plan_data: planData,
+            landing_pages: landingPageIds,
+            user_prompt: clientPrompt,
+          })
+          .select('id')
+        ;
+      console.log("Inserted Plan:", insertedPlan);
+
+      if (dbError) {
+        console.error("Database Save Error:", dbError?.message || dbError);
+        // We don't throw here to at least return the plan to the user, 
+        // but we log it. Or strictly throw if saving is mandatory.
+        // Let's throw to alert the user.
+        throw new Error("Failed to save plan to database: " + (dbError?.message || String(dbError)));
+      } else if (Array.isArray(insertedPlan) && (insertedPlan as any)[0]?.id) {
+        savedPlanId = insertedPlan[0].id;
+      } else if (existingPlan?.id) {
+        savedPlanId = existingPlan.id;
+      }
     } else {
-        console.warn("No project_id provided, plan not saved to DB.");
+      console.warn("No project_id provided, plan not saved to DB.");
     }
 
-    return { 
-        success: true, 
-        plan: planData,
-        planId: savedPlanId
+    return {
+      success: true,
+      plan: planData,
+      planId: savedPlanId
     };
 
   } catch (e: any) {
     console.error('generateLinkPlan top-level error:', e);
     return { error: e.message || 'Unknown error occurred' };
+  }
+}
+
+export async function getBacklinkPlanPages({
+  projectId,
+  user,
+  landingPageIds,
+}: {
+  projectId: string;
+  user: any;
+  landingPageIds?: string[];
+}) {
+  try {
+    const { data: landingPages, error: lpError } = await supabase?.from('backlink_plans')
+      .select('*')
+      .eq('project_id', projectId)
+      .eq('user_id', user.id)
+      
+      return landingPages || [];
+      // .in('id', landingPageIds);
+  } catch (lpErr) {
+    console.error("Landing Page fetch error:", (lpErr as any)?.message || lpErr);
+    throw new Error("Failed to fetch landing pages: " + (lpErr as any)?.message || String(lpErr));
   }
 }

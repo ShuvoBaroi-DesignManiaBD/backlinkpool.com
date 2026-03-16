@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
@@ -37,8 +37,11 @@ import {
   ChartColumnIncreasing,
   Eye,
   OctagonAlert,
+  ArrowUpDown,
+  ChevronsUpDown,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Table,
@@ -66,6 +69,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { toast } from "sonner";
 import { createLandingPage, deleteLandingPage, analyzeLandingPage } from "@/app/actions/landing-page";
 import { refreshCompetitors } from "@/app/actions/competitors";
@@ -74,6 +78,8 @@ import { generateLinkPlan } from "@/app/actions/backlinks-plan";
 import BacklinkPlanTab from "./backlink-plan-tab";
 import { getDomainKeywords } from "@/app/actions/analyze-domain";
 import supabaseClient from "@/lib/supabase/client";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { cn } from "@/lib/utils";
 
 interface LandingPage {
   id: string;
@@ -82,6 +88,7 @@ interface LandingPage {
   budget?: number;
   name?: string;
   seo_score?: number;
+  backlink_info?: any;
 }
 
 interface Competitor {
@@ -141,6 +148,14 @@ export default function ProjectDetailsClient({
   const [planMonths, setPlanMonths] = useState("3");
   const [generatingPlan, setGeneratingPlan] = useState(false);
   const [generatedPlan, setGeneratedPlan] = useState<any>(initialPlan || null);
+  const [landingPagePickerOpen, setLandingPagePickerOpen] = useState(false);
+  const [selectedPlanLandingPageIds, setSelectedPlanLandingPageIds] = useState<string[]>([]);
+  const [landingPageSearch, setLandingPageSearch] = useState("");
+  const [landingPageSort, setLandingPageSort] = useState<{
+    key: "backlinks" | "backlinks_spam_score" | "referring_domains";
+    dir: "asc" | "desc";
+  }>({ key: "backlinks", dir: "asc" });
+  const [clientPrompt, setClientPrompt] = useState("");
 
   // Extract data from project (assuming DB has these fields now)
   const checks = project.checks || {};
@@ -218,9 +233,64 @@ export default function ProjectDetailsClient({
   const DANeeded = avgCompetitorDA - (project.domain_authority || 0);
   let project_referring_domains = 0;
 
+  const landingPageRows = useMemo(() => {
+    const normalizeUrl = (raw: any) => {
+      const s = typeof raw === "string" ? raw : "";
+      return s.trim().replace(/`/g, "");
+    };
+
+    const parseBacklinkInfo = (raw: any) => {
+      if (!raw) return {};
+      if (typeof raw === "object") return raw;
+      if (typeof raw !== "string") return {};
+      try {
+        return JSON.parse(raw);
+      } catch {
+        return {};
+      }
+    };
+
+    const rows = landingPages.map((lp) => {
+      const backlinkInfo = parseBacklinkInfo((lp as any).backlink_info);
+      const backlinks = Number(backlinkInfo?.backlinks ?? 0) || 0;
+      const backlinks_spam_score = Number(backlinkInfo?.backlinks_spam_score ?? 0) || 0;
+      const referring_domains =
+        Number(backlinkInfo?.referring_domains ?? backlinkInfo?.referring_main_domains ?? 0) || 0;
+      const url = normalizeUrl(lp.url || backlinkInfo?.url);
+
+      return {
+        id: lp.id,
+        name: lp.name,
+        url,
+        backlinks,
+        backlinks_spam_score,
+        referring_domains,
+      };
+    });
+
+    const query = landingPageSearch.trim().toLowerCase();
+    const filtered = query
+      ? rows.filter((r) => `${r.name ?? ""} ${r.url}`.toLowerCase().includes(query))
+      : rows;
+
+    const sorted = [...filtered].sort((a, b) => {
+      const aVal = a[landingPageSort.key] ?? 0;
+      const bVal = b[landingPageSort.key] ?? 0;
+      const base = aVal === bVal ? a.url.localeCompare(b.url) : aVal - bVal;
+      return landingPageSort.dir === "asc" ? base : -base;
+    });
+
+    return sorted;
+  }, [landingPages, landingPageSearch, landingPageSort]);
+
+  const selectedPlanLandingPages = useMemo(() => {
+    return landingPageRows.filter((r) => selectedPlanLandingPageIds.includes(r.id));
+  }, [landingPageRows, selectedPlanLandingPageIds]);
+
   const handleGeneratePlan = async () => {
     try {
       setGeneratingPlan(true);
+
       const formData = new FormData();
       formData.append("budget", planBudget);
       formData.append("months", planMonths);
@@ -232,6 +302,20 @@ export default function ProjectDetailsClient({
       formData.append("competitors_average_backlinks", avgCompetitorBacklinks.toString());
       formData.append("competitors_average_DA", avgCompetitorDA.toString());
       formData.append("competitors_average_referring_domains", avgCompetitorReferringDomains.toString());
+      formData.append("client_prompt", clientPrompt);
+
+      const landingPagesData = selectedPlanLandingPages.map((lp) => ({
+        id: lp.id,
+        name: lp.name,
+        url: lp.url,
+        backlinks: lp.backlinks,
+        spam_score: lp.backlinks_spam_score,
+        referring_domains: lp.referring_domains,
+      }));
+
+      if (landingPagesData.length > 0) {
+        formData.append("landing_pages", JSON.stringify(landingPagesData));
+      }
 
       const result = await generateLinkPlan(formData);
 
@@ -251,6 +335,13 @@ export default function ProjectDetailsClient({
     } finally {
       setGeneratingPlan(false);
     }
+  };
+
+  const toggleLandingPageSort = (key: "backlinks" | "backlinks_spam_score" | "referring_domains") => {
+    setLandingPageSort((prev) => {
+      if (prev.key !== key) return { key, dir: "asc" };
+      return { key, dir: prev.dir === "asc" ? "desc" : "asc" };
+    });
   };
 
   const handleRefreshData = async () => {
@@ -412,6 +503,8 @@ export default function ProjectDetailsClient({
     project_referring_domains = competitors.find((c) => c.domain === project.domain)?.seo_metrics?.referring_domains || 0;
   }
 
+  console.log("Landing pages", landingPages);
+  
   return (
     <div className="space-y-6">
       <div className="flex items-center gap-4">
@@ -1107,45 +1200,267 @@ export default function ProjectDetailsClient({
       </Dialog>
 
       {/* Generate Plan Dialog */}
-      <Dialog open={isPlanDialogOpen} onOpenChange={setIsPlanDialogOpen}>
-        <DialogContent>
+      <Dialog
+        open={isPlanDialogOpen}
+        onOpenChange={(open) => {
+          setIsPlanDialogOpen(open);
+          if (open) {
+            setLandingPageSearch("");
+            setLandingPageSort({ key: "backlinks", dir: "asc" });
+            
+            // Initialize selection if empty
+            setSelectedPlanLandingPageIds((prev) => {
+              // Ensure we don't have stale IDs
+              const validPrev = prev.filter(id => landingPages.some(lp => lp.id === id));
+              if (validPrev.length > 0) return validPrev;
+
+              // Default: select the one with fewest backlinks
+              const sorted = [...landingPages]
+                .map((lp) => {
+                  const raw = (lp as any).backlink_info;
+                  const backlinkInfo = typeof raw === "string" ? (() => {
+                    try { return JSON.parse(raw); } catch { return {}; }
+                  })() : (raw || {});
+                  return { id: lp.id, backlinks: Number(backlinkInfo?.backlinks ?? 0) || 0 };
+                })
+                .sort((a, b) => a.backlinks - b.backlinks);
+                
+              return sorted.length > 0 ? [sorted[0].id] : [];
+            });
+          } else {
+            setLandingPagePickerOpen(false);
+          }
+        }}
+      >
+        <DialogContent className="sm:max-w-[760px]">
           <DialogHeader>
             <DialogTitle>Generate Backlink Plan</DialogTitle>
             <DialogDescription>
               Create a strategic backlink acquisition plan for {project.domain}
             </DialogDescription>
           </DialogHeader>
-          <div className="grid gap-4 py-4">
-            <div className="grid grid-cols-4 items-center gap-4">
-              <Label htmlFor="plan-budget" className="text-right">
-                Budget ($)
-              </Label>
-              <Input
-                id="plan-budget"
-                type="number"
-                value={planBudget}
-                onChange={(e) => setPlanBudget(e.target.value)}
-                className="col-span-3"
-              />
+          <div className="grid gap-6 py-4">
+            <div className="grid gap-2">
+              <Label>Target Landing Pages</Label>
+              <Popover open={landingPagePickerOpen} onOpenChange={setLandingPagePickerOpen}>
+                <PopoverTrigger asChild>
+                  <Button
+                    variant="outline"
+                    role="combobox"
+                    aria-expanded={landingPagePickerOpen}
+                    className="w-full justify-between"
+                  >
+                    <span className="truncate text-left">
+                      {selectedPlanLandingPageIds.length > 0
+                        ? `${selectedPlanLandingPageIds.length} page${selectedPlanLandingPageIds.length === 1 ? "" : "s"} selected`
+                        : landingPageRows.length > 0
+                          ? "Select landing pages"
+                          : "No landing pages found"}
+                    </span>
+                    <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-60" />
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent align="start" className="w-[720px] p-0">
+                  <div className="border-b p-3">
+                    <Input
+                      value={landingPageSearch}
+                      onChange={(e) => setLandingPageSearch(e.target.value)}
+                      placeholder="Search by name or URL…"
+                    />
+                  </div>
+                  <ScrollArea className="h-[280px]">
+                    <Table>
+                      <TableHeader className="sticky top-0 bg-popover z-10">
+                        <TableRow>
+                          <TableHead className="w-[30px]">
+                            <Checkbox 
+                                checked={landingPageRows.length > 0 && selectedPlanLandingPageIds.length === landingPageRows.length}
+                                onCheckedChange={(checked) => {
+                                    if (checked) {
+                                        setSelectedPlanLandingPageIds(landingPageRows.map(r => r.id));
+                                    } else {
+                                        setSelectedPlanLandingPageIds([]);
+                                    }
+                                }}
+                            />
+                          </TableHead>
+                          <TableHead className="w-[390px]">Page</TableHead>
+                          <TableHead className="text-right">
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              className="h-8 px-2"
+                              onClick={(e) => {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                toggleLandingPageSort("backlinks");
+                              }}
+                            >
+                              Backlinks
+                              <ArrowUpDown className="ml-1 h-3.5 w-3.5 opacity-60" />
+                            </Button>
+                          </TableHead>
+                          <TableHead className="text-right">
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              className="h-8 px-2"
+                              onClick={(e) => {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                toggleLandingPageSort("backlinks_spam_score");
+                              }}
+                            >
+                              Spam
+                              <ArrowUpDown className="ml-1 h-3.5 w-3.5 opacity-60" />
+                            </Button>
+                          </TableHead>
+                          <TableHead className="text-right">
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              className="h-8 px-2"
+                              onClick={(e) => {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                toggleLandingPageSort("referring_domains");
+                              }}
+                            >
+                              Ref. Domains
+                              <ArrowUpDown className="ml-1 h-3.5 w-3.5 opacity-60" />
+                            </Button>
+                          </TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {landingPageRows.length === 0 ? (
+                          <TableRow>
+                            <TableCell colSpan={5} className="py-10 text-center text-sm text-muted-foreground">
+                              No landing pages match your search.
+                            </TableCell>
+                          </TableRow>
+                        ) : (
+                          landingPageRows.map((row) => {
+                            const isSelected = selectedPlanLandingPageIds.includes(row.id);
+                            return (
+                            <TableRow
+                              key={row.id}
+                              className={cn(
+                                "cursor-pointer",
+                                isSelected && "bg-muted/50"
+                              )}
+                              onClick={() => {
+                                setSelectedPlanLandingPageIds(prev => 
+                                    prev.includes(row.id) 
+                                        ? prev.filter(id => id !== row.id)
+                                        : [...prev, row.id]
+                                );
+                              }}
+                            >
+                              <TableCell onClick={(e) => e.stopPropagation()}>
+                                <Checkbox 
+                                    checked={isSelected}
+                                    onCheckedChange={(checked) => {
+                                        setSelectedPlanLandingPageIds(prev => 
+                                            checked 
+                                                ? [...prev, row.id]
+                                                : prev.filter(id => id !== row.id)
+                                        );
+                                    }}
+                                />
+                              </TableCell>
+                              <TableCell className="font-medium">
+                                <div className="flex items-center gap-2">
+                                  <span
+                                    className="max-w-[350px] truncate"
+                                    title={row.name ? `${row.name} — ${row.url}` : row.url}
+                                  >
+                                    {row.name ? (
+                                      <>
+                                        <span className="truncate">{row.name}</span>
+                                        <span className="text-muted-foreground"> — {row.url}</span>
+                                      </>
+                                    ) : (
+                                      row.url
+                                    )}
+                                  </span>
+                                </div>
+                              </TableCell>
+                              <TableCell className="text-right tabular-nums">
+                                {row.backlinks.toLocaleString()}
+                              </TableCell>
+                              <TableCell className="text-right tabular-nums">
+                                {row.backlinks_spam_score.toLocaleString()}
+                              </TableCell>
+                              <TableCell className="text-right tabular-nums">
+                                {row.referring_domains.toLocaleString()}
+                              </TableCell>
+                            </TableRow>
+                          )})
+                        )}
+                      </TableBody>
+                    </Table>
+                  </ScrollArea>
+                </PopoverContent>
+              </Popover>
+              <p className="text-xs text-muted-foreground">
+                Defaults to pages sorted by backlinks (low → high). Click columns to sort.
+              </p>
             </div>
-            <div className="grid grid-cols-4 items-center gap-4">
-              <Label htmlFor="plan-months" className="text-right">
-                Period (Months)
-              </Label>
-              <Input
-                id="plan-months"
-                type="number"
-                value={planMonths}
-                onChange={(e) => setPlanMonths(e.target.value)}
-                className="col-span-3"
-              />
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div className="grid gap-2">
+                <Label htmlFor="plan-budget">Total Budget (EUR)</Label>
+                <Input
+                  id="plan-budget"
+                  type="number"
+                  inputMode="numeric"
+                  min={0}
+                  value={planBudget}
+                  onChange={(e) => setPlanBudget(e.target.value)}
+                />
+                <p className="text-xs text-muted-foreground">
+                  Used to estimate total backlinks and monthly allocation.
+                </p>
+              </div>
+              <div className="grid gap-2">
+                <Label htmlFor="plan-months">Campaign Duration (Months)</Label>
+                <Input
+                  id="plan-months"
+                  type="number"
+                  inputMode="numeric"
+                  min={1}
+                  value={planMonths}
+                  onChange={(e) => setPlanMonths(e.target.value)}
+                />
+                <p className="text-xs text-muted-foreground">
+                  Distributes budget and link building strategy across months.
+                </p>
+              </div>
+              <div className="grid gap-2">
+                <Label htmlFor="plan-prompt">Your Requirements</Label>
+                <Input
+                  id="plan-prompt"
+                  type="text"
+                  value={clientPrompt}
+                  onChange={(e) => setClientPrompt(e.target.value)}
+                />
+                <p className="text-xs text-muted-foreground">
+                  Describe your SEO needs for the AI to generate a tailored plan.
+                </p>
+              </div>
             </div>
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setIsPlanDialogOpen(false)}>
               Cancel
             </Button>
-            <Button onClick={handleGeneratePlan} disabled={generatingPlan}>
+            <Button 
+                onClick={handleGeneratePlan} 
+                disabled={generatingPlan || selectedPlanLandingPageIds.length === 0}
+            >
               {generatingPlan ? (
                 <>
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />

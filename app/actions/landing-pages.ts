@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 
 const DATAFORSEO_LOGIN = process.env.NEXT_PUBLIC_API_USER || process.env.DATAFORSEO_LOGIN;
 const DATAFORSEO_PASSWORD = process.env.NEXT_PUBLIC_API_PASSWORD || process.env.DATAFORSEO_PASSWORD;
+const DATAFORSEO_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || process.env.DATAFORSEO_BASE_URL;
 
 function basicAuthHeader() {
   const cred = Buffer.from(
@@ -58,6 +59,27 @@ export async function refreshPageAnalysis(landingPageId: string, url: string) {
       throw new Error("Failed to create Instant Pages task");
     }
 
+    const backlinkRes = await fetch(`${DATAFORSEO_BASE_URL || 'https://api.dataforseo.com/v3/'}backlinks/bulk_pages_summary/live`, {
+      method: "POST",
+      headers: {
+        Authorization: basicAuthHeader(),
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify([
+        {
+          targets: [
+            url
+          ],
+          rank_scale: "one_hundred"
+        }
+      ]),
+    });
+
+    if (!backlinkRes.ok) return {message: "Backlink analysis failed"};
+    const backlinkData = await backlinkRes.json();
+    const backlinkItem = backlinkData.tasks?.[0]?.result?.[0]?.items?.[0];
+    console.log(backlinkItem);
+    
     const pageItem =
       task.result &&
       task.result[0] &&
@@ -87,6 +109,7 @@ export async function refreshPageAnalysis(landingPageId: string, url: string) {
           size: pageItem.size || 0,
           analysis_status: "completed",
           updated_at: new Date().toISOString(),
+          backlink_info: backlinkItem || {},
         })
         .eq("id", landingPageId);
 

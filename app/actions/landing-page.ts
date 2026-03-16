@@ -41,6 +41,27 @@ async function performSEOAnalysis(url: string) {
 
     if (!item) return null;
 
+    const backlinkRes = await fetch(`${DATAFORSEO_BASE_URL || 'https://api.dataforseo.com/v3/'}backlinks/bulk_pages_summary/live`, {
+      method: "POST",
+      headers: {
+        Authorization: `Basic ${cred}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify([
+        {
+          targets: [
+            url
+          ],
+          rank_scale: "one_hundred"
+        }
+      ]),
+    });
+
+    if (!backlinkRes.ok) return {message: "Backlink analysis failed"};
+    const backlinkData = await backlinkRes.json();
+    const backlinkItem = backlinkData.tasks?.[0]?.result?.[0]?.items?.[0];
+    console.log(backlinkItem);
+    
     return {
       title_tag: item.meta?.title,
       meta_description: item.meta?.description,
@@ -55,6 +76,7 @@ async function performSEOAnalysis(url: string) {
       duplicate_description: item.duplicate_description || false,
       duplicate_content: item.duplicate_content || false,
       size: item.size || 0,
+      backlink_info: backlinkItem || {},
     };
   } catch (error) {
     console.error("SEO Analysis failed:", error);
@@ -103,7 +125,7 @@ export async function createLandingPage(projectId: string, url: string, name?: s
     const urlObj = new URL(url);
     const cleanProjectDomain = project.domain.replace(/^https?:\/\//, '').replace(/^www\./, '').replace(/\/$/, '');
     if (!urlObj.hostname.includes(cleanProjectDomain)) {
-       return { error: `URL must belong to the project domain: ${cleanProjectDomain}` };
+      return { error: `URL must belong to the project domain: ${cleanProjectDomain}` };
     }
   } catch (e) {
     return { error: "Invalid URL format" };
@@ -111,7 +133,7 @@ export async function createLandingPage(projectId: string, url: string, name?: s
 
   // 3. Analysis and DB Insert
   // const analysis = await performSEOAnalysis(url);
-  
+
   const insertData = {
     project_id: projectId,
     url,
@@ -134,7 +156,7 @@ export async function createLandingPage(projectId: string, url: string, name?: s
  */
 export async function analyzeLandingPage(landingPageId: string) {
   const supabase = await createClient();
-  
+
   // Fetch the landing page to get the URL
   const { data: landingPage } = await supabase
     .from("project_landing_pages")
@@ -172,7 +194,7 @@ export async function analyzeLandingPage(landingPageId: string) {
 export async function getLandingPage(id: string) {
   const supabase = await createClient();
   const { data, error } = await supabase.from("project_landing_pages").select("*").eq("id", id).single();
-  
+
   if (error) return { error: error.message };
   return { success: true, data };
 }
