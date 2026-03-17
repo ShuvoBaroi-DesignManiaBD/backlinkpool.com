@@ -191,14 +191,15 @@ export default function ProjectDetailsClient({
   const metaErrors: Record<string, number> = {};
   if (!metaInfo.htags) metaErrors['missing_htags'] = 1;
   if (!metaInfo.title) metaErrors['missing_title'] = 1;
-  if (!metaInfo.meta_title) metaErrors['missing_meta_title'] = 1;
+  // if (!metaInfo.meta_title) metaErrors['missing_meta_title'] = 1;
   if (!metaInfo.description) metaErrors['missing_description'] = 1;
-  if (!metaInfo.meta_keywords) metaErrors['missing_meta_keywords'] = 1;
+  // if (!metaInfo.meta_keywords) metaErrors['missing_meta_keywords'] = 1;
   if (!metaInfo.canonical) metaErrors['missing_canonical'] = 1;
   if (!metaInfo.favicon) metaErrors['missing_favicon'] = 1;
 
   const seoErrors = { ...checksErrors, ...metaErrors };
-
+  console.log("seo errors ==>", seoErrors);
+  
   const keywords = project.keywords || (metaInfo.meta_keywords
     ? metaInfo.meta_keywords.split(',').map((k: string) => ({ keyword: k.trim(), rank: '-' }))
     : (project.keywords || [])).filter((k: any) => k.keyword);
