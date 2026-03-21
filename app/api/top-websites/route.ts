@@ -75,7 +75,7 @@ export async function POST(req: Request) {
         console.log(`Checking cache for category ${targetCategory}...`);
         const { data: cachedData, error: cacheError } = await supabase
           .from('domains')
-          .select('domain, organic_etv, spam_score, rank')
+          .select('domain, organic_etv, spam_score, rank, post_price')
           .eq('category_code', targetCategory)
           .order('organic_etv', { ascending: false })
           .limit(topN);
@@ -101,7 +101,8 @@ export async function POST(req: Request) {
         second_date,
         // IMPORTANT: order_by entries must be strings "field,direction"
         order_by: ["organic_etv,desc"],
-        include_subdomains: false
+        include_subdomains: false,
+        rank_scale: "one_hundred"
       }
     ];
 
@@ -181,7 +182,7 @@ export async function POST(req: Request) {
 
     await Promise.all(
       batches.map(async (b) => {
-        const payload = [{ targets: b }];
+        const payload = [{ targets: b, rank_scale: "one_hundred" }];
         console.log(`Fetching spam/rank for batch of ${b.length} domains...`);
         // console.log("payload size:", payload.length);
         

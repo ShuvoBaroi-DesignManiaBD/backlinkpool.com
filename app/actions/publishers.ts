@@ -62,7 +62,7 @@ export async function getPublishers(filters: PublisherFilter) {
 
         const { data: allData, error: dbError } = await supabase
           .from('domains')
-          .select('domain, organic_etv, spam_score, rank')
+          .select('domain, organic_etv, spam_score, rank, post_price')
           .order('organic_etv', { ascending: false })
           .limit(topN || 1000); // Higher limit for "all"
 

@@ -79,8 +79,8 @@ export default function BacklinkPlanTab({
   useEffect(() => {
     if (initialPlan) {
       setGapPlan(initialPlan);
-      if (landingPages && Array.isArray(landingPages)) {
-        setPlanLandingPages(landingPages.map((lp: any) => lp.id) || []);
+      if (initialPlan?.landing_pages && Array.isArray(initialPlan.landing_pages)) {
+        setPlanLandingPages(initialPlan.landing_pages || []);
         console.log("initialPlan:", initialPlan);
         // if (landingPages?.length > 0) {
         //   landingPages?.map(async (lp: any) => {

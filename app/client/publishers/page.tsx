@@ -110,5 +110,8 @@ export default async function PublishersPage({
     fetchAllFromDB
   });
 
+  console.log(publishers);
+  
+
   return <PublishersClient initialPublishers={publishers} categories={categories} />;
 }

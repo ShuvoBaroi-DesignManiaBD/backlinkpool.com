@@ -69,6 +69,7 @@ interface Publisher {
   spamScore: number;
   rank: number;
   pricePerLink: number;
+  post_price: number;
   status: string;
   includesAiWriting: boolean;
 }
@@ -154,19 +155,21 @@ export default function PublishersClient({ initialPublishers, categories }: Publ
     organicEtv: item.organic_etv || 0,
     spamScore: item.spam_score || 0,
     rank: item.rank || 0,
+    post_price: item.post_price || 0,
     pricePerLink: 42,
     status: "active",
     includesAiWriting: true,
   }});
 
+  console.log("Publishers", publishers, "filters", filters);
   // Client-side filtering for Search Term and other fields that API might not support perfectly
   // (API supports category, location, language, but maybe not price/DA range directly in the fetch call logic we built)
   const filteredPublishers = publishers.filter((publisher) => {
     if (searchTerm && !publisher.domain.toLowerCase().includes(searchTerm.toLowerCase())) {
       return false;
     }
-    if (filters.minDA && publisher.domainAuthority < Number.parseInt(filters.minDA)) return false;
-    if (filters.maxDA && publisher.domainAuthority > Number.parseInt(filters.maxDA)) return false;
+    if (filters.minDA && publisher.rank < Number.parseInt(filters.minDA)) return false;
+    if (filters.maxDA && publisher.rank > Number.parseInt(filters.maxDA)) return false;
     if (filters.minPrice && publisher.pricePerLink < Number.parseInt(filters.minPrice)) return false;
     if (filters.maxPrice && publisher.pricePerLink > Number.parseInt(filters.maxPrice)) return false;
     if (filters.maxSpamScore && publisher.spamScore > Number.parseInt(filters.maxSpamScore)) return false;
@@ -367,11 +370,12 @@ export default function PublishersClient({ initialPublishers, categories }: Publ
 
             <div className="mt-6">
               <div className="rounded-md border">
-                <div className="grid grid-cols-5 bg-muted p-4 font-medium">
+                <div className="grid grid-cols-6 bg-muted p-4 font-medium">
                   <div className="col-span-1">Domain</div>
                   <div>Organic ETV</div>
                   <div>Spam Score</div>
                   <div>Rank</div>
+                  <div>Guest post price</div>
                   <div className="text-right">Actions</div>
                 </div>
                 <div className="divide-y">
@@ -386,7 +390,7 @@ export default function PublishersClient({ initialPublishers, categories }: Publ
                     </div>
                   ) : (
                     paginatedPublishers.map((publisher) => (
-                    <div key={publisher.id} className="grid grid-cols-5 p-4 items-center">
+                    <div key={publisher.id} className="grid grid-cols-6 p-4 items-center">
                       <div className="col-span-1 font-medium">
                         <a 
                             href={`https://${publisher.domain}`} 
@@ -406,6 +410,7 @@ export default function PublishersClient({ initialPublishers, categories }: Publ
                           ) : "N/A"}
                       </div>
                       <div>{publisher.rank || "N/A"}</div>
+                      <div>{publisher.post_price || "N/A"} €</div>
                       <div className="flex gap-2 justify-end">
                         <Button size="sm" asChild>
                           <Link href={`/client/orders/create?domain=${publisher.domain}&price=${publisher.pricePerLink}&type=article-posting`}>

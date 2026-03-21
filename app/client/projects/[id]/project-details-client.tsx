@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
@@ -12,6 +12,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import {
   TrendingUp,
@@ -75,6 +76,7 @@ import { createLandingPage, deleteLandingPage, analyzeLandingPage } from "@/app/
 import { refreshCompetitors } from "@/app/actions/competitors";
 import { refreshProjectData } from "@/app/actions/projects";
 import { generateLinkPlan } from "@/app/actions/backlinks-plan";
+import { getPublishers } from "@/app/actions/publishers";
 import BacklinkPlanTab from "./backlink-plan-tab";
 import { getDomainKeywords } from "@/app/actions/analyze-domain";
 import supabaseClient from "@/lib/supabase/client";
@@ -109,6 +111,48 @@ interface Competitor {
 
 
 
+import { NicheSelector } from "../../publishers/niche-selector";
+
+// Mapping for Niche to DataForSEO Category Code
+const NICHE_MAPPING: Record<string, number> = {
+  Technology: 13420,
+  Health: 13423,
+  Finance: 13422,
+  Travel: 13421,
+  Food: 13423,
+  Marketing: 13418,
+  Fashion: 13424,
+  Sports: 13421,
+  Environment: 13418,
+  Business: 13418,
+};
+
+// Mapping for Country to DataForSEO Location Code
+const COUNTRY_MAPPING: Record<string, number> = {
+  USA: 2840,
+  UK: 2826,
+  Canada: 2124,
+  Australia: 2036,
+  Germany: 2276,
+  Italy: 2380,
+  Japan: 2392,
+  Spain: 2724,
+  France: 2250,
+  Sweden: 2752,
+  Netherlands: 2528,
+};
+
+// Mapping for Language to DataForSEO Language Code
+const LANGUAGE_MAPPING: Record<string, string> = {
+  English: "en",
+  Spanish: "es",
+  French: "fr",
+  German: "de",
+  Italian: "it",
+  Swedish: "sv",
+  Dutch: "nl",
+};
+
 interface ProjectDetailsClientProps {
   project: any;
   landingPages: LandingPage[];
@@ -141,6 +185,9 @@ export default function ProjectDetailsClient({
   const [saving, setSaving] = useState(false);
   const [refreshingData, setRefreshingData] = useState(false);
   const [refreshingKeywords, setRefreshingKeywords] = useState(false);
+  const [selectedPublisher, setSelectedPublisher] = useState<any>(null);
+
+
 
   // Plan Generation States
   const [isPlanDialogOpen, setIsPlanDialogOpen] = useState(false);
@@ -156,7 +203,43 @@ export default function ProjectDetailsClient({
     dir: "asc" | "desc";
   }>({ key: "backlinks", dir: "asc" });
   const [clientPrompt, setClientPrompt] = useState("");
-
+  const [planStep, setPlanStep] = useState<1 | 2>(1);
+  const [publishersList, setPublishersList] = useState<any[]>([]);
+  const [loadingPublishers, setLoadingPublishers] = useState(false);
+  const [selectedPublisherPrice, setSelectedPublisherPrice] = useState<number | null>(null);
+  const [selectedPublisherDomain, setSelectedPublisherDomain] = useState<string | null>(null);
+  
+  // Publisher filters
+  const [pubSearchTerm, setPubSearchTerm] = useState("");
+  const [pubFilters, setPubFilters] = useState({
+    minDA: "", maxDA: "", minPrice: "", maxPrice: "", maxSpamScore: "", niche: "", language: "", country: ""
+  });
+  const [pubCurrentPage, setPubCurrentPage] = useState(1);
+  const [pubPageSize, setPubPageSize] = useState(10);
+  const [categories, setCategories] = useState<{id: number; name: string}[]>([]);
+  
+  // Fetch categories on mount
+  useEffect(() => {
+    const fetchCategories = async () => {
+      try {
+        const response = await fetch('/data/domain_categories.csv');
+        const csvText = await response.text();
+        const lines = csvText.split("\n").slice(1);
+        const parsedCategories = lines.map(line => {
+          const match = line.match(/^"?(\d+)"?,"?(.+?)"?\r?$/);
+          if (match) {
+            return { id: Number(match[1]), name: match[2].replace(/^"|"$/g, "") };
+          }
+          return null;
+        }).filter(Boolean) as { id: number; name: string }[];
+        setCategories(parsedCategories);
+      } catch (e) {
+        console.error("Failed to load categories", e);
+      }
+    };
+    fetchCategories();
+  }, []);
+  
   // Extract data from project (assuming DB has these fields now)
   const checks = project.checks || {};
   const metaInfo = project.meta_info || {};
@@ -288,6 +371,42 @@ export default function ProjectDetailsClient({
     return landingPageRows.filter((r) => selectedPlanLandingPageIds.includes(r.id));
   }, [landingPageRows, selectedPlanLandingPageIds]);
 
+  const fetchPublishers = async () => {
+    setLoadingPublishers(true);
+    try {
+      const isCustomFilter = pubFilters.niche || pubFilters.language || pubFilters.country;
+      
+      const categoryCode = pubFilters.niche && !isNaN(Number(pubFilters.niche)) 
+        ? Number(pubFilters.niche) 
+        : undefined;
+      const locationCode = pubFilters.country && COUNTRY_MAPPING[pubFilters.country] 
+        ? COUNTRY_MAPPING[pubFilters.country] 
+        : undefined;
+      const languageCode = pubFilters.language && LANGUAGE_MAPPING[pubFilters.language] 
+        ? LANGUAGE_MAPPING[pubFilters.language] 
+        : undefined;
+
+      const pubs = await getPublishers({ 
+        fetchAllFromDB: !isCustomFilter, 
+        topN: 200,
+        ...(categoryCode && { category_code: categoryCode }),
+        ...(locationCode && { location_code: locationCode }),
+        ...(languageCode && { language_code: languageCode })
+      });
+      setPublishersList(pubs);
+    } catch (error) {
+      console.error("Error fetching publishers:", error);
+    } finally {
+      setLoadingPublishers(false);
+    }
+  };
+
+  useEffect(() => {
+    if (planStep === 2) {
+      fetchPublishers();
+    }
+  }, [planStep, pubFilters.niche, pubFilters.language, pubFilters.country]);
+
   const handleGeneratePlan = async () => {
     try {
       setGeneratingPlan(true);
@@ -304,6 +423,13 @@ export default function ProjectDetailsClient({
       formData.append("competitors_average_DA", avgCompetitorDA.toString());
       formData.append("competitors_average_referring_domains", avgCompetitorReferringDomains.toString());
       formData.append("client_prompt", clientPrompt);
+      if (selectedPublisherPrice !== null) {
+        formData.append("post_price", selectedPublisherPrice.toString());
+      }
+      if (selectedPublisher) {
+        // formData.append("publisher", );
+        formData.append("publisher", selectedPublisher);
+      }
 
       const landingPagesData = selectedPlanLandingPages.map((lp) => ({
         id: lp.id,
@@ -324,8 +450,7 @@ export default function ProjectDetailsClient({
         setGeneratedPlan(result.plan);
         toast.success("Backlink plan generated!");
         setIsPlanDialogOpen(false);
-        // Ideally we should save this plan to the DB or pass it to the Plan tab
-        // For now, let's just switch to the plan tab
+        setPlanStep(1);
         setActiveTab("plan");
       } else if (result.error) {
         toast.error(result.error);
@@ -337,6 +462,25 @@ export default function ProjectDetailsClient({
       setGeneratingPlan(false);
     }
   };
+
+  // Publisher filtering and pagination
+  const filteredPublishers = useMemo(() => {
+    return publishersList.filter((pub) => {
+      if (pubSearchTerm && !pub.domain.toLowerCase().includes(pubSearchTerm.toLowerCase())) return false;
+      if (pubFilters.minDA && (pub.rank || 0) < Number(pubFilters.minDA)) return false;
+      if (pubFilters.maxDA && (pub.rank || 0) > Number(pubFilters.maxDA)) return false;
+      if (pubFilters.minPrice && (pub.post_price || 0) < Number(pubFilters.minPrice)) return false;
+      if (pubFilters.maxPrice && (pub.post_price || 0) > Number(pubFilters.maxPrice)) return false;
+      if (pubFilters.maxSpamScore && (pub.spam_score || 0) > Number(pubFilters.maxSpamScore)) return false;
+      return true;
+    });
+  }, [publishersList, pubSearchTerm, pubFilters]);
+
+  const pubTotalItems = filteredPublishers.length;
+  const pubTotalPages = Math.ceil(pubTotalItems / pubPageSize);
+  const pubStartIndex = (pubCurrentPage - 1) * pubPageSize;
+  const pubEndIndex = Math.min(pubStartIndex + pubPageSize, pubTotalItems);
+  const paginatedPublishers = filteredPublishers.slice(pubStartIndex, pubEndIndex);
 
   const toggleLandingPageSort = (key: "backlinks" | "backlinks_spam_score" | "referring_domains") => {
     setLandingPageSort((prev) => {
@@ -504,7 +648,7 @@ export default function ProjectDetailsClient({
     project_referring_domains = competitors.find((c) => c.domain === project.domain)?.seo_metrics?.referring_domains || 0;
   }
 
-  console.log("Landing pages", landingPages);
+  console.log("Landing pages", landingPages,paginatedPublishers);
   
   return (
     <div className="space-y-6">
@@ -650,10 +794,18 @@ export default function ProjectDetailsClient({
             <TabsTrigger value="da-history">DA History</TabsTrigger>
           </TabsList>
           <div className="ml-10">{/* Generate Plan Action */}
-            <Button size="lg" variant="default" onClick={() => setIsPlanDialogOpen(true)} className="gap-2">
-              <ArrowRight className="h-5 w-5" />
-              Generate Backlink Plan
-            </Button>
+            {activeTab === "landing-pages" && (
+              <Button 
+                size="lg" 
+                variant="default" 
+                onClick={() => setIsPlanDialogOpen(true)} 
+                className="gap-2"
+                disabled={selectedPlanLandingPageIds.length === 0}
+              >
+                <ArrowRight className="h-5 w-5" />
+                Generate Backlink Plan
+              </Button>
+            )}
           </div>
         </div>
 
@@ -829,6 +981,18 @@ export default function ProjectDetailsClient({
                 <Table>
                   <TableHeader>
                     <TableRow>
+                      <TableHead className="w-[40px]">
+                        <Checkbox 
+                          checked={landingPages.length > 0 && selectedPlanLandingPageIds.length === landingPages.length}
+                          onCheckedChange={(checked) => {
+                            if (checked) {
+                              setSelectedPlanLandingPageIds(landingPages.map(p => p.id));
+                            } else {
+                              setSelectedPlanLandingPageIds([]);
+                            }
+                          }}
+                        />
+                      </TableHead>
                       <TableHead>Page Name</TableHead>
                       <TableHead>URL</TableHead>
                       <TableHead>Budget</TableHead>
@@ -837,8 +1001,20 @@ export default function ProjectDetailsClient({
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {landingPages.map((page) => (
-                      <TableRow key={page.id}>
+                    {landingPages.map((page) => {
+                      const isSelected = selectedPlanLandingPageIds.includes(page.id);
+                      return (
+                      <TableRow key={page.id} className={isSelected ? "bg-muted/50" : ""}>
+                        <TableCell>
+                          <Checkbox 
+                            checked={isSelected}
+                            onCheckedChange={(checked) => {
+                              setSelectedPlanLandingPageIds(prev => 
+                                checked ? [...prev, page.id] : prev.filter(id => id !== page.id)
+                              );
+                            }}
+                          />
+                        </TableCell>
                         <TableCell className="font-medium">
                           {page.name || "Untitled Page"}
                         </TableCell>
@@ -888,7 +1064,7 @@ export default function ProjectDetailsClient({
                           </div>
                         </TableCell>
                       </TableRow>
-                    ))}
+                    )})}
                   </TableBody>
                 </Table>
               ) : (
@@ -1208,8 +1384,13 @@ export default function ProjectDetailsClient({
           if (open) {
             setLandingPageSearch("");
             setLandingPageSort({ key: "backlinks", dir: "asc" });
+            setPlanStep(1);
+            setSelectedPublisherPrice(null);
+            setSelectedPublisherDomain(null);
+            setSelectedPublisher(null);
             
             // Initialize selection if empty
+            /*
             setSelectedPlanLandingPageIds((prev) => {
               // Ensure we don't have stale IDs
               const validPrev = prev.filter(id => landingPages.some(lp => lp.id === id));
@@ -1228,249 +1409,347 @@ export default function ProjectDetailsClient({
                 
               return sorted.length > 0 ? [sorted[0].id] : [];
             });
+            */
           } else {
             setLandingPagePickerOpen(false);
           }
         }}
       >
-        <DialogContent className="sm:max-w-[760px]">
+        <DialogContent className="sm:max-w-[800px] max-h-[95vh] overflow-auto">
           <DialogHeader>
             <DialogTitle>Generate Backlink Plan</DialogTitle>
             <DialogDescription>
               Create a strategic backlink acquisition plan for {project.domain}
             </DialogDescription>
           </DialogHeader>
-          <div className="grid gap-6 py-4">
-            <div className="grid gap-2">
-              <Label>Target Landing Pages</Label>
-              <Popover open={landingPagePickerOpen} onOpenChange={setLandingPagePickerOpen}>
-                <PopoverTrigger asChild>
-                  <Button
-                    variant="outline"
-                    role="combobox"
-                    aria-expanded={landingPagePickerOpen}
-                    className="w-full justify-between"
-                  >
-                    <span className="truncate text-left">
-                      {selectedPlanLandingPageIds.length > 0
-                        ? `${selectedPlanLandingPageIds.length} page${selectedPlanLandingPageIds.length === 1 ? "" : "s"} selected`
-                        : landingPageRows.length > 0
-                          ? "Select landing pages"
-                          : "No landing pages found"}
-                    </span>
-                    <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-60" />
-                  </Button>
-                </PopoverTrigger>
-                <PopoverContent align="start" className="w-[720px] p-0">
-                  <div className="border-b p-3">
-                    <Input
-                      value={landingPageSearch}
-                      onChange={(e) => setLandingPageSearch(e.target.value)}
-                      placeholder="Search by name or URL…"
-                    />
-                  </div>
-                  <ScrollArea className="h-[280px]">
-                    <Table>
-                      <TableHeader className="sticky top-0 bg-popover z-10">
-                        <TableRow>
-                          <TableHead className="w-[30px]">
-                            <Checkbox 
-                                checked={landingPageRows.length > 0 && selectedPlanLandingPageIds.length === landingPageRows.length}
-                                onCheckedChange={(checked) => {
-                                    if (checked) {
-                                        setSelectedPlanLandingPageIds(landingPageRows.map(r => r.id));
-                                    } else {
-                                        setSelectedPlanLandingPageIds([]);
-                                    }
-                                }}
-                            />
-                          </TableHead>
-                          <TableHead className="w-[390px]">Page</TableHead>
-                          <TableHead className="text-right">
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="sm"
-                              className="h-8 px-2"
-                              onClick={(e) => {
-                                e.preventDefault();
-                                e.stopPropagation();
-                                toggleLandingPageSort("backlinks");
-                              }}
-                            >
-                              Backlinks
-                              <ArrowUpDown className="ml-1 h-3.5 w-3.5 opacity-60" />
-                            </Button>
-                          </TableHead>
-                          <TableHead className="text-right">
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="sm"
-                              className="h-8 px-2"
-                              onClick={(e) => {
-                                e.preventDefault();
-                                e.stopPropagation();
-                                toggleLandingPageSort("backlinks_spam_score");
-                              }}
-                            >
-                              Spam
-                              <ArrowUpDown className="ml-1 h-3.5 w-3.5 opacity-60" />
-                            </Button>
-                          </TableHead>
-                          <TableHead className="text-right">
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="sm"
-                              className="h-8 px-2"
-                              onClick={(e) => {
-                                e.preventDefault();
-                                e.stopPropagation();
-                                toggleLandingPageSort("referring_domains");
-                              }}
-                            >
-                              Ref. Domains
-                              <ArrowUpDown className="ml-1 h-3.5 w-3.5 opacity-60" />
-                            </Button>
-                          </TableHead>
-                        </TableRow>
-                      </TableHeader>
-                      <TableBody>
-                        {landingPageRows.length === 0 ? (
-                          <TableRow>
-                            <TableCell colSpan={5} className="py-10 text-center text-sm text-muted-foreground">
-                              No landing pages match your search.
-                            </TableCell>
-                          </TableRow>
-                        ) : (
-                          landingPageRows.map((row) => {
-                            const isSelected = selectedPlanLandingPageIds.includes(row.id);
-                            return (
-                            <TableRow
-                              key={row.id}
-                              className={cn(
-                                "cursor-pointer",
-                                isSelected && "bg-muted/50"
-                              )}
-                              onClick={() => {
-                                setSelectedPlanLandingPageIds(prev => 
-                                    prev.includes(row.id) 
-                                        ? prev.filter(id => id !== row.id)
-                                        : [...prev, row.id]
-                                );
-                              }}
-                            >
-                              <TableCell onClick={(e) => e.stopPropagation()}>
-                                <Checkbox 
-                                    checked={isSelected}
-                                    onCheckedChange={(checked) => {
-                                        setSelectedPlanLandingPageIds(prev => 
-                                            checked 
-                                                ? [...prev, row.id]
-                                                : prev.filter(id => id !== row.id)
-                                        );
-                                    }}
-                                />
-                              </TableCell>
-                              <TableCell className="font-medium">
-                                <div className="flex items-center gap-2">
-                                  <span
-                                    className="max-w-[350px] truncate"
-                                    title={row.name ? `${row.name} — ${row.url}` : row.url}
-                                  >
-                                    {row.name ? (
-                                      <>
-                                        <span className="truncate">{row.name}</span>
-                                        <span className="text-muted-foreground"> — {row.url}</span>
-                                      </>
-                                    ) : (
-                                      row.url
-                                    )}
-                                  </span>
-                                </div>
-                              </TableCell>
-                              <TableCell className="text-right tabular-nums">
-                                {row.backlinks.toLocaleString()}
-                              </TableCell>
-                              <TableCell className="text-right tabular-nums">
-                                {row.backlinks_spam_score.toLocaleString()}
-                              </TableCell>
-                              <TableCell className="text-right tabular-nums">
-                                {row.referring_domains.toLocaleString()}
-                              </TableCell>
-                            </TableRow>
-                          )})
-                        )}
-                      </TableBody>
-                    </Table>
-                  </ScrollArea>
-                </PopoverContent>
-              </Popover>
-              <p className="text-xs text-muted-foreground">
-                Defaults to pages sorted by backlinks (low → high). Click columns to sort.
-              </p>
+
+          {/* Steps Indicator */}
+          <div className="flex items-center justify-center space-x-4 mb-4 mt-2">
+            <div className={`flex flex-col items-center ${planStep >= 1 ? 'text-primary' : 'text-muted-foreground'}`}>
+              <div className={`w-8 h-8 rounded-full flex items-center justify-center border-2 ${planStep >= 1 ? 'border-primary bg-primary text-primary-foreground' : 'border-muted-foreground'}`}>
+                1
+              </div>
+              <span className="text-xs mt-1 font-medium">Requirements</span>
             </div>
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div className="grid gap-2">
-                <Label htmlFor="plan-budget">Total Budget (EUR)</Label>
-                <Input
-                  id="plan-budget"
-                  type="number"
-                  inputMode="numeric"
-                  min={0}
-                  value={planBudget}
-                  onChange={(e) => setPlanBudget(e.target.value)}
-                />
-                <p className="text-xs text-muted-foreground">
-                  Used to estimate total backlinks and monthly allocation.
-                </p>
+            <div className="w-16 h-[2px] bg-muted-foreground/30"></div>
+            <div className={`flex flex-col items-center ${planStep >= 2 ? 'text-primary' : 'text-muted-foreground'}`}>
+              <div className={`w-8 h-8 rounded-full flex items-center justify-center border-2 ${planStep >= 2 ? 'border-primary bg-primary text-primary-foreground' : 'border-muted-foreground'}`}>
+                2
               </div>
-              <div className="grid gap-2">
-                <Label htmlFor="plan-months">Campaign Duration (Months)</Label>
-                <Input
-                  id="plan-months"
-                  type="number"
-                  inputMode="numeric"
-                  min={1}
-                  value={planMonths}
-                  onChange={(e) => setPlanMonths(e.target.value)}
-                />
-                <p className="text-xs text-muted-foreground">
-                  Distributes budget and link building strategy across months.
-                </p>
-              </div>
-              <div className="grid gap-2">
-                <Label htmlFor="plan-prompt">Your Requirements</Label>
-                <Input
-                  id="plan-prompt"
-                  type="text"
-                  value={clientPrompt}
-                  onChange={(e) => setClientPrompt(e.target.value)}
-                />
-                <p className="text-xs text-muted-foreground">
-                  Describe your SEO needs for the AI to generate a tailored plan.
-                </p>
-              </div>
+              <span className="text-xs mt-1 font-medium">Select Publisher</span>
             </div>
           </div>
-          <DialogFooter>
+
+          <div className="py-2">
+            {planStep === 1 && (
+              <div className="grid gap-6">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <div className="grid gap-2">
+                    <Label htmlFor="plan-budget">Total Budget (EUR)</Label>
+                    <Input
+                      id="plan-budget"
+                      type="number"
+                      inputMode="numeric"
+                      min={0}
+                      value={planBudget}
+                      onChange={(e) => setPlanBudget(e.target.value)}
+                    />
+                    <p className="text-xs text-muted-foreground">
+                      Used to estimate total backlinks and monthly allocation.
+                    </p>
+                  </div>
+                  <div className="grid gap-2">
+                    <Label htmlFor="plan-months">Campaign Duration (Months)</Label>
+                    <Input
+                      id="plan-months"
+                      type="number"
+                      inputMode="numeric"
+                      min={1}
+                      value={planMonths}
+                      onChange={(e) => setPlanMonths(e.target.value)}
+                    />
+                    <p className="text-xs text-muted-foreground">
+                      Distributes budget and link building strategy across months.
+                    </p>
+                  </div>
+                  <div className="grid gap-2 sm:col-span-2">
+                    <Label htmlFor="plan-prompt">Your Requirements</Label>
+                    <Textarea
+                      id="plan-prompt"
+                      value={clientPrompt}
+                      onChange={(e) => setClientPrompt(e.target.value)}
+                      className="min-h-[100px]"
+                    />
+                    <p className="text-xs text-muted-foreground">
+                      Describe your SEO needs for the AI to generate a tailored plan.
+                    </p>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {planStep === 2 && (
+              <div className="grid gap-4">
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
+                  <div className="col-span-2 md:col-span-1">
+                    <Label className="text-xs">Search</Label>
+                    <Input
+                      placeholder="Domain..."
+                      value={pubSearchTerm}
+                      onChange={(e) => {
+                        setPubSearchTerm(e.target.value);
+                        setPubCurrentPage(1);
+                      }}
+                      className="h-8 text-xs"
+                    />
+                  </div>
+                  <div className="col-span-2 md:col-span-1">
+                    <Label className="text-xs">Niche</Label>
+                    <div className="h-8">
+                      <NicheSelector 
+                        categories={categories}
+                        value={pubFilters.niche}
+                        onChange={(val) => { 
+                          setPubFilters({ ...pubFilters, niche: val }); 
+                          setPubCurrentPage(1); 
+                        }}
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <Label className="text-xs">Language</Label>
+                    <select
+                      className="w-full rounded-md border border-input bg-background px-3 py-1 text-xs h-8"
+                      value={pubFilters.language}
+                      onChange={(e) => { setPubFilters({ ...pubFilters, language: e.target.value }); setPubCurrentPage(1); }}
+                    >
+                      <option value="">All Languages</option>
+                      {Object.keys(LANGUAGE_MAPPING).map(l => <option key={l} value={l}>{l}</option>)}
+                    </select>
+                  </div>
+                  <div>
+                    <Label className="text-xs">Country</Label>
+                    <select
+                      className="w-full rounded-md border border-input bg-background px-3 py-1 text-xs h-8"
+                      value={pubFilters.country}
+                      onChange={(e) => { setPubFilters({ ...pubFilters, country: e.target.value }); setPubCurrentPage(1); }}
+                    >
+                      <option value="">All Countries</option>
+                      {Object.keys(COUNTRY_MAPPING).map(c => <option key={c} value={c}>{c}</option>)}
+                    </select>
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
+                  <div className="flex gap-1">
+                    <div className="flex-1">
+                      <Label className="text-xs">Min DA</Label>
+                      <Input
+                        type="number"
+                        placeholder="30"
+                        value={pubFilters.minDA}
+                        onChange={(e) => { setPubFilters({ ...pubFilters, minDA: e.target.value }); setPubCurrentPage(1); }}
+                        className="h-8 text-xs"
+                      />
+                    </div>
+                    <div className="flex-1">
+                      <Label className="text-xs">Max DA</Label>
+                      <Input
+                        type="number"
+                        placeholder="60"
+                        value={pubFilters.maxDA}
+                        onChange={(e) => { setPubFilters({ ...pubFilters, maxDA: e.target.value }); setPubCurrentPage(1); }}
+                        className="h-8 text-xs"
+                      />
+                    </div>
+                  </div>
+                  <div className="flex gap-1">
+                    <div className="flex-1">
+                      <Label className="text-xs">Min Price</Label>
+                      <Input
+                        type="number"
+                        placeholder="20"
+                        value={pubFilters.minPrice}
+                        onChange={(e) => { setPubFilters({ ...pubFilters, minPrice: e.target.value }); setPubCurrentPage(1); }}
+                        className="h-8 text-xs"
+                      />
+                    </div>
+                    <div className="flex-1">
+                      <Label className="text-xs">Max Price</Label>
+                      <Input
+                        type="number"
+                        placeholder="100"
+                        value={pubFilters.maxPrice}
+                        onChange={(e) => { setPubFilters({ ...pubFilters, maxPrice: e.target.value }); setPubCurrentPage(1); }}
+                        className="h-8 text-xs"
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <Label className="text-xs">Max Spam %</Label>
+                    <Input
+                      type="number"
+                      placeholder="3"
+                      value={pubFilters.maxSpamScore}
+                      onChange={(e) => { setPubFilters({ ...pubFilters, maxSpamScore: e.target.value }); setPubCurrentPage(1); }}
+                      className="h-8 text-xs"
+                    />
+                  </div>
+                  <div className="flex items-end">
+                    <Button 
+                      variant="outline" 
+                      className="h-8 text-xs w-full"
+                      onClick={() => {
+                        setPubFilters({ minDA: "", maxDA: "", minPrice: "", maxPrice: "", maxSpamScore: "", niche: "", language: "", country: "" });
+                        setPubSearchTerm("");
+                        setPubCurrentPage(1);
+                      }}
+                    >
+                      Reset
+                    </Button>
+                  </div>
+                </div>
+
+                <div className="rounded-md border h-[300px] overflow-hidden flex flex-col mt-4">
+                  <div className="grid grid-cols-6 bg-muted p-2 text-xs font-medium border-b shrink-0">
+                    <div className="col-span-2">Domain</div>
+                    <div>DA</div>
+                    <div>Spam</div>
+                    <div className="text-right">Price</div>
+                    <div className="text-right">Action</div>
+                  </div>
+                  <div className="overflow-y-auto flex-1 p-0">
+                    {loadingPublishers ? (
+                      <div className="flex h-full items-center justify-center text-muted-foreground">
+                        <Loader2 className="h-5 w-5 animate-spin mr-2" /> Loading...
+                      </div>
+                    ) : paginatedPublishers.length === 0 ? (
+                      <div className="flex h-full items-center justify-center text-sm text-muted-foreground">
+                        No publishers found.
+                      </div>
+                    ) : (
+                      paginatedPublishers.map((pub) => {
+                        const isSelected = selectedPublisherDomain === pub.domain;
+                        return (
+                          <div 
+                            key={pub.domain} 
+                            className={`grid grid-cols-6 p-2 text-sm border-b last:border-0 items-center transition-colors ${isSelected ? 'bg-primary/10' : 'hover:bg-muted/50'}`}
+                          >
+                            <div className="col-span-2 font-medium truncate pr-2" title={pub.domain}>
+                              {pub.domain}
+                            </div>
+                            <div>{pub?.rank || "N/A"}</div>
+                            <div>
+                              <span className={`px-1.5 py-0.5 rounded text-xs ${
+                                (pub.spam_score || 0) <= 30 ? "bg-green-100 text-green-800" :
+                                (pub.spam_score || 0) <= 60 ? "bg-orange-100 text-orange-800" : "bg-red-100 text-red-800"
+                              }`}>
+                                {pub.spam_score || 0}%
+                              </span>
+                            </div>
+                            <div className="text-right font-medium">
+                              {pub.post_price !== null && pub.post_price !== undefined ? `${pub.post_price} €` : "N/A"}
+                            </div>
+                            <div className="text-right">
+                              <Button
+                                size="sm"
+                                variant={isSelected ? "default" : "outline"}
+                                className="h-7 text-xs"
+                                onClick={() => {
+                                  if (isSelected) {
+                                    setSelectedPublisherPrice(null);
+                                    setSelectedPublisherDomain(null);
+                                  } else {
+                                    setSelectedPublisherPrice(pub.post_price);
+                                    setSelectedPublisherDomain(pub.domain);
+                                    setSelectedPublisher(pub);
+                                  }
+                                }}
+                                disabled={pub.post_price === null || pub.post_price === undefined}
+                              >
+                                {isSelected ? "Selected" : "Select"}
+                              </Button>
+                            </div>
+                          </div>
+                        );
+                      })
+                    )}
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between mt-1">
+                  <div className="flex items-center space-x-2">
+                    <select
+                      className="rounded-md border border-input bg-background px-2 py-1 text-xs"
+                      value={pubPageSize}
+                      onChange={(e) => {
+                        setPubPageSize(Number(e.target.value));
+                        setPubCurrentPage(1);
+                      }}
+                    >
+                      <option value={5}>5</option>
+                      <option value={10}>10</option>
+                      <option value={30}>30</option>
+                      <option value={50}>50</option>
+                      <option value={100}>100</option>
+                      <option value={500}>500</option>
+                    </select>
+                    <span className="text-xs text-muted-foreground">
+                      Showing {pubTotalItems > 0 ? pubStartIndex + 1 : 0}-{pubEndIndex} of {pubTotalItems}
+                    </span>
+                  </div>
+                  <div className="flex gap-1">
+                    <Button 
+                      variant="outline" 
+                      size="sm" 
+                      className="h-7 px-2 text-xs" 
+                      disabled={pubCurrentPage === 1}
+                      onClick={() => setPubCurrentPage(p => p - 1)}
+                    >
+                      Prev
+                    </Button>
+                    <Button 
+                      variant="outline" 
+                      size="sm" 
+                      className="h-7 px-2 text-xs" 
+                      disabled={pubCurrentPage >= pubTotalPages}
+                      onClick={() => setPubCurrentPage(p => p + 1)}
+                    >
+                      Next
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+          
+          <DialogFooter className="mt-4 border-t pt-4">
             <Button variant="outline" onClick={() => setIsPlanDialogOpen(false)}>
               Cancel
             </Button>
-            <Button 
-                onClick={handleGeneratePlan} 
-                disabled={generatingPlan || selectedPlanLandingPageIds.length === 0}
-            >
-              {generatingPlan ? (
-                <>
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  Generating...
-                </>
-              ) : (
-                "Generate Plan"
-              )}
-            </Button>
+            {planStep === 1 ? (
+              <Button onClick={() => setPlanStep(2)}>
+                Next: Select Publisher
+              </Button>
+            ) : (
+              <div className="flex gap-2">
+                <Button variant="outline" onClick={() => setPlanStep(1)}>
+                  Back
+                </Button>
+                <Button 
+                    onClick={handleGeneratePlan} 
+                    disabled={generatingPlan || selectedPublisherPrice === null}
+                >
+                  {generatingPlan ? (
+                    <>
+                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                      Generating...
+                    </>
+                  ) : (
+                    "Generate Plan"
+                  )}
+                </Button>
+              </div>
+            )}
           </DialogFooter>
         </DialogContent>
       </Dialog>

@@ -120,7 +120,7 @@ export async function generateLinkPlan(formOrObj: FormData | any) {
 
     const budget = Number(data.budget || 0);
     const months = Number(data.months || 1);
-    const costPerPost = 6; // Fixed cost as per requirement (6 EUR)
+    const costPerPost = Number(data.post_price || 6); // Use passed post_price or fallback to 6 EUR
 
     const da = data.DA || 0;
     const backlinksCount = data.backlinks || 0;
@@ -128,7 +128,8 @@ export async function generateLinkPlan(formOrObj: FormData | any) {
     const avgCompetitorBacklinks = data.competitors_average_backlinks || 0;
     const avgCompetitorDA = data.competitors_average_DA || 0;
     const avgCompetitorReferringDomains = data.competitors_average_referring_domains || 0;
-    const landingPagesRaw = data.landing_pages;
+    const selectedPublisher = data.publisher || "";
+    const landingPagesRaw = data?.landing_pages;
     let landingPages: any[] = [];
     if (landingPagesRaw) {
       try {
@@ -330,9 +331,11 @@ export async function generateLinkPlan(formOrObj: FormData | any) {
           .filter((v) => uuidRe.test(v))
         : [];
       const mergedLandingPages = Array.from(
-        new Set([...existingLandingPages, ...landingPageIds])
+        new Set([...landingPageIds])
       );
 
+      console.log("Landing page IDs", landingPageIds,selectedPublisher);
+      
       console.log("existing plan & Merged Landing Pages:", existingPlan, existingPlan?.id, mergedLandingPages);
 
       const { data: insertedPlan, error: dbError } = planId
@@ -343,8 +346,9 @@ export async function generateLinkPlan(formOrObj: FormData | any) {
             months: months,
             cost_per_post: costPerPost,
             plan_data: planData,
-            landing_pages: mergedLandingPages,
+            landing_pages: landingPageIds,
             user_prompt: clientPrompt,
+            publisher: selectedPublisher?.id || null,
           })
           .eq('id', planId)
           .select('id')
@@ -360,6 +364,7 @@ export async function generateLinkPlan(formOrObj: FormData | any) {
             plan_data: planData,
             landing_pages: landingPageIds,
             user_prompt: clientPrompt,
+            publisher: selectedPublisher?.id || null,
           })
           .select('id')
         ;
@@ -402,7 +407,7 @@ export async function getBacklinkPlanPages({
   landingPageIds?: string[];
 }) {
   try {
-    const { data: landingPages, error: lpError } = await supabase?.from('backlink_plans')
+    const { data: landingPages, error: lpError } = await supabase.from('backlink_plans')
       .select('*')
       .eq('project_id', projectId)
       .eq('user_id', user.id)
