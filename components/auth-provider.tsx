@@ -24,6 +24,7 @@ export type User = {
   balance?: number;
   subscription_plan?: string;
   subscription_status?: string;
+  publisher_type?: string;
 };
 
 export type RegisterData = {
@@ -31,11 +32,12 @@ export type RegisterData = {
   email: string;
   password: string;
   role: string;
+  publisherType?: string;
   website?: string;
   niche?: string;
   country?: string;
   language?: string;
-  pricePerLink?: string;
+  pricePerPost?: string;
   company?: string;
   specialties?: string;
   experience?: string;
@@ -122,7 +124,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     initializeAuth();
   }, []);
 
-  const fetchUserProfile = async (supabaseUser: SupabaseUser): Promise<User | null> => {
+  const fetchUserProfile = async (
+    supabaseUser: SupabaseUser,
+  ): Promise<User | null> => {
     try {
       // First try to get profile from 'profiles' table
       const { data: profile, error } = await supabase
@@ -144,6 +148,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           balance: profile.balance || 0,
           subscription_plan: profile.subscription_plan || "starter",
           subscription_status: profile.subscription_status || "active",
+          publisher_type: profile.publisher_type,
         };
       } else {
         // Fallback to metadata if profile doesn't exist yet (e.g. before trigger runs)
@@ -155,9 +160,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           username: meta.username || supabaseUser.email?.split("@")[0],
           email: supabaseUser.email || "",
           role: (meta.role as User["role"]) || "client",
+          publisher_type: meta.publisherType || undefined,
         };
       }
-      
+
       setUser(userData);
       return userData;
     } catch (error) {
@@ -177,9 +183,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setIsLoading(false);
     }
   };
-  
+
   const refreshUser = async () => {
-    const { data: { session } } = await supabase.auth.getSession();
+    const {
+      data: { session },
+    } = await supabase.auth.getSession();
     if (session?.user) {
       await fetchUserProfile(session.user);
     }
@@ -188,19 +196,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (user?.id) {
       const channel = supabase
-        .channel('user-profile-updates')
+        .channel("user-profile-updates")
         .on(
-          'postgres_changes',
+          "postgres_changes",
           {
-            event: 'UPDATE',
-            schema: 'public',
-            table: 'profiles',
+            event: "UPDATE",
+            schema: "public",
+            table: "profiles",
             filter: `id=eq.${user.id}`,
           },
           (payload) => {
-            console.log('Profile updated via Realtime:', payload);
+            console.log("Profile updated via Realtime:", payload);
             refreshUser();
-          }
+          },
         )
         .subscribe();
 
@@ -233,7 +241,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         // Redirect based on role (need to get it from profile or metadata)
         // We can access user state but it might not be updated yet due to closure
         // So we use the fetched data or metadata
-        const role = userProfile?.role || data.user.user_metadata?.role || "client";
+        const role =
+          userProfile?.role || data.user.user_metadata?.role || "client";
 
         switch (role) {
           case "publisher":
@@ -271,10 +280,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     try {
       console.log("Registering user:", email, role);
-      
+
       // Get the base URL from environment variable or fallback to window.location.origin
-      const baseUrl = process.env.NEXT_PUBLIC_BASE_URL?.replace(/\/$/, "") || window.location.origin;
-      
+      const baseUrl =
+        process.env.NEXT_PUBLIC_BASE_URL?.replace(/\/$/, "") ||
+        window.location.origin;
+
       const { data: authData, error } = await supabase.auth.signUp({
         email,
         password,
@@ -345,7 +356,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setUser(null);
       router.push("/");
       router.refresh();
-      
+
       // Perform server-side logout
       await supabase.auth.signOut();
     } catch (error) {

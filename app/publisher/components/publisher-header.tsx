@@ -61,34 +61,42 @@ export function PublisherHeader() {
     router.push(`${pathname}?${params.toString()}`);
   };
 
+  const publisherType = user?.publisher_type?.toLowerCase() || "freelancer";
+  const canAddWebsite = publisherType !== "freelancer";
+  const showWebsiteSelector = publisherType !== "freelancer";
+
   return (
     <header className="sticky top-0 z-40 flex h-16 items-center gap-4 border-b bg-white dark:bg-zinc-950 px-6 shadow-sm">
       <div className="flex-1 flex items-center gap-4">
-        <div className="w-64">
-          <Select
-            value={selectedWebsiteId || ""}
-            onValueChange={handleWebsiteChange}
-          >
-            <SelectTrigger>
-              <SelectValue placeholder="Select a website" />
-            </SelectTrigger>
-            <SelectContent>
-              {mockWebsites.map((website) => (
-                <SelectItem key={website.id} value={website.id}>
-                  <div className="flex items-center">
-                    <Globe className="mr-2 h-4 w-4 text-muted-foreground" />
-                    {website.name}
-                  </div>
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-        <Button asChild size="sm">
-          <Link href="/publisher/websites/new">
-            <Plus className="mr-1 h-4 w-4" /> Add Website
-          </Link>
-        </Button>
+        {showWebsiteSelector && (
+          <div className="w-64">
+            <Select
+              value={selectedWebsiteId || ""}
+              onValueChange={handleWebsiteChange}
+            >
+              <SelectTrigger>
+                <SelectValue placeholder="Select a website" />
+              </SelectTrigger>
+              <SelectContent>
+                {mockWebsites.map((website) => (
+                  <SelectItem key={website.id} value={website.id}>
+                    <div className="flex items-center">
+                      <Globe className="mr-2 h-4 w-4 text-muted-foreground" />
+                      {website.name}
+                    </div>
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        )}
+        {canAddWebsite && (
+          <Button asChild size="sm">
+            <Link href="/publisher/websites/new">
+              <Plus className="mr-1 h-4 w-4" /> Add Website
+            </Link>
+          </Button>
+        )}
       </div>
       
       <div className="flex items-center gap-4">

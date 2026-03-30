@@ -128,7 +128,27 @@ export async function generateLinkPlan(formOrObj: FormData | any) {
     const avgCompetitorBacklinks = data.competitors_average_backlinks || 0;
     const avgCompetitorDA = data.competitors_average_DA || 0;
     const avgCompetitorReferringDomains = data.competitors_average_referring_domains || 0;
-    const selectedPublisher = data.publisher || "";
+    
+    let selectedPublisher: any = null;
+    let selectedPublishers: any[] = [];
+    if (data.publisher) {
+      try {
+        selectedPublisher = typeof data.publisher === 'string' ? JSON.parse(data.publisher) : data.publisher;
+        selectedPublishers = [selectedPublisher];
+      } catch (e) {
+        console.warn("Failed to parse publisher JSON", e);
+      }
+    } else if (data.publishers) {
+      try {
+        selectedPublishers = typeof data.publishers === 'string' ? JSON.parse(data.publishers) : data.publishers;
+        if (selectedPublishers.length > 0) {
+          selectedPublisher = selectedPublishers[0]; // For fallback single publisher logic
+        }
+      } catch (e) {
+        console.warn("Failed to parse publishers JSON", e);
+      }
+    }
+    
     const landingPagesRaw = data?.landing_pages;
     let landingPages: any[] = [];
     if (landingPagesRaw) {
@@ -349,6 +369,7 @@ export async function generateLinkPlan(formOrObj: FormData | any) {
             landing_pages: landingPageIds,
             user_prompt: clientPrompt,
             publisher: selectedPublisher?.id || null,
+            publishers: selectedPublishers.length > 0 ? selectedPublishers.map(p => p.id) : null,
           })
           .eq('id', planId)
           .select('id')
@@ -365,6 +386,7 @@ export async function generateLinkPlan(formOrObj: FormData | any) {
             landing_pages: landingPageIds,
             user_prompt: clientPrompt,
             publisher: selectedPublisher?.id || null,
+            publishers: selectedPublishers.length > 0 ? selectedPublishers.map(p => p.id) : null,
           })
           .select('id')
         ;

@@ -84,40 +84,55 @@ export function DashboardTabs() {
   const getTabs = () => {
     if (!user) return [];
 
+    const publisherType = user.publisher_type?.toLowerCase() || "freelancer";
+
     switch (user.role) {
       case "publisher":
-        return [
+        const publisherTabs = [
           {
             title: "Overview",
             value: "overview",
             href: "/publisher/dashboard",
+            show: true,
           },
           {
             title: "Website Stats",
             value: "website-stats",
             href: "/publisher/website-stats",
+            show: publisherType !== "freelancer",
+          },
+          {
+            title: "Packages",
+            value: "packages",
+            href: "/publisher/packages",
+            show: publisherType === "freelancer",
           },
           {
             title: "Orders",
             value: "orders",
             href: "/publisher/orders",
+            show: true,
           },
           {
             title: "My Websites",
             value: "websites",
             href: "/publisher/websites",
+            show: true,
           },
           {
             title: "Payments",
             value: "payments",
             href: "/publisher/payments",
+            show: true,
           },
           {
             title: "Settings",
             value: "settings",
             href: "/publisher/settings",
+            show: true,
           },
         ];
+        return publisherTabs.filter((t) => t.show);
       case "client":
         return [
           {
@@ -188,9 +203,11 @@ export function DashboardTabs() {
   const currentTab =
     tabs.find((tab) => pathname === tab.href)?.value || "overview";
 
-  // Show website controls for all publisher pages
+  // Show website controls for all publisher pages except for freelancers
+  const publisherType = user?.publisher_type?.toLowerCase() || "freelancer";
   const showWebsiteControls =
-    user?.role === "publisher" && pathname.includes("/publisher/");
+    user?.role === "publisher" && pathname.includes("/publisher/") && publisherType !== "freelancer";
+  const canAddWebsite = publisherType !== "freelancer" && (publisherType === "agency" || (publisherType === "company" && mockWebsites.length === 0));
 
   // Show Add Project button for client pages
   const showAddProjectButton =
@@ -230,11 +247,13 @@ export function DashboardTabs() {
                   </SelectContent>
                 </Select>
               </div>
-              <Button asChild size="sm">
-                <Link href="/publisher/websites/new">
-                  <Plus className="mr-1 h-4 w-4" /> Add Website
-                </Link>
-              </Button>
+              {canAddWebsite && (
+                <Button asChild size="sm">
+                  <Link href="/publisher/websites/new">
+                    <Plus className="mr-1 h-4 w-4" /> Add Website
+                  </Link>
+                </Button>
+              )}
             </div>
           )}
 

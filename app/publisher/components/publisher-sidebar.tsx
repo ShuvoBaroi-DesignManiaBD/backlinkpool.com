@@ -22,45 +22,62 @@ import Image from "next/image";
 import { Progress } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
 
-const sidebarItems = [
-  {
-    title: "Dashboard",
-    href: "/publisher/dashboard",
-    icon: LayoutDashboard,
-  },
-  {
-    title: "Website Stats",
-    href: "/publisher/website-stats",
-    icon: BarChart3,
-  },
-  {
-    title: "Orders",
-    href: "/publisher/orders",
-    icon: Package,
-  },
-  {
-    title: "My Websites",
-    href: "/publisher/websites",
-    icon: Globe,
-  },
-  {
-    title: "Payments",
-    href: "/publisher/payments",
-    icon: Wallet,
-  },
-  {
-    title: "Settings",
-    href: "/publisher/settings",
-    icon: Settings,
-  },
-];
-
 export function PublisherSidebar() {
   const pathname = usePathname();
   const { user, logout, supabase } = useAuth();
   const [isCollapsed, setIsCollapsed] = useState(false);
-  const searchParams = useSearchParams(); // Add this
-  const websiteId = searchParams.get("websiteId"); // Add this
+  const searchParams = useSearchParams();
+  const websiteId = searchParams.get("websiteId");
+
+  const publisherType = user?.publisher_type?.toLowerCase() || "freelancer";
+  console.log(user);
+  
+  const sidebarItems = [
+    {
+      title: "Dashboard",
+      href: "/publisher/dashboard",
+      icon: LayoutDashboard,
+      show: true,
+    },
+    {
+      title: "Website Stats",
+      href: "/publisher/website-stats",
+      icon: BarChart3,
+      show: publisherType !== "freelancer",
+    },
+    {
+      title: "Packages",
+      href: "/publisher/packages",
+      icon: Package,
+      show: publisherType === "freelancer",
+    },
+    {
+      title: "Orders",
+      href: "/publisher/orders",
+      icon: Package,
+      show: true,
+    },
+    {
+      title: "My Websites",
+      href: "/publisher/websites",
+      icon: Globe,
+      show: publisherType !== "freelancer",
+    },
+    {
+      title: "Payments",
+      href: "/publisher/payments",
+      icon: Wallet,
+      show: true,
+    },
+    {
+      title: "Settings",
+      href: "/publisher/settings",
+      icon: Settings,
+      show: true,
+    },
+  ];
+
+  const visibleItems = sidebarItems.filter((item) => item.show);
 
   return (
     <aside
@@ -113,7 +130,7 @@ export function PublisherSidebar() {
 
       <div className="flex-1 overflow-auto py-6">
         <nav className="grid gap-1 px-3">
-          {sidebarItems.map((item, index) => {
+          {visibleItems.map((item, index) => {
             const isActive =
               pathname === item.href || pathname.startsWith(item.href + "/");
             // Append websiteId to href if it exists

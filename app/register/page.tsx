@@ -33,6 +33,13 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/components/auth-provider";
 import MainNav from "@/components/main-nav";
@@ -60,11 +67,12 @@ export default function RegisterPage() {
     password: "",
     role: "client",
     // Publisher specific fields
+    publisherType: "Freelancer",
     website: "",
     niche: "",
     country: "",
     language: "",
-    pricePerLink: "",
+    pricePerPost: "",
     // Client specific fields
     company: "",
     // Writer specific fields
@@ -132,6 +140,7 @@ export default function RegisterPage() {
       // Validate based on role
       if (
         formData.role === "publisher" &&
+        formData.publisherType !== "Freelancer" &&
         (!formData.website || !formData.niche)
       ) {
         throw new Error("Please fill in all required publisher fields");
@@ -378,28 +387,89 @@ export default function RegisterPage() {
                         {formData.role === "publisher" && (
                           <>
                             <div className="space-y-2">
-                              <Label htmlFor="website">Website URL</Label>
-                              <Input
-                                id="website"
-                                name="website"
-                                type="url"
-                                placeholder="https://example.com"
-                                value={formData.website}
-                                onChange={handleChange}
-                                required
-                              />
+                              <Label htmlFor="publisherType">You are a</Label>
+                              <Select
+                                value={formData.publisherType}
+                                onValueChange={(value) =>
+                                  setFormData((prev) => ({
+                                    ...prev,
+                                    publisherType: value,
+                                  }))
+                                }
+                              >
+                                <SelectTrigger id="publisherType">
+                                  <SelectValue placeholder="Select type" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                  <SelectItem value="Freelancer">
+                                    Freelancer
+                                  </SelectItem>
+                                  <SelectItem value="Agency">Agency</SelectItem>
+                                  <SelectItem value="Company">
+                                    Company
+                                  </SelectItem>
+                                </SelectContent>
+                              </Select>
                             </div>
-                            <div className="space-y-2">
-                              <Label htmlFor="niche">Website Niche</Label>
-                              <Input
-                                id="niche"
-                                name="niche"
-                                placeholder="Technology, Health, etc."
-                                value={formData.niche}
-                                onChange={handleChange}
-                                required
-                              />
-                            </div>
+
+                            {formData.publisherType === "Company" && (
+                              <>
+                                <div className="space-y-2">
+                                  <Label htmlFor="website">Website URL</Label>
+                                  <Input
+                                    id="website"
+                                    name="website"
+                                    type="url"
+                                    placeholder="https://example.com"
+                                    value={formData.website}
+                                    onChange={handleChange}
+                                    required
+                                  />
+                                </div>
+                                <div className="space-y-2">
+                                  <Label htmlFor="niche">Website Niche</Label>
+                                  <Input
+                                    id="niche"
+                                    name="niche"
+                                    placeholder="Technology, Health, etc."
+                                    value={formData.niche}
+                                    onChange={handleChange}
+                                    required
+                                  />
+                                </div>
+                              </>
+                            )}
+
+                            {formData.publisherType === "Agency" && (
+                              <>
+                                <div className="space-y-2">
+                                  <Label htmlFor="website">
+                                    Primary domain
+                                  </Label>
+                                  <Input
+                                    id="website"
+                                    name="website"
+                                    type="url"
+                                    placeholder="https://example.com"
+                                    value={formData.website}
+                                    onChange={handleChange}
+                                    required
+                                  />
+                                </div>
+                                <div className="space-y-2">
+                                  <Label htmlFor="niche">Niche</Label>
+                                  <Input
+                                    id="niche"
+                                    name="niche"
+                                    placeholder="Technology, Health, etc."
+                                    value={formData.niche}
+                                    onChange={handleChange}
+                                    required
+                                  />
+                                </div>
+                              </>
+                            )}
+
                             <div className="space-y-2">
                               <Label htmlFor="country">Country</Label>
                               <Input
@@ -421,15 +491,15 @@ export default function RegisterPage() {
                               />
                             </div>
                             <div className="space-y-2">
-                              <Label htmlFor="pricePerLink">
-                                Price per Link
+                              <Label htmlFor="pricePerPost">
+                                Price per post
                               </Label>
                               <Input
-                                id="pricePerLink"
-                                name="pricePerLink"
+                                id="pricePerPost"
+                                name="pricePerPost"
                                 type="number"
                                 placeholder="50"
-                                value={formData.pricePerLink}
+                                value={formData.pricePerPost}
                                 onChange={handleChange}
                               />
                             </div>

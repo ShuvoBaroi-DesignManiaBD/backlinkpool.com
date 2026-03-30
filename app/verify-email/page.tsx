@@ -44,7 +44,7 @@ function VerifyEmailContent() {
         try {
           // If token starts with pkce_, it's a token_hash
           const isPkce = token.startsWith("pkce_");
-          
+
           const verifyParams: any = {
             type: type as any,
           };
@@ -62,7 +62,8 @@ function VerifyEmailContent() {
 
           toast({
             title: "Email verified",
-            description: "Your email has been successfully verified. You can now log in.",
+            description:
+              "Your email has been successfully verified. You can now log in.",
           });
 
           // Sign out to prevent auto-login since user requested to be redirected to login page
@@ -73,7 +74,8 @@ function VerifyEmailContent() {
           console.error("Verification error:", error);
           toast({
             title: "Verification failed",
-            description: error.message || "Invalid verification link. Please try again.",
+            description:
+              error.message || "Invalid verification link. Please try again.",
             variant: "destructive",
           });
         } finally {
@@ -98,6 +100,12 @@ function VerifyEmailContent() {
 
       if (error) throw error;
 
+      toast({
+        title: "Email verified",
+        description:
+          "Your email has been successfully verified. You can now log in.",
+      });
+
       // Sign out to prevent auto-login since user requested to be redirected to login page
       await supabase.auth.signOut();
 
@@ -109,7 +117,6 @@ function VerifyEmailContent() {
         description: error.message || "Invalid code. Please try again.",
         variant: "destructive",
       });
-    } finally {
       setIsLoading(false);
     }
   };

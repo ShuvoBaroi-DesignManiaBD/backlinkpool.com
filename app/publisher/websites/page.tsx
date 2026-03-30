@@ -179,6 +179,9 @@ export default function PublisherWebsitesPage() {
     );
   }
 
+  const publisherType = user?.publisher_type?.toLowerCase() || "freelancer";
+  const canAddWebsite = publisherType !== "freelancer";
+
   return (
     <PageLayout isHeader={false} className="-mt-4">
       <div className="space-y-6">
@@ -190,12 +193,14 @@ export default function PublisherWebsitesPage() {
                 Manage your websites and their metrics
               </CardDescription>
             </div>
-            {/* <Button asChild>
-              <Link href="/publisher/websites/new">
-                <Plus className="mr-2 h-4 w-4" />
-                Add Website
-              </Link>
-            </Button> */}
+            {canAddWebsite && (
+              <Button asChild>
+                <Link href="/publisher/websites/new">
+                  <Plus className="mr-2 h-4 w-4" />
+                  Add Website
+                </Link>
+              </Button>
+            )}
           </CardHeader>
           <CardContent>
             {/* Filter Section */}

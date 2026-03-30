@@ -550,8 +550,8 @@ export default function BacklinkPlanTab({
                   <div key={index} className="flex flex-col items-center relative z-10">
                     <div
                       className={`w-8 h-8 rounded-full flex items-center justify-center text-sm font-medium transition-colors duration-200 
-                        ${isActive ? "bg-primary text-primary-foreground ring-2 ring-primary ring-offset-2" :
-                          isCompleted ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground border border-input"}`}
+                        ${isActive ? "bg-primary/70 text-primary-foreground ring-2 ring-primary ring-offset-2" :
+                          isCompleted ? "bg-green-700 text-primary-foreground" : "bg-muted text-muted-foreground border border-input"}`}
                     >
                       {isCompleted ? <CheckCircle className="h-4 w-4" /> : stepNum}
                     </div>

@@ -70,13 +70,24 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 import { toast } from "sonner";
-import { createLandingPage, deleteLandingPage, analyzeLandingPage } from "@/app/actions/landing-page";
+import {
+  createLandingPage,
+  deleteLandingPage,
+  analyzeLandingPage,
+} from "@/app/actions/landing-page";
 import { refreshCompetitors } from "@/app/actions/competitors";
 import { refreshProjectData } from "@/app/actions/projects";
 import { generateLinkPlan } from "@/app/actions/backlinks-plan";
-import { getPublishers } from "@/app/actions/publishers";
+import {
+  getPublishers,
+  getFreelancePublishers,
+} from "@/app/actions/publishers";
 import BacklinkPlanTab from "./backlink-plan-tab";
 import { getDomainKeywords } from "@/app/actions/analyze-domain";
 import supabaseClient from "@/lib/supabase/client";
@@ -108,8 +119,6 @@ interface Competitor {
   metrics: any;
   seo_metrics: any;
 }
-
-
 
 import { NicheSelector } from "../../publishers/niche-selector";
 
@@ -171,12 +180,14 @@ export default function ProjectDetailsClient({
   backlinks,
   avgDA,
   doFollowPercentage,
-  initialPlan
+  initialPlan,
 }: ProjectDetailsClientProps & { initialPlan?: any }) {
   const router = useRouter();
   const [activeTab, setActiveTab] = useState("overview");
-  const [landingPages, setLandingPages] = useState<LandingPage[]>(initialLandingPages);
-  const [competitors, setCompetitors] = useState<Competitor[]>(initialCompetitors);
+  const [landingPages, setLandingPages] =
+    useState<LandingPage[]>(initialLandingPages);
+  const [competitors, setCompetitors] =
+    useState<Competitor[]>(initialCompetitors);
   const [isLandingPageDialogOpen, setIsLandingPageDialogOpen] = useState(false);
   const [isMetaDetailsDialogOpen, setIsMetaDetailsDialogOpen] = useState(false);
   const [newLandingPageUrl, setNewLandingPageUrl] = useState("");
@@ -187,8 +198,6 @@ export default function ProjectDetailsClient({
   const [refreshingKeywords, setRefreshingKeywords] = useState(false);
   const [selectedPublisher, setSelectedPublisher] = useState<any>(null);
 
-
-
   // Plan Generation States
   const [isPlanDialogOpen, setIsPlanDialogOpen] = useState(false);
   const [planBudget, setPlanBudget] = useState("500");
@@ -196,7 +205,9 @@ export default function ProjectDetailsClient({
   const [generatingPlan, setGeneratingPlan] = useState(false);
   const [generatedPlan, setGeneratedPlan] = useState<any>(initialPlan || null);
   const [landingPagePickerOpen, setLandingPagePickerOpen] = useState(false);
-  const [selectedPlanLandingPageIds, setSelectedPlanLandingPageIds] = useState<string[]>([]);
+  const [selectedPlanLandingPageIds, setSelectedPlanLandingPageIds] = useState<
+    string[]
+  >([]);
   const [landingPageSearch, setLandingPageSearch] = useState("");
   const [landingPageSort, setLandingPageSort] = useState<{
     key: "backlinks" | "backlinks_spam_score" | "referring_domains";
@@ -206,32 +217,77 @@ export default function ProjectDetailsClient({
   const [planStep, setPlanStep] = useState<1 | 2>(1);
   const [publishersList, setPublishersList] = useState<any[]>([]);
   const [loadingPublishers, setLoadingPublishers] = useState(false);
-  const [selectedPublisherPrice, setSelectedPublisherPrice] = useState<number | null>(null);
-  const [selectedPublisherDomain, setSelectedPublisherDomain] = useState<string | null>(null);
-  
+  const [selectedPublisherPrice, setSelectedPublisherPrice] = useState<
+    number | null
+  >(null);
+  const [selectedPublisherDomain, setSelectedPublisherDomain] = useState<
+    string | null
+  >(null);
+
+  // For multiple freelancers and their packages
+  const [selectedFreelancerIds, setSelectedFreelancerIds] = useState<string[]>(
+    [],
+  );
+  const [selectedFreelancers, setSelectedFreelancers] = useState<any[]>([]);
+  const [viewingFreelancer, setViewingFreelancer] = useState<any>(null);
+  const [selectedPackages, setSelectedPackages] = useState<Record<string, any>>(
+    {},
+  ); // Maps freelancer id to selected package
+
+  const [publisherTab, setPublisherTab] = useState<"freelancer" | "companies">(
+    "freelancer",
+  );
+  const [freelancePublishersList, setFreelancePublishersList] = useState<any[]>(
+    [],
+  );
+  const [loadingFreelancePublishers, setLoadingFreelancePublishers] =
+    useState(false);
+
   // Publisher filters
   const [pubSearchTerm, setPubSearchTerm] = useState("");
   const [pubFilters, setPubFilters] = useState({
-    minDA: "", maxDA: "", minPrice: "", maxPrice: "", maxSpamScore: "", niche: "", language: "", country: ""
+    minDA: "",
+    maxDA: "",
+    minPrice: "",
+    maxPrice: "",
+    maxSpamScore: "",
+    niche: "",
+    language: "",
+    country: "",
+  });
+
+  const [freelanceFilters, setFreelanceFilters] = useState({
+    minRating: "",
+    minReviews: "",
+    minPrice: "",
+    maxPrice: "",
+    searchTerm: "",
   });
   const [pubCurrentPage, setPubCurrentPage] = useState(1);
   const [pubPageSize, setPubPageSize] = useState(10);
-  const [categories, setCategories] = useState<{id: number; name: string}[]>([]);
-  
+  const [categories, setCategories] = useState<{ id: number; name: string }[]>(
+    [],
+  );
+
   // Fetch categories on mount
   useEffect(() => {
     const fetchCategories = async () => {
       try {
-        const response = await fetch('/data/domain_categories.csv');
+        const response = await fetch("/data/domain_categories.csv");
         const csvText = await response.text();
         const lines = csvText.split("\n").slice(1);
-        const parsedCategories = lines.map(line => {
-          const match = line.match(/^"?(\d+)"?,"?(.+?)"?\r?$/);
-          if (match) {
-            return { id: Number(match[1]), name: match[2].replace(/^"|"$/g, "") };
-          }
-          return null;
-        }).filter(Boolean) as { id: number; name: string }[];
+        const parsedCategories = lines
+          .map((line) => {
+            const match = line.match(/^"?(\d+)"?,"?(.+?)"?\r?$/);
+            if (match) {
+              return {
+                id: Number(match[1]),
+                name: match[2].replace(/^"|"$/g, ""),
+              };
+            }
+            return null;
+          })
+          .filter(Boolean) as { id: number; name: string }[];
         setCategories(parsedCategories);
       } catch (e) {
         console.error("Failed to load categories", e);
@@ -239,7 +295,7 @@ export default function ProjectDetailsClient({
     };
     fetchCategories();
   }, []);
-  
+
   // Extract data from project (assuming DB has these fields now)
   const checks = project.checks || {};
   const metaInfo = project.meta_info || {};
@@ -253,66 +309,105 @@ export default function ProjectDetailsClient({
       // e.g. no_title: true is bad
       // e.g. is_broken: true is bad
       // e.g. is_4xx_code: true is bad
-      if (typeof val !== 'boolean') return false;
+      if (typeof val !== "boolean") return false;
 
       // List of keys where 'true' is an error
       const errorKeys = [
-        'is_broken', 'no_title', 'no_h1_tag', 'no_favicon', 'is_4xx_code', 'is_5xx_code',
-        'no_image_alt', 'no_description', 'title_too_long', 'title_too_short', 'irrelevant_title',
-        'low_content_rate', 'high_loading_time', 'duplicate_meta_tags', 'duplicate_title_tag',
-        'https_to_http_links', 'no_encoding_meta_tag', 'has_micromarkup_errors', 'has_render_blocking_resources'
+        "is_broken",
+        "no_title",
+        "no_h1_tag",
+        "no_favicon",
+        "is_4xx_code",
+        "is_5xx_code",
+        "no_image_alt",
+        "no_description",
+        "title_too_long",
+        "title_too_short",
+        "irrelevant_title",
+        "low_content_rate",
+        "high_loading_time",
+        "duplicate_meta_tags",
+        "duplicate_title_tag",
+        "https_to_http_links",
+        "no_encoding_meta_tag",
+        "has_micromarkup_errors",
+        "has_render_blocking_resources",
       ];
 
       return errorKeys.includes(key) && val === true;
     })
-    .reduce((acc, [key, _]) => {
-      acc[key] = 1; // Count as 1 error
-      return acc;
-    }, {} as Record<string, number>);
+    .reduce(
+      (acc, [key, _]) => {
+        acc[key] = 1; // Count as 1 error
+        return acc;
+      },
+      {} as Record<string, number>,
+    );
 
   // Check meta_info for missing critical data
   const metaErrors: Record<string, number> = {};
-  if (!metaInfo.htags) metaErrors['missing_htags'] = 1;
-  if (!metaInfo.title) metaErrors['missing_title'] = 1;
+  if (!metaInfo.htags) metaErrors["missing_htags"] = 1;
+  if (!metaInfo.title) metaErrors["missing_title"] = 1;
   // if (!metaInfo.meta_title) metaErrors['missing_meta_title'] = 1;
-  if (!metaInfo.description) metaErrors['missing_description'] = 1;
+  if (!metaInfo.description) metaErrors["missing_description"] = 1;
   // if (!metaInfo.meta_keywords) metaErrors['missing_meta_keywords'] = 1;
-  if (!metaInfo.canonical) metaErrors['missing_canonical'] = 1;
-  if (!metaInfo.favicon) metaErrors['missing_favicon'] = 1;
+  if (!metaInfo.canonical) metaErrors["missing_canonical"] = 1;
+  if (!metaInfo.favicon) metaErrors["missing_favicon"] = 1;
 
   const seoErrors = { ...checksErrors, ...metaErrors };
   console.log("seo errors ==>", seoErrors);
-  
-  const keywords = project.keywords || (metaInfo.meta_keywords
-    ? metaInfo.meta_keywords.split(',').map((k: string) => ({ keyword: k.trim(), rank: '-' }))
-    : (project.keywords || [])).filter((k: any) => k.keyword);
 
-  console.log(keywords);
+  const keywords =
+    project.keywords ||
+    (metaInfo.meta_keywords
+      ? metaInfo.meta_keywords
+          .split(",")
+          .map((k: string) => ({ keyword: k.trim(), rank: "-" }))
+      : project.keywords || []
+    ).filter((k: any) => k.keyword);
+
+  console.log("viewing_freelancer===>",keywords,viewingFreelancer);
 
   // useEffect removed - competitor fetching moved to server component and actions
 
-
   // Calculate aggregated metrics from the competitors prop (fetched from DB)
-  const avgCompetitorBacklinks = competitors.length > 0
-    ? Math.round(competitors.reduce((sum, c) => sum + (c.seo_metrics?.backlinks || 0), 0) / competitors.length)
-    : 0;
+  const avgCompetitorBacklinks =
+    competitors.length > 0
+      ? Math.round(
+          competitors.reduce(
+            (sum, c) => sum + (c.seo_metrics?.backlinks || 0),
+            0,
+          ) / competitors.length,
+        )
+      : 0;
 
-  const avgCompetitorDA = competitors.length > 0
-    ? Math.round(competitors.reduce((sum, c) => sum + (c.seo_metrics?.main_domain_rank || 0), 0) / competitors.length)
-    : 0;
+  const avgCompetitorDA =
+    competitors.length > 0
+      ? Math.round(
+          competitors.reduce(
+            (sum, c) => sum + (c.seo_metrics?.main_domain_rank || 0),
+            0,
+          ) / competitors.length,
+        )
+      : 0;
 
-  const avgCompetitorReferringDomains = competitors.length > 0
-    ? Math.round(competitors.reduce((sum, c) => sum + (c.seo_metrics?.referring_main_domains || 0), 0) / competitors.length)
-    : 0;
-
-
+  const avgCompetitorReferringDomains =
+    competitors.length > 0
+      ? Math.round(
+          competitors.reduce(
+            (sum, c) => sum + (c.seo_metrics?.referring_main_domains || 0),
+            0,
+          ) / competitors.length,
+        )
+      : 0;
 
   const gapAnalysis = project.gap_analysis || {};
 
-  // const backlinksNeeded = gapAnalysis.keyword_estimates 
+  // const backlinksNeeded = gapAnalysis.keyword_estimates
   //   ? gapAnalysis.keyword_estimates.reduce((max: number, k: any) => Math.max(max, k.backlinks_needed_estimate || 0), 0)
   //   : 0;
-  const backlinksNeeded = avgCompetitorBacklinks - (project.backlinksCount || 0);
+  const backlinksNeeded =
+    avgCompetitorBacklinks - (project.backlinksCount || 0);
 
   const DANeeded = avgCompetitorDA - (project.domain_authority || 0);
   let project_referring_domains = 0;
@@ -337,9 +432,14 @@ export default function ProjectDetailsClient({
     const rows = landingPages.map((lp) => {
       const backlinkInfo = parseBacklinkInfo((lp as any).backlink_info);
       const backlinks = Number(backlinkInfo?.backlinks ?? 0) || 0;
-      const backlinks_spam_score = Number(backlinkInfo?.backlinks_spam_score ?? 0) || 0;
+      const backlinks_spam_score =
+        Number(backlinkInfo?.backlinks_spam_score ?? 0) || 0;
       const referring_domains =
-        Number(backlinkInfo?.referring_domains ?? backlinkInfo?.referring_main_domains ?? 0) || 0;
+        Number(
+          backlinkInfo?.referring_domains ??
+            backlinkInfo?.referring_main_domains ??
+            0,
+        ) || 0;
       const url = normalizeUrl(lp.url || backlinkInfo?.url);
 
       return {
@@ -354,7 +454,9 @@ export default function ProjectDetailsClient({
 
     const query = landingPageSearch.trim().toLowerCase();
     const filtered = query
-      ? rows.filter((r) => `${r.name ?? ""} ${r.url}`.toLowerCase().includes(query))
+      ? rows.filter((r) =>
+          `${r.name ?? ""} ${r.url}`.toLowerCase().includes(query),
+        )
       : rows;
 
     const sorted = [...filtered].sort((a, b) => {
@@ -368,30 +470,36 @@ export default function ProjectDetailsClient({
   }, [landingPages, landingPageSearch, landingPageSort]);
 
   const selectedPlanLandingPages = useMemo(() => {
-    return landingPageRows.filter((r) => selectedPlanLandingPageIds.includes(r.id));
+    return landingPageRows.filter((r) =>
+      selectedPlanLandingPageIds.includes(r.id),
+    );
   }, [landingPageRows, selectedPlanLandingPageIds]);
 
   const fetchPublishers = async () => {
     setLoadingPublishers(true);
     try {
-      const isCustomFilter = pubFilters.niche || pubFilters.language || pubFilters.country;
-      
-      const categoryCode = pubFilters.niche && !isNaN(Number(pubFilters.niche)) 
-        ? Number(pubFilters.niche) 
-        : undefined;
-      const locationCode = pubFilters.country && COUNTRY_MAPPING[pubFilters.country] 
-        ? COUNTRY_MAPPING[pubFilters.country] 
-        : undefined;
-      const languageCode = pubFilters.language && LANGUAGE_MAPPING[pubFilters.language] 
-        ? LANGUAGE_MAPPING[pubFilters.language] 
-        : undefined;
+      const isCustomFilter =
+        pubFilters.niche || pubFilters.language || pubFilters.country;
 
-      const pubs = await getPublishers({ 
-        fetchAllFromDB: !isCustomFilter, 
+      const categoryCode =
+        pubFilters.niche && !isNaN(Number(pubFilters.niche))
+          ? Number(pubFilters.niche)
+          : undefined;
+      const locationCode =
+        pubFilters.country && COUNTRY_MAPPING[pubFilters.country]
+          ? COUNTRY_MAPPING[pubFilters.country]
+          : undefined;
+      const languageCode =
+        pubFilters.language && LANGUAGE_MAPPING[pubFilters.language]
+          ? LANGUAGE_MAPPING[pubFilters.language]
+          : undefined;
+
+      const pubs = await getPublishers({
+        fetchAllFromDB: !isCustomFilter,
         topN: 200,
         ...(categoryCode && { category_code: categoryCode }),
         ...(locationCode && { location_code: locationCode }),
-        ...(languageCode && { language_code: languageCode })
+        ...(languageCode && { language_code: languageCode }),
       });
       setPublishersList(pubs);
     } catch (error) {
@@ -401,11 +509,33 @@ export default function ProjectDetailsClient({
     }
   };
 
+  const fetchFreelance = async () => {
+    setLoadingFreelancePublishers(true);
+    try {
+      const pubs = await getFreelancePublishers();
+      setFreelancePublishersList(pubs);
+    } catch (error) {
+      console.error("Error fetching freelance publishers:", error);
+    } finally {
+      setLoadingFreelancePublishers(false);
+    }
+  };
+
   useEffect(() => {
     if (planStep === 2) {
-      fetchPublishers();
+      if (publisherTab === "companies") {
+        fetchPublishers();
+      } else {
+        fetchFreelance();
+      }
     }
-  }, [planStep, pubFilters.niche, pubFilters.language, pubFilters.country]);
+  }, [
+    planStep,
+    publisherTab,
+    pubFilters.niche,
+    pubFilters.language,
+    pubFilters.country,
+  ]);
 
   const handleGeneratePlan = async () => {
     try {
@@ -416,19 +546,67 @@ export default function ProjectDetailsClient({
       formData.append("months", planMonths);
       formData.append("project_id", project.id);
       formData.append("domain", project.domain);
-      formData.append('DA', project.domain_authority || 0);
+      formData.append("DA", project.domain_authority || 0);
       formData.append("backlinks", project.backlinksCount || 0);
-      formData.append("referring_domains", project_referring_domains.toString());
-      formData.append("competitors_average_backlinks", avgCompetitorBacklinks.toString());
+      formData.append(
+        "referring_domains",
+        project_referring_domains.toString(),
+      );
+      formData.append(
+        "competitors_average_backlinks",
+        avgCompetitorBacklinks.toString(),
+      );
       formData.append("competitors_average_DA", avgCompetitorDA.toString());
-      formData.append("competitors_average_referring_domains", avgCompetitorReferringDomains.toString());
+      formData.append(
+        "competitors_average_referring_domains",
+        avgCompetitorReferringDomains.toString(),
+      );
       formData.append("client_prompt", clientPrompt);
-      if (selectedPublisherPrice !== null) {
-        formData.append("post_price", selectedPublisherPrice.toString());
-      }
-      if (selectedPublisher) {
-        // formData.append("publisher", );
-        formData.append("publisher", selectedPublisher);
+      if (publisherTab === "companies") {
+        if (selectedPublisherPrice !== null) {
+          formData.append("post_price", selectedPublisherPrice.toString());
+        }
+        if (selectedPublisher) {
+          formData.append("publisher", JSON.stringify(selectedPublisher));
+        }
+      } else if (publisherTab === "freelancer") {
+        if (selectedFreelancers.length > 0) {
+          // Send selected freelancers and their selected packages
+          const freelancersWithPackages = selectedFreelancers.map((f) => ({
+            ...f,
+            selected_package: selectedPackages[f.id] || null,
+          }));
+          formData.append(
+            "publishers",
+            JSON.stringify(freelancersWithPackages),
+          );
+
+          // Optionally calculate an average or min price to send as post_price if needed by the plan generator
+          const prices = freelancersWithPackages
+            .map((f) => {
+              if (
+                f.selected_package &&
+                typeof f.selected_package.price === "number"
+              )
+                return f.selected_package.price;
+              if (
+                f.selected_package &&
+                typeof f.selected_package.price === "string"
+              ) {
+                const num = parseFloat(
+                  f.selected_package.price.replace(/[^0-9.]/g, ""),
+                );
+                return isNaN(num) ? f.starting_price : num;
+              }
+              return f.starting_price;
+            })
+            .filter((p) => p !== null && p !== undefined);
+
+          if (prices.length > 0) {
+            const avgPrice = prices.reduce((a, b) => a + b, 0) / prices.length;
+            formData.append("post_price", avgPrice.toString());
+          }
+        }
       }
 
       const landingPagesData = selectedPlanLandingPages.map((lp) => ({
@@ -464,25 +642,98 @@ export default function ProjectDetailsClient({
   };
 
   // Publisher filtering and pagination
+  const currentPublishersList =
+    publisherTab === "companies" ? publishersList : freelancePublishersList;
+  const currentLoadingPublishers =
+    publisherTab === "companies"
+      ? loadingPublishers
+      : loadingFreelancePublishers;
+
   const filteredPublishers = useMemo(() => {
+    if (publisherTab === "freelancer") {
+      return freelancePublishersList.filter((pub) => {
+        if (
+          freelanceFilters.searchTerm &&
+          !pub.seller_name
+            ?.toLowerCase()
+            .includes(freelanceFilters.searchTerm.toLowerCase()) &&
+          !pub.profile_url
+            ?.toLowerCase()
+            .includes(freelanceFilters.searchTerm.toLowerCase())
+        )
+          return false;
+        if (
+          freelanceFilters.minRating &&
+          (pub.star_rating || 0) < Number(freelanceFilters.minRating)
+        )
+          return false;
+        if (
+          freelanceFilters.minReviews &&
+          (pub.total_reviews || 0) < Number(freelanceFilters.minReviews)
+        )
+          return false;
+        if (
+          freelanceFilters.minPrice &&
+          (pub.starting_price || 0) < Number(freelanceFilters.minPrice)
+        )
+          return false;
+        if (
+          freelanceFilters.maxPrice &&
+          (pub.starting_price || 0) > Number(freelanceFilters.maxPrice)
+        )
+          return false;
+        return true;
+      });
+    }
+
     return publishersList.filter((pub) => {
-      if (pubSearchTerm && !pub.domain.toLowerCase().includes(pubSearchTerm.toLowerCase())) return false;
-      if (pubFilters.minDA && (pub.rank || 0) < Number(pubFilters.minDA)) return false;
-      if (pubFilters.maxDA && (pub.rank || 0) > Number(pubFilters.maxDA)) return false;
-      if (pubFilters.minPrice && (pub.post_price || 0) < Number(pubFilters.minPrice)) return false;
-      if (pubFilters.maxPrice && (pub.post_price || 0) > Number(pubFilters.maxPrice)) return false;
-      if (pubFilters.maxSpamScore && (pub.spam_score || 0) > Number(pubFilters.maxSpamScore)) return false;
+      if (
+        pubSearchTerm &&
+        !pub.domain.toLowerCase().includes(pubSearchTerm.toLowerCase())
+      )
+        return false;
+      if (pubFilters.minDA && (pub.rank || 0) < Number(pubFilters.minDA))
+        return false;
+      if (pubFilters.maxDA && (pub.rank || 0) > Number(pubFilters.maxDA))
+        return false;
+      if (
+        pubFilters.minPrice &&
+        (pub.post_price || 0) < Number(pubFilters.minPrice)
+      )
+        return false;
+      if (
+        pubFilters.maxPrice &&
+        (pub.post_price || 0) > Number(pubFilters.maxPrice)
+      )
+        return false;
+      if (
+        pubFilters.maxSpamScore &&
+        (pub.spam_score || 0) > Number(pubFilters.maxSpamScore)
+      )
+        return false;
       return true;
     });
-  }, [publishersList, pubSearchTerm, pubFilters]);
+  }, [
+    publisherTab,
+    publishersList,
+    freelancePublishersList,
+    pubSearchTerm,
+    pubFilters,
+    freelanceFilters,
+  ]);
 
   const pubTotalItems = filteredPublishers.length;
   const pubTotalPages = Math.ceil(pubTotalItems / pubPageSize);
   const pubStartIndex = (pubCurrentPage - 1) * pubPageSize;
   const pubEndIndex = Math.min(pubStartIndex + pubPageSize, pubTotalItems);
-  const paginatedPublishers = filteredPublishers.slice(pubStartIndex, pubEndIndex);
+  const paginatedPublishers = filteredPublishers.slice(
+    pubStartIndex,
+    pubEndIndex,
+  );
 
-  const toggleLandingPageSort = (key: "backlinks" | "backlinks_spam_score" | "referring_domains") => {
+  const toggleLandingPageSort = (
+    key: "backlinks" | "backlinks_spam_score" | "referring_domains",
+  ) => {
     setLandingPageSort((prev) => {
       if (prev.key !== key) return { key, dir: "asc" };
       return { key, dir: prev.dir === "asc" ? "desc" : "asc" };
@@ -509,7 +760,10 @@ export default function ProjectDetailsClient({
   const handleRefreshKeywords = async () => {
     try {
       setRefreshingKeywords(true);
-      const result = await getDomainKeywords(project?.domain, { language_code: project?.language_code, location_code: project?.location_code });
+      const result = await getDomainKeywords(project?.domain, {
+        language_code: project?.language_code,
+        location_code: project?.location_code,
+      });
       console.log(result);
 
       if (result?.error && result?.error !== "No keywords found") {
@@ -545,7 +799,10 @@ export default function ProjectDetailsClient({
       // Construct full URL logic
       let url = newLandingPageUrl.trim();
       // Remove protocol and www from project domain for cleaner comparison/construction
-      const cleanProjectDomain = project.domain.replace(/^https?:\/\//, '').replace(/^www\./, '').replace(/\/$/, '');
+      const cleanProjectDomain = project.domain
+        .replace(/^https?:\/\//, "")
+        .replace(/^www\./, "")
+        .replace(/\/$/, "");
 
       if (url.startsWith("/")) {
         // Handle absolute path from root: /path -> https://domain.com/path
@@ -565,7 +822,7 @@ export default function ProjectDetailsClient({
         project.id,
         url,
         newLandingPageName,
-        newLandingPageBudget ? parseFloat(newLandingPageBudget) : 0
+        newLandingPageBudget ? parseFloat(newLandingPageBudget) : 0,
       );
 
       if (result.error) {
@@ -586,7 +843,9 @@ export default function ProjectDetailsClient({
         analyzeLandingPage(result.data.id).then((analysisResult) => {
           if (analysisResult.success && analysisResult.data) {
             setLandingPages((prev) =>
-              prev.map(p => p.id === result.data.id ? analysisResult.data : p)
+              prev.map((p) =>
+                p.id === result.data.id ? analysisResult.data : p,
+              ),
             );
             toast.success("SEO analysis completed");
           }
@@ -610,13 +869,20 @@ export default function ProjectDetailsClient({
       }
 
       if (result.data) {
-        setCompetitors(result.data.sort((a: any, b: any) => b.domain_authority - a.domain_authority));
-
+        setCompetitors(
+          result.data.sort(
+            (a: any, b: any) => b.domain_authority - a.domain_authority,
+          ),
+        );
       }
       toast.success("Competitors updated");
     } catch (error) {
       console.error("Error refreshing competitors:", error);
-      toast.error(error instanceof Error ? error.message : "Failed to refresh competitors");
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : "Failed to refresh competitors",
+      );
     } finally {
       setSaving(false);
     }
@@ -645,11 +911,13 @@ export default function ProjectDetailsClient({
   };
 
   if (competitors.length > 0) {
-    project_referring_domains = competitors.find((c) => c.domain === project.domain)?.seo_metrics?.referring_domains || 0;
+    project_referring_domains =
+      competitors.find((c) => c.domain === project.domain)?.seo_metrics
+        ?.referring_domains || 0;
   }
 
-  console.log("Landing pages", landingPages,paginatedPublishers);
-  
+  console.log("Landing pages", landingPages, paginatedPublishers);
+
   return (
     <div className="space-y-6">
       <div className="flex items-center gap-4">
@@ -707,19 +975,20 @@ export default function ProjectDetailsClient({
             <div className="text-2xl font-bold">{project.domainAuthority}</div>
             <div className="text-xs text-muted-foreground flex items-center">
               <TrendingUp
-                className={`h-3 w-3 mr-1 ${Number(
-                  calculateImprovement(
-                    project.domainAuthority,
-                    project.initialDomainAuthority
-                  )
-                ) > 0
-                  ? "text-green-500"
-                  : "text-red-500"
-                  }`}
+                className={`h-3 w-3 mr-1 ${
+                  Number(
+                    calculateImprovement(
+                      project.domainAuthority,
+                      project.initialDomainAuthority,
+                    ),
+                  ) > 0
+                    ? "text-green-500"
+                    : "text-red-500"
+                }`}
               />
               {calculateImprovement(
                 project.domainAuthority,
-                project.initialDomainAuthority
+                project.initialDomainAuthority,
               )}
               % from initial
             </div>
@@ -755,7 +1024,8 @@ export default function ProjectDetailsClient({
               </div>
               <div className="text-2xl font-bold flex items-center">
                 <Globe2 className="h-5 w-5 text-muted-foreground mr-1" />
-                {competitors.find((c) => c.domain === project.domain)?.seo_metrics?.referring_domains || 0}
+                {competitors.find((c) => c.domain === project.domain)
+                  ?.seo_metrics?.referring_domains || 0}
               </div>
               <div className="text-xs text-muted-foreground">
                 Unique domains
@@ -782,9 +1052,12 @@ export default function ProjectDetailsClient({
       </div>
 
       {/* Tabs for History, Backlinks, and Landing Pages */}
-      <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
+      <Tabs
+        value={activeTab}
+        onValueChange={setActiveTab}
+        className="space-y-4"
+      >
         <div className="flex justify-between items-center">
-
           <TabsList>
             <TabsTrigger value="overview">Overview</TabsTrigger>
             <TabsTrigger value="landing-pages">Landing Pages</TabsTrigger>
@@ -793,12 +1066,13 @@ export default function ProjectDetailsClient({
             <TabsTrigger value="competitors">Competitors</TabsTrigger>
             <TabsTrigger value="da-history">DA History</TabsTrigger>
           </TabsList>
-          <div className="ml-10">{/* Generate Plan Action */}
+          <div className="ml-10">
+            {/* Generate Plan Action */}
             {activeTab === "landing-pages" && (
-              <Button 
-                size="lg" 
-                variant="default" 
-                onClick={() => setIsPlanDialogOpen(true)} 
+              <Button
+                size="lg"
+                variant="default"
+                onClick={() => setIsPlanDialogOpen(true)}
                 className="gap-2"
                 disabled={selectedPlanLandingPageIds.length === 0}
               >
@@ -821,9 +1095,15 @@ export default function ProjectDetailsClient({
                       <ChartColumnIncreasing className="h-5 w-5 text-green-500" />
                       SEO Health
                     </CardTitle>
-                    <CardDescription>Critical on-page issues detected</CardDescription>
+                    <CardDescription>
+                      Critical on-page issues detected
+                    </CardDescription>
                   </div>
-                  <Button variant="ghost" size="sm" onClick={() => setIsMetaDetailsDialogOpen(true)}>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setIsMetaDetailsDialogOpen(true)}
+                  >
                     <Eye className="h-4 w-4 mr-2" />
                     View Details
                   </Button>
@@ -832,8 +1112,13 @@ export default function ProjectDetailsClient({
                   <div className="space-y-2">
                     {Object.keys(seoErrors).length > 0 ? (
                       Object.keys(seoErrors).map((key: string) => (
-                        <div key={key} className="flex justify-between items-center text-sm border-b pb-2 last:border-0">
-                          <span className="capitalize">{key.replace(/_/g, ' ')}</span>
+                        <div
+                          key={key}
+                          className="flex justify-between items-center text-sm border-b pb-2 last:border-0"
+                        >
+                          <span className="capitalize">
+                            {key.replace(/_/g, " ")}
+                          </span>
                           {/* <Badge variant="destructive">Failed</Badge> */}
                           <OctagonAlert className="h-4 w-4 text-red-500" />
                         </div>
@@ -855,47 +1140,73 @@ export default function ProjectDetailsClient({
                     <TrendingDown className="h-5 w-5 text-blue-500" />
                     Competitor Gap
                   </CardTitle>
-                  <CardDescription>Comparison against top competitors</CardDescription>
+                  <CardDescription>
+                    Comparison against top competitors
+                  </CardDescription>
                 </CardHeader>
                 <CardContent>
                   <div className="space-y-4">
                     <div className="flex justify-between items-center">
                       <div className="text-sm">
                         <p className="font-medium">Avg. Competitor Backlinks</p>
-                        <p className="text-xs text-muted-foreground">Referring domains count</p>
+                        <p className="text-xs text-muted-foreground">
+                          Referring domains count
+                        </p>
                       </div>
-                      <span className="text-xl font-bold">{avgCompetitorBacklinks}</span>
+                      <span className="text-xl font-bold">
+                        {avgCompetitorBacklinks}
+                      </span>
                     </div>
                     <div className="flex justify-between items-center">
                       <div className="text-sm">
                         <p className="font-medium">Avg. Competitor DA</p>
-                        <p className="text-xs text-muted-foreground">Domain Authority</p>
+                        <p className="text-xs text-muted-foreground">
+                          Domain Authority
+                        </p>
                       </div>
-                      <span className="text-xl font-bold">{avgCompetitorDA}</span>
+                      <span className="text-xl font-bold">
+                        {avgCompetitorDA}
+                      </span>
                     </div>
                     <div className="flex justify-between items-center">
                       <div className="text-sm">
-                        <p className="font-medium">Avg. Competitor backlinks referring domains</p>
-                        <p className="text-xs text-muted-foreground">Referring domains count</p>
+                        <p className="font-medium">
+                          Avg. Competitor backlinks referring domains
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          Referring domains count
+                        </p>
                       </div>
-                      <span className="text-xl font-bold">{avgCompetitorReferringDomains}</span>
+                      <span className="text-xl font-bold">
+                        {avgCompetitorReferringDomains}
+                      </span>
                     </div>
                     <div className="pt-2 border-t">
                       <div className="flex justify-between items-center text-primary">
-                        <div className="text-sm font-medium">Backlinks Needed to Win</div>
-                        <span className="text-xl font-bold">{backlinksNeeded}</span>
+                        <div className="text-sm font-medium">
+                          Backlinks Needed to Win
+                        </div>
+                        <span className="text-xl font-bold">
+                          {backlinksNeeded}
+                        </span>
                       </div>
                       <p className="text-xs text-muted-foreground mt-1">
-                        Estimated referring domains needed to outrank competitors on shared keywords.
+                        Estimated referring domains needed to outrank
+                        competitors on shared keywords.
                       </p>
                     </div>
                     <div className="pt-2">
                       <div className="flex justify-between items-center text-primary">
-                        <div className="text-sm font-medium">DA target to Win</div>
-                        <span className="text-xl font-bold">{avgCompetitorDA + 1}</span>
+                        <div className="text-sm font-medium">
+                          DA target to Win
+                        </div>
+                        <span className="text-xl font-bold">
+                          {avgCompetitorDA + 1}
+                        </span>
                       </div>
                       <p className="text-xs text-muted-foreground mt-1">
-                        Estimated Domain Authority needed to outrank competitors on shared keywords.
+                        Estimated Domain Authority needed to outrank competitors
+                        on shared keywords.
                       </p>
                     </div>
                   </div>
@@ -907,7 +1218,9 @@ export default function ProjectDetailsClient({
             <Card>
               <CardHeader>
                 <CardTitle>Top Ranked Keywords</CardTitle>
-                <CardDescription>Keywords where your domain appears in search results</CardDescription>
+                <CardDescription>
+                  Keywords where your domain appears in search results
+                </CardDescription>
               </CardHeader>
               <CardContent>
                 {keywords.length > 0 ? (
@@ -917,22 +1230,54 @@ export default function ProjectDetailsClient({
                         <TableHead>Keyword</TableHead>
                         <TableHead>Rank</TableHead>
                         <TableHead>Search Volume</TableHead>
-                        <TableHead className="text-right">Keyword difficulty</TableHead>
+                        <TableHead className="text-right">
+                          Keyword difficulty
+                        </TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
                       {keywords.slice(0, 5).map((kw: any, i: number) => (
                         <TableRow key={i}>
-                          <TableCell className="font-medium">{kw?.item?.keyword_data?.keyword || kw.keyword || '-'}</TableCell>
-                          <TableCell>
-                            <Badge variant={kw?.item?.keyword_data?.avg_backlinks_info?.rank <= 3 ? "default" : kw?.item?.keyword_data?.avg_backlinks_info?.rank <= 10 ? "default" : "secondary"}>
-                              #{Math.round(kw?.item?.keyword_data?.avg_backlinks_info?.rank) || kw.rank || '-'}</Badge>
+                          <TableCell className="font-medium">
+                            {kw?.item?.keyword_data?.keyword ||
+                              kw.keyword ||
+                              "-"}
                           </TableCell>
-                          <TableCell>{kw?.keyword_data?.search_volume?.toLocaleString() || kw.search_volume?.toLocaleString() || '-'}</TableCell>
+                          <TableCell>
+                            <Badge
+                              variant={
+                                kw?.item?.keyword_data?.avg_backlinks_info
+                                  ?.rank <= 3
+                                  ? "default"
+                                  : kw?.item?.keyword_data?.avg_backlinks_info
+                                        ?.rank <= 10
+                                    ? "default"
+                                    : "secondary"
+                              }
+                            >
+                              #
+                              {Math.round(
+                                kw?.item?.keyword_data?.avg_backlinks_info
+                                  ?.rank,
+                              ) ||
+                                kw.rank ||
+                                "-"}
+                            </Badge>
+                          </TableCell>
+                          <TableCell>
+                            {kw?.keyword_data?.search_volume?.toLocaleString() ||
+                              kw.search_volume?.toLocaleString() ||
+                              "-"}
+                          </TableCell>
                           <TableCell className="text-right">
-                            {typeof kw?.item?.keyword_data?.keyword_properties?.keyword_difficulty === 'number' || typeof kw?.item?.keyword_data?.keyword_properties?.keyword_difficulty === 'string'
-                              ? kw?.item?.keyword_data?.keyword_properties?.keyword_difficulty.toLocaleString() || kw?.item?.keyword_data?.keyword_properties?.keyword_difficulty?.toLocaleString() || '-'
-                              : '-'}
+                            {typeof kw?.item?.keyword_data?.keyword_properties
+                              ?.keyword_difficulty === "number" ||
+                            typeof kw?.item?.keyword_data?.keyword_properties
+                              ?.keyword_difficulty === "string"
+                              ? kw?.item?.keyword_data?.keyword_properties?.keyword_difficulty.toLocaleString() ||
+                                kw?.item?.keyword_data?.keyword_properties?.keyword_difficulty?.toLocaleString() ||
+                                "-"
+                              : "-"}
                           </TableCell>
                         </TableRow>
                       ))}
@@ -954,7 +1299,6 @@ export default function ProjectDetailsClient({
                       )}
                     </Button>
                   </div>
-
                 )}
               </CardContent>
             </Card>
@@ -971,7 +1315,10 @@ export default function ProjectDetailsClient({
                   Manage the pages you want to build backlinks for
                 </CardDescription>
               </div>
-              <Button onClick={() => setIsLandingPageDialogOpen(true)} size="sm">
+              <Button
+                onClick={() => setIsLandingPageDialogOpen(true)}
+                size="sm"
+              >
                 <Plus className="h-4 w-4 mr-2" />
                 Add Page
               </Button>
@@ -982,11 +1329,17 @@ export default function ProjectDetailsClient({
                   <TableHeader>
                     <TableRow>
                       <TableHead className="w-[40px]">
-                        <Checkbox 
-                          checked={landingPages.length > 0 && selectedPlanLandingPageIds.length === landingPages.length}
+                        <Checkbox
+                          checked={
+                            landingPages.length > 0 &&
+                            selectedPlanLandingPageIds.length ===
+                              landingPages.length
+                          }
                           onCheckedChange={(checked) => {
                             if (checked) {
-                              setSelectedPlanLandingPageIds(landingPages.map(p => p.id));
+                              setSelectedPlanLandingPageIds(
+                                landingPages.map((p) => p.id),
+                              );
                             } else {
                               setSelectedPlanLandingPageIds([]);
                             }
@@ -1002,69 +1355,85 @@ export default function ProjectDetailsClient({
                   </TableHeader>
                   <TableBody>
                     {landingPages.map((page) => {
-                      const isSelected = selectedPlanLandingPageIds.includes(page.id);
+                      const isSelected = selectedPlanLandingPageIds.includes(
+                        page.id,
+                      );
                       return (
-                      <TableRow key={page.id} className={isSelected ? "bg-muted/50" : ""}>
-                        <TableCell>
-                          <Checkbox 
-                            checked={isSelected}
-                            onCheckedChange={(checked) => {
-                              setSelectedPlanLandingPageIds(prev => 
-                                checked ? [...prev, page.id] : prev.filter(id => id !== page.id)
-                              );
-                            }}
-                          />
-                        </TableCell>
-                        <TableCell className="font-medium">
-                          {page.name || "Untitled Page"}
-                        </TableCell>
-                        <TableCell>
-                          <a
-                            href={page.url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="flex items-center hover:underline hover:text-primary max-w-[200px] truncate"
-                            title={page.url}
-                          >
-                            <ExternalLink className="h-3 w-3 mr-2 text-muted-foreground flex-shrink-0" />
-                            {page.url}
-                          </a>
-                        </TableCell>
-                        <TableCell>
-                          ${page.budget?.toFixed(2) || "0.00"}
-                        </TableCell>
-                        <TableCell>
-                          {page.seo_score ? (
-                            <Badge variant={page.seo_score >= 80 ? "default" : page.seo_score >= 50 ? "destructive" : "secondary"}>
-                              {page.seo_score}/100
-                            </Badge>
-                          ) : (
-                            <span className="text-muted-foreground text-xs">Pending</span>
-                          )}
-                        </TableCell>
-                        <TableCell className="text-right">
-                          <div className="flex justify-end gap-2">
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              asChild
+                        <TableRow
+                          key={page.id}
+                          className={isSelected ? "bg-muted/50" : ""}
+                        >
+                          <TableCell>
+                            <Checkbox
+                              checked={isSelected}
+                              onCheckedChange={(checked) => {
+                                setSelectedPlanLandingPageIds((prev) =>
+                                  checked
+                                    ? [...prev, page.id]
+                                    : prev.filter((id) => id !== page.id),
+                                );
+                              }}
+                            />
+                          </TableCell>
+                          <TableCell className="font-medium">
+                            {page.name || "Untitled Page"}
+                          </TableCell>
+                          <TableCell>
+                            <a
+                              href={page.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="flex items-center hover:underline hover:text-primary max-w-[200px] truncate"
+                              title={page.url}
                             >
-                              <Link href={`/client/projects/${project.id}/landing-pages/${page.id}`}>
-                                View Details
-                              </Link>
-                            </Button>
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              onClick={() => handleDeleteLandingPage(page.id)}
-                              className="text-destructive hover:text-destructive/90 hover:bg-destructive/10"
-                            >
-                              <Trash2 className="h-4 w-4" />
-                            </Button>
-                          </div>
-                        </TableCell>
-                      </TableRow>
-                    )})}
+                              <ExternalLink className="h-3 w-3 mr-2 text-muted-foreground flex-shrink-0" />
+                              {page.url}
+                            </a>
+                          </TableCell>
+                          <TableCell>
+                            ${page.budget?.toFixed(2) || "0.00"}
+                          </TableCell>
+                          <TableCell>
+                            {page.seo_score ? (
+                              <Badge
+                                variant={
+                                  page.seo_score >= 80
+                                    ? "default"
+                                    : page.seo_score >= 50
+                                      ? "destructive"
+                                      : "secondary"
+                                }
+                              >
+                                {page.seo_score}/100
+                              </Badge>
+                            ) : (
+                              <span className="text-muted-foreground text-xs">
+                                Pending
+                              </span>
+                            )}
+                          </TableCell>
+                          <TableCell className="text-right">
+                            <div className="flex justify-end gap-2">
+                              <Button variant="outline" size="sm" asChild>
+                                <Link
+                                  href={`/client/projects/${project.id}/landing-pages/${page.id}`}
+                                >
+                                  View Details
+                                </Link>
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                onClick={() => handleDeleteLandingPage(page.id)}
+                                className="text-destructive hover:text-destructive/90 hover:bg-destructive/10"
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </Button>
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
                   </TableBody>
                 </Table>
               ) : (
@@ -1098,7 +1467,12 @@ export default function ProjectDetailsClient({
                   Track performance of top 30 competitors
                 </CardDescription>
               </div>
-              <Button onClick={handleRefreshCompetitors} size="sm" variant="outline" disabled={saving}>
+              <Button
+                onClick={handleRefreshCompetitors}
+                size="sm"
+                variant="outline"
+                disabled={saving}
+              >
                 {saving ? "Refreshing..." : "Refresh Competitors"}
               </Button>
             </CardHeader>
@@ -1126,13 +1500,35 @@ export default function ProjectDetailsClient({
                             {comp.domain}
                           </div>
                         </TableCell>
-                        <TableCell>{comp.seo_metrics?.main_domain_rank || 0}</TableCell>
-                        <TableCell>{comp.seo_metrics?.backlinks || 0}</TableCell>
-                        <TableCell>{comp.seo_metrics?.backlinks_spam_score || 0}/10</TableCell>
-                        <TableCell>{comp.seo_metrics?.referring_domains || 0}</TableCell>
-                        <TableCell>{comp.full_domain_metrics?.paid?.etv?.toLocaleString() || "0"}, {comp.seo_metrics?.paid?.estimated_paid_traffic_cost?.toLocaleString() || "0"}</TableCell>
-                        <TableCell>{comp.full_domain_metrics?.organic?.etv?.toLocaleString() || "0"}, {comp.full_domain_metrics?.organic?.estimated_paid_traffic_cost?.toLocaleString() || "0"}</TableCell>
-                        <TableCell>{comp.avg_traffic.toLocaleString()}</TableCell>
+                        <TableCell>
+                          {comp.seo_metrics?.main_domain_rank || 0}
+                        </TableCell>
+                        <TableCell>
+                          {comp.seo_metrics?.backlinks || 0}
+                        </TableCell>
+                        <TableCell>
+                          {comp.seo_metrics?.backlinks_spam_score || 0}/10
+                        </TableCell>
+                        <TableCell>
+                          {comp.seo_metrics?.referring_domains || 0}
+                        </TableCell>
+                        <TableCell>
+                          {comp.full_domain_metrics?.paid?.etv?.toLocaleString() ||
+                            "0"}
+                          ,{" "}
+                          {comp.seo_metrics?.paid?.estimated_paid_traffic_cost?.toLocaleString() ||
+                            "0"}
+                        </TableCell>
+                        <TableCell>
+                          {comp.full_domain_metrics?.organic?.etv?.toLocaleString() ||
+                            "0"}
+                          ,{" "}
+                          {comp.full_domain_metrics?.organic?.estimated_paid_traffic_cost?.toLocaleString() ||
+                            "0"}
+                        </TableCell>
+                        <TableCell>
+                          {comp.avg_traffic.toLocaleString()}
+                        </TableCell>
                       </TableRow>
                     ))}
                   </TableBody>
@@ -1161,7 +1557,8 @@ export default function ProjectDetailsClient({
                   <span className="font-medium">Avg. DA:</span> {avgDA}
                 </Badge>
                 <Badge variant="outline" className="flex items-center gap-1">
-                  <span className="font-medium">doFollow:</span> {doFollowPercentage}%
+                  <span className="font-medium">doFollow:</span>{" "}
+                  {doFollowPercentage}%
                 </Badge>
               </div>
               <Table>
@@ -1176,103 +1573,94 @@ export default function ProjectDetailsClient({
                       Date Added
                     </TableHead>
                     <TableHead>Status & Order</TableHead>
-                    <TableHead className="text-right">
-                      DA
-                    </TableHead>
+                    <TableHead className="text-right">DA</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {backlinks.map(
-                    (backlink) => (
-                      <TableRow key={backlink.id}>
-                        <TableCell>
-                          <div className="font-medium">
-                            <Link
-                              href={`/client/publishers/${backlink.publisherId}`}
-                              className="hover:text-primary hover:underline flex items-center gap-1"
-                            >
-                              {backlink.publisherName}
-                              <Store className="h-3 w-3 ml-1 text-muted-foreground" />
-                            </Link>
-                          </div>
-                          <div className="text-xs text-muted-foreground flex items-center">
-                            <a
-                              href={backlink.publisherUrl}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="flex items-center hover:text-primary truncate max-w-[120px] md:max-w-none"
-                            >
-                              {new URL(backlink.publisherUrl).hostname}
-                              <ExternalLinkIcon className="h-3 w-3 ml-1" />
-                            </a>
-                          </div>
-                        </TableCell>
-                        <TableCell>
-                          <div className="font-medium truncate max-w-[100px] md:max-w-[200px]">
-                            {backlink.anchorText}
-                          </div>
-                          <div className="text-xs text-muted-foreground">
-                            {backlink.doFollow ? (
-                              <span className="flex items-center text-green-600">
-                                <CheckCircle className="h-3 w-3 mr-1" />{" "}
-                                doFollow
-                              </span>
-                            ) : (
-                              <span className="flex items-center text-amber-600">
-                                <XCircle className="h-3 w-3 mr-1" />{" "}
-                                noFollow
-                              </span>
-                            )}
-                          </div>
-                        </TableCell>
-                        <TableCell className="hidden md:table-cell">
+                  {backlinks.map((backlink) => (
+                    <TableRow key={backlink.id}>
+                      <TableCell>
+                        <div className="font-medium">
+                          <Link
+                            href={`/client/publishers/${backlink.publisherId}`}
+                            className="hover:text-primary hover:underline flex items-center gap-1"
+                          >
+                            {backlink.publisherName}
+                            <Store className="h-3 w-3 ml-1 text-muted-foreground" />
+                          </Link>
+                        </div>
+                        <div className="text-xs text-muted-foreground flex items-center">
                           <a
-                            href={backlink.targetUrl}
+                            href={backlink.publisherUrl}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="text-sm hover:text-primary truncate block max-w-[200px]"
+                            className="flex items-center hover:text-primary truncate max-w-[120px] md:max-w-none"
                           >
-                            {backlink.targetUrl.replace(
-                              /^https?:\/\//,
-                              "",
-                            )}
+                            {new URL(backlink.publisherUrl).hostname}
+                            <ExternalLinkIcon className="h-3 w-3 ml-1" />
                           </a>
-                        </TableCell>
-                        <TableCell className="hidden md:table-cell">
-                          <div className="flex items-center text-sm">
-                            <Calendar className="h-3 w-3 mr-1 text-muted-foreground" />
-                            {backlink.dateAdded}
-                          </div>
-                        </TableCell>
-                        <TableCell>
-                          <div className="flex flex-col gap-1">
-                            <Badge
-                              variant={
-                                backlink.status === "Active"
-                                  ? "default"
-                                  : backlink.status === "Pending"
-                                    ? "secondary"
-                                    : "destructive"
-                              }
-                              className="text-xs"
-                            >
-                              {backlink.status}
-                            </Badge>
-                            <Link
-                              href={`/client/orders/${backlink.orderId}`}
-                              className="text-xs text-muted-foreground hover:text-primary flex items-center gap-1"
-                            >
-                              <FileText className="h-3 w-3" />
-                              View Order
-                            </Link>
-                          </div>
-                        </TableCell>
-                        <TableCell className="text-right font-medium">
-                          {backlink.domainAuthority}
-                        </TableCell>
-                      </TableRow>
-                    ),
-                  )}
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        <div className="font-medium truncate max-w-[100px] md:max-w-[200px]">
+                          {backlink.anchorText}
+                        </div>
+                        <div className="text-xs text-muted-foreground">
+                          {backlink.doFollow ? (
+                            <span className="flex items-center text-green-600">
+                              <CheckCircle className="h-3 w-3 mr-1" /> doFollow
+                            </span>
+                          ) : (
+                            <span className="flex items-center text-amber-600">
+                              <XCircle className="h-3 w-3 mr-1" /> noFollow
+                            </span>
+                          )}
+                        </div>
+                      </TableCell>
+                      <TableCell className="hidden md:table-cell">
+                        <a
+                          href={backlink.targetUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-sm hover:text-primary truncate block max-w-[200px]"
+                        >
+                          {backlink.targetUrl.replace(/^https?:\/\//, "")}
+                        </a>
+                      </TableCell>
+                      <TableCell className="hidden md:table-cell">
+                        <div className="flex items-center text-sm">
+                          <Calendar className="h-3 w-3 mr-1 text-muted-foreground" />
+                          {backlink.dateAdded}
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        <div className="flex flex-col gap-1">
+                          <Badge
+                            variant={
+                              backlink.status === "Active"
+                                ? "default"
+                                : backlink.status === "Pending"
+                                  ? "secondary"
+                                  : "destructive"
+                            }
+                            className="text-xs"
+                          >
+                            {backlink.status}
+                          </Badge>
+                          <Link
+                            href={`/client/orders/${backlink.orderId}`}
+                            className="text-xs text-muted-foreground hover:text-primary flex items-center gap-1"
+                          >
+                            <FileText className="h-3 w-3" />
+                            View Order
+                          </Link>
+                        </div>
+                      </TableCell>
+                      <TableCell className="text-right font-medium">
+                        {backlink.domainAuthority}
+                      </TableCell>
+                    </TableRow>
+                  ))}
                 </TableBody>
               </Table>
             </CardContent>
@@ -1318,7 +1706,10 @@ export default function ProjectDetailsClient({
       </Tabs>
 
       {/* Landing Page Dialog */}
-      <Dialog open={isLandingPageDialogOpen} onOpenChange={setIsLandingPageDialogOpen}>
+      <Dialog
+        open={isLandingPageDialogOpen}
+        onOpenChange={setIsLandingPageDialogOpen}
+      >
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Add Landing Page</DialogTitle>
@@ -1366,7 +1757,10 @@ export default function ProjectDetailsClient({
             </div>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setIsLandingPageDialogOpen(false)}>
+            <Button
+              variant="outline"
+              onClick={() => setIsLandingPageDialogOpen(false)}
+            >
               Cancel
             </Button>
             <Button onClick={handleAddLandingPage} disabled={saving}>
@@ -1388,7 +1782,7 @@ export default function ProjectDetailsClient({
             setSelectedPublisherPrice(null);
             setSelectedPublisherDomain(null);
             setSelectedPublisher(null);
-            
+
             // Initialize selection if empty
             /*
             setSelectedPlanLandingPageIds((prev) => {
@@ -1425,15 +1819,23 @@ export default function ProjectDetailsClient({
 
           {/* Steps Indicator */}
           <div className="flex items-center justify-center space-x-4 mb-4 mt-2">
-            <div className={`flex flex-col items-center ${planStep >= 1 ? 'text-primary' : 'text-muted-foreground'}`}>
-              <div className={`w-8 h-8 rounded-full flex items-center justify-center border-2 ${planStep >= 1 ? 'border-primary bg-primary text-primary-foreground' : 'border-muted-foreground'}`}>
+            <div
+              className={`flex flex-col items-center ${planStep >= 1 ? "text-primary" : "text-muted-foreground"}`}
+            >
+              <div
+                className={`w-8 h-8 rounded-full flex items-center justify-center border-2 ${planStep >= 1 ? "border-primary bg-primary text-primary-foreground" : "border-muted-foreground"}`}
+              >
                 1
               </div>
               <span className="text-xs mt-1 font-medium">Requirements</span>
             </div>
             <div className="w-16 h-[2px] bg-muted-foreground/30"></div>
-            <div className={`flex flex-col items-center ${planStep >= 2 ? 'text-primary' : 'text-muted-foreground'}`}>
-              <div className={`w-8 h-8 rounded-full flex items-center justify-center border-2 ${planStep >= 2 ? 'border-primary bg-primary text-primary-foreground' : 'border-muted-foreground'}`}>
+            <div
+              className={`flex flex-col items-center ${planStep >= 2 ? "text-primary" : "text-muted-foreground"}`}
+            >
+              <div
+                className={`w-8 h-8 rounded-full flex items-center justify-center border-2 ${planStep >= 2 ? "border-primary bg-primary text-primary-foreground" : "border-muted-foreground"}`}
+              >
                 2
               </div>
               <span className="text-xs mt-1 font-medium">Select Publisher</span>
@@ -1459,7 +1861,9 @@ export default function ProjectDetailsClient({
                     </p>
                   </div>
                   <div className="grid gap-2">
-                    <Label htmlFor="plan-months">Campaign Duration (Months)</Label>
+                    <Label htmlFor="plan-months">
+                      Campaign Duration (Months)
+                    </Label>
                     <Input
                       id="plan-months"
                       type="number"
@@ -1469,7 +1873,8 @@ export default function ProjectDetailsClient({
                       onChange={(e) => setPlanMonths(e.target.value)}
                     />
                     <p className="text-xs text-muted-foreground">
-                      Distributes budget and link building strategy across months.
+                      Distributes budget and link building strategy across
+                      months.
                     </p>
                   </div>
                   <div className="grid gap-2 sm:col-span-2">
@@ -1481,7 +1886,8 @@ export default function ProjectDetailsClient({
                       className="min-h-[100px]"
                     />
                     <p className="text-xs text-muted-foreground">
-                      Describe your SEO needs for the AI to generate a tailored plan.
+                      Describe your SEO needs for the AI to generate a tailored
+                      plan.
                     </p>
                   </div>
                 </div>
@@ -1490,137 +1896,328 @@ export default function ProjectDetailsClient({
 
             {planStep === 2 && (
               <div className="grid gap-4">
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
-                  <div className="col-span-2 md:col-span-1">
-                    <Label className="text-xs">Search</Label>
-                    <Input
-                      placeholder="Domain..."
-                      value={pubSearchTerm}
-                      onChange={(e) => {
-                        setPubSearchTerm(e.target.value);
-                        setPubCurrentPage(1);
-                      }}
-                      className="h-8 text-xs"
-                    />
-                  </div>
-                  <div className="col-span-2 md:col-span-1">
-                    <Label className="text-xs">Niche</Label>
-                    <div className="h-8">
-                      <NicheSelector 
-                        categories={categories}
-                        value={pubFilters.niche}
-                        onChange={(val) => { 
-                          setPubFilters({ ...pubFilters, niche: val }); 
-                          setPubCurrentPage(1); 
+                <Tabs
+                  value={publisherTab}
+                  onValueChange={(val) => {
+                    setPublisherTab(val as "freelancer" | "companies");
+                    setPubCurrentPage(1);
+                    setSelectedPublisherDomain(null);
+                    setSelectedPublisherPrice(null);
+                    setSelectedPublisher(null);
+                    setSelectedFreelancerIds([]);
+                    setSelectedFreelancers([]);
+                  }}
+                  className="w-full"
+                >
+                  <TabsList className="grid w-full grid-cols-2 mb-4">
+                    <TabsTrigger value="freelancer">Freelancer</TabsTrigger>
+                    <TabsTrigger value="companies">
+                      Companies/Agencies
+                    </TabsTrigger>
+                  </TabsList>
+
+                  {/* Both tabs share the same filters and table layout for now, but use different data sources based on publisherTab */}
+                  <TabsContent value="freelancer" className="mt-0">
+                    {/* Empty content here because we share the UI below, just wrapped Tabs around it */}
+                  </TabsContent>
+                  <TabsContent value="companies" className="mt-0">
+                    {/* Empty content here */}
+                  </TabsContent>
+                </Tabs>
+
+                {publisherTab === "companies" && (
+                  <>
+                    <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
+                      <div className="col-span-2 md:col-span-1">
+                        <Label className="text-xs">Search</Label>
+                        <Input
+                          placeholder="Domain..."
+                          value={pubSearchTerm}
+                          onChange={(e) => {
+                            setPubSearchTerm(e.target.value);
+                            setPubCurrentPage(1);
+                          }}
+                          className="h-8 text-xs"
+                        />
+                      </div>
+                      <div className="col-span-2 md:col-span-1">
+                        <Label className="text-xs">Niche</Label>
+                        <div className="h-8">
+                          <NicheSelector
+                            categories={categories}
+                            value={pubFilters.niche}
+                            onChange={(val) => {
+                              setPubFilters({ ...pubFilters, niche: val });
+                              setPubCurrentPage(1);
+                            }}
+                          />
+                        </div>
+                      </div>
+                      <div>
+                        <Label className="text-xs">Language</Label>
+                        <select
+                          className="w-full rounded-md border border-input bg-background px-3 py-1 text-xs h-8"
+                          value={pubFilters.language}
+                          onChange={(e) => {
+                            setPubFilters({
+                              ...pubFilters,
+                              language: e.target.value,
+                            });
+                            setPubCurrentPage(1);
+                          }}
+                        >
+                          <option value="">All Languages</option>
+                          {Object.keys(LANGUAGE_MAPPING).map((l) => (
+                            <option key={l} value={l}>
+                              {l}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <div>
+                        <Label className="text-xs">Country</Label>
+                        <select
+                          className="w-full rounded-md border border-input bg-background px-3 py-1 text-xs h-8"
+                          value={pubFilters.country}
+                          onChange={(e) => {
+                            setPubFilters({
+                              ...pubFilters,
+                              country: e.target.value,
+                            });
+                            setPubCurrentPage(1);
+                          }}
+                        >
+                          <option value="">All Countries</option>
+                          {Object.keys(COUNTRY_MAPPING).map((c) => (
+                            <option key={c} value={c}>
+                              {c}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
+                      <div className="flex gap-1">
+                        <div className="flex-1">
+                          <Label className="text-xs">Min DA</Label>
+                          <Input
+                            type="number"
+                            placeholder="30"
+                            value={pubFilters.minDA}
+                            onChange={(e) => {
+                              setPubFilters({
+                                ...pubFilters,
+                                minDA: e.target.value,
+                              });
+                              setPubCurrentPage(1);
+                            }}
+                            className="h-8 text-xs"
+                          />
+                        </div>
+                        <div className="flex-1">
+                          <Label className="text-xs">Max DA</Label>
+                          <Input
+                            type="number"
+                            placeholder="60"
+                            value={pubFilters.maxDA}
+                            onChange={(e) => {
+                              setPubFilters({
+                                ...pubFilters,
+                                maxDA: e.target.value,
+                              });
+                              setPubCurrentPage(1);
+                            }}
+                            className="h-8 text-xs"
+                          />
+                        </div>
+                      </div>
+                      <div className="flex gap-1">
+                        <div className="flex-1">
+                          <Label className="text-xs">Min Price</Label>
+                          <Input
+                            type="number"
+                            placeholder="20"
+                            value={pubFilters.minPrice}
+                            onChange={(e) => {
+                              setPubFilters({
+                                ...pubFilters,
+                                minPrice: e.target.value,
+                              });
+                              setPubCurrentPage(1);
+                            }}
+                            className="h-8 text-xs"
+                          />
+                        </div>
+                        <div className="flex-1">
+                          <Label className="text-xs">Max Price</Label>
+                          <Input
+                            type="number"
+                            placeholder="100"
+                            value={pubFilters.maxPrice}
+                            onChange={(e) => {
+                              setPubFilters({
+                                ...pubFilters,
+                                maxPrice: e.target.value,
+                              });
+                              setPubCurrentPage(1);
+                            }}
+                            className="h-8 text-xs"
+                          />
+                        </div>
+                      </div>
+                      <div>
+                        <Label className="text-xs">Max Spam %</Label>
+                        <Input
+                          type="number"
+                          placeholder="3"
+                          value={pubFilters.maxSpamScore}
+                          onChange={(e) => {
+                            setPubFilters({
+                              ...pubFilters,
+                              maxSpamScore: e.target.value,
+                            });
+                            setPubCurrentPage(1);
+                          }}
+                          className="h-8 text-xs"
+                        />
+                      </div>
+                      <div className="flex items-end">
+                        <Button
+                          variant="outline"
+                          className="h-8 text-xs w-full"
+                          onClick={() => {
+                            setPubFilters({
+                              minDA: "",
+                              maxDA: "",
+                              minPrice: "",
+                              maxPrice: "",
+                              maxSpamScore: "",
+                              niche: "",
+                              language: "",
+                              country: "",
+                            });
+                            setPubSearchTerm("");
+                            setPubCurrentPage(1);
+                          }}
+                        >
+                          Reset
+                        </Button>
+                      </div>
+                    </div>
+                  </>
+                )}
+
+                {publisherTab === "freelancer" && (
+                  <div className="grid grid-cols-2 md:grid-cols-5 gap-2">
+                    <div className="col-span-2 md:col-span-1">
+                      <Label className="text-xs">Search Name/URL</Label>
+                      <Input
+                        placeholder="Search..."
+                        value={freelanceFilters.searchTerm}
+                        onChange={(e) => {
+                          setFreelanceFilters({
+                            ...freelanceFilters,
+                            searchTerm: e.target.value,
+                          });
+                          setPubCurrentPage(1);
                         }}
-                      />
-                    </div>
-                  </div>
-                  <div>
-                    <Label className="text-xs">Language</Label>
-                    <select
-                      className="w-full rounded-md border border-input bg-background px-3 py-1 text-xs h-8"
-                      value={pubFilters.language}
-                      onChange={(e) => { setPubFilters({ ...pubFilters, language: e.target.value }); setPubCurrentPage(1); }}
-                    >
-                      <option value="">All Languages</option>
-                      {Object.keys(LANGUAGE_MAPPING).map(l => <option key={l} value={l}>{l}</option>)}
-                    </select>
-                  </div>
-                  <div>
-                    <Label className="text-xs">Country</Label>
-                    <select
-                      className="w-full rounded-md border border-input bg-background px-3 py-1 text-xs h-8"
-                      value={pubFilters.country}
-                      onChange={(e) => { setPubFilters({ ...pubFilters, country: e.target.value }); setPubCurrentPage(1); }}
-                    >
-                      <option value="">All Countries</option>
-                      {Object.keys(COUNTRY_MAPPING).map(c => <option key={c} value={c}>{c}</option>)}
-                    </select>
-                  </div>
-                </div>
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
-                  <div className="flex gap-1">
-                    <div className="flex-1">
-                      <Label className="text-xs">Min DA</Label>
-                      <Input
-                        type="number"
-                        placeholder="30"
-                        value={pubFilters.minDA}
-                        onChange={(e) => { setPubFilters({ ...pubFilters, minDA: e.target.value }); setPubCurrentPage(1); }}
                         className="h-8 text-xs"
                       />
                     </div>
-                    <div className="flex-1">
-                      <Label className="text-xs">Max DA</Label>
+                    <div>
+                      <Label className="text-xs">Min Rating</Label>
                       <Input
                         type="number"
-                        placeholder="60"
-                        value={pubFilters.maxDA}
-                        onChange={(e) => { setPubFilters({ ...pubFilters, maxDA: e.target.value }); setPubCurrentPage(1); }}
+                        placeholder="4.0"
+                        step="0.1"
+                        value={freelanceFilters.minRating}
+                        onChange={(e) => {
+                          setFreelanceFilters({
+                            ...freelanceFilters,
+                            minRating: e.target.value,
+                          });
+                          setPubCurrentPage(1);
+                        }}
                         className="h-8 text-xs"
                       />
                     </div>
-                  </div>
-                  <div className="flex gap-1">
-                    <div className="flex-1">
-                      <Label className="text-xs">Min Price</Label>
+                    <div>
+                      <Label className="text-xs">Min Reviews</Label>
                       <Input
                         type="number"
-                        placeholder="20"
-                        value={pubFilters.minPrice}
-                        onChange={(e) => { setPubFilters({ ...pubFilters, minPrice: e.target.value }); setPubCurrentPage(1); }}
+                        placeholder="10"
+                        value={freelanceFilters.minReviews}
+                        onChange={(e) => {
+                          setFreelanceFilters({
+                            ...freelanceFilters,
+                            minReviews: e.target.value,
+                          });
+                          setPubCurrentPage(1);
+                        }}
                         className="h-8 text-xs"
                       />
                     </div>
-                    <div className="flex-1">
+                    <div>
                       <Label className="text-xs">Max Price</Label>
                       <Input
                         type="number"
-                        placeholder="100"
-                        value={pubFilters.maxPrice}
-                        onChange={(e) => { setPubFilters({ ...pubFilters, maxPrice: e.target.value }); setPubCurrentPage(1); }}
+                        placeholder="50"
+                        value={freelanceFilters.maxPrice}
+                        onChange={(e) => {
+                          setFreelanceFilters({
+                            ...freelanceFilters,
+                            maxPrice: e.target.value,
+                          });
+                          setPubCurrentPage(1);
+                        }}
                         className="h-8 text-xs"
                       />
                     </div>
+                    <div className="flex items-end">
+                      <Button
+                        variant="outline"
+                        className="h-8 text-xs w-full"
+                        onClick={() => {
+                          setFreelanceFilters({
+                            minRating: "",
+                            minReviews: "",
+                            minPrice: "",
+                            maxPrice: "",
+                            searchTerm: "",
+                          });
+                          setPubCurrentPage(1);
+                        }}
+                      >
+                        Reset
+                      </Button>
+                    </div>
                   </div>
-                  <div>
-                    <Label className="text-xs">Max Spam %</Label>
-                    <Input
-                      type="number"
-                      placeholder="3"
-                      value={pubFilters.maxSpamScore}
-                      onChange={(e) => { setPubFilters({ ...pubFilters, maxSpamScore: e.target.value }); setPubCurrentPage(1); }}
-                      className="h-8 text-xs"
-                    />
-                  </div>
-                  <div className="flex items-end">
-                    <Button 
-                      variant="outline" 
-                      className="h-8 text-xs w-full"
-                      onClick={() => {
-                        setPubFilters({ minDA: "", maxDA: "", minPrice: "", maxPrice: "", maxSpamScore: "", niche: "", language: "", country: "" });
-                        setPubSearchTerm("");
-                        setPubCurrentPage(1);
-                      }}
-                    >
-                      Reset
-                    </Button>
-                  </div>
-                </div>
+                )}
 
                 <div className="rounded-md border h-[300px] overflow-hidden flex flex-col mt-4">
-                  <div className="grid grid-cols-6 bg-muted p-2 text-xs font-medium border-b shrink-0">
-                    <div className="col-span-2">Domain</div>
-                    <div>DA</div>
-                    <div>Spam</div>
-                    <div className="text-right">Price</div>
-                    <div className="text-right">Action</div>
-                  </div>
+                  {publisherTab === "companies" ? (
+                    <div className="grid grid-cols-6 bg-muted p-2 text-xs font-medium border-b shrink-0">
+                      <div className="col-span-2">Domain</div>
+                      <div>DA</div>
+                      <div>Spam</div>
+                      <div className="text-right">Price</div>
+                      <div className="text-right">Action</div>
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-6 bg-muted p-2 text-xs font-medium border-b shrink-0">
+                      <div className="col-span-2">Name</div>
+                      <div className="col-span-1">Rating</div>
+                      <div className="col-span-1">Reviews</div>
+                      <div className="text-right">Starting Price</div>
+                      <div className="text-right">Action</div>
+                    </div>
+                  )}
+
                   <div className="overflow-y-auto flex-1 p-0">
-                    {loadingPublishers ? (
+                    {currentLoadingPublishers ? (
                       <div className="flex h-full items-center justify-center text-muted-foreground">
-                        <Loader2 className="h-5 w-5 animate-spin mr-2" /> Loading...
+                        <Loader2 className="h-5 w-5 animate-spin mr-2" />{" "}
+                        Loading...
                       </div>
                     ) : paginatedPublishers.length === 0 ? (
                       <div className="flex h-full items-center justify-center text-sm text-muted-foreground">
@@ -1628,26 +2225,127 @@ export default function ProjectDetailsClient({
                       </div>
                     ) : (
                       paginatedPublishers.map((pub) => {
-                        const isSelected = selectedPublisherDomain === pub.domain;
+                        const isSelected =
+                          publisherTab === "freelancer"
+                            ? selectedFreelancerIds.includes(pub.id)
+                            : selectedPublisherDomain === pub.domain;
+
+                        if (publisherTab === "freelancer") {
+                          return (
+                            <div
+                              key={pub.id || pub.domain}
+                              className={`grid grid-cols-6 p-2 text-sm border-b last:border-0 items-center transition-colors ${isSelected ? "bg-primary/10" : "hover:bg-muted/50"}`}
+                            >
+                              <div
+                                className="col-span-2 font-medium truncate pr-2 flex flex-col"
+                                title={pub.seller_name}
+                              >
+                                <span>{pub.seller_name}</span>
+                                {pub.profile_url && (
+                                  <a
+                                    href={pub.profile_url}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="text-xs text-muted-foreground hover:underline truncate"
+                                    onClick={(e) => e.stopPropagation()}
+                                  >
+                                    {pub.profile_url}
+                                  </a>
+                                )}
+                              </div>
+                              <div className="col-span-1 flex items-center gap-1">
+                                {pub.star_rating}{" "}
+                                <span className="text-yellow-500 text-xs">
+                                  ★
+                                </span>
+                              </div>
+                              <div className="col-span-1">
+                                {pub.total_reviews}
+                              </div>
+                              <div className="text-right font-medium text-green-600">
+                                {pub.starting_price !== null &&
+                                pub.starting_price !== undefined
+                                  ? `${pub.starting_price} USD`
+                                  : "N/A"}
+                              </div>
+                              <div className="text-right flex items-center justify-end gap-2">
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  className="h-7 text-xs"
+                                  onClick={() => setViewingFreelancer(pub)}
+                                >
+                                  View
+                                </Button>
+                                <Button
+                                  size="sm"
+                                  variant={isSelected ? "default" : "outline"}
+                                  className="h-7 text-xs"
+                                  onClick={() => {
+                                    if (isSelected) {
+                                      setSelectedFreelancerIds((prev) =>
+                                        prev.filter((id) => id !== pub.id),
+                                      );
+                                      setSelectedFreelancers((prev) =>
+                                        prev.filter((f) => f.id !== pub.id),
+                                      );
+                                      // Optional: also remove their package selection
+                                      const newPkgs = { ...selectedPackages };
+                                      delete newPkgs[pub.id];
+                                      setSelectedPackages(newPkgs);
+                                    } else {
+                                      setSelectedFreelancerIds((prev) => [
+                                        ...prev,
+                                        pub.id,
+                                      ]);
+                                      setSelectedFreelancers((prev) => [
+                                        ...prev,
+                                        pub,
+                                      ]);
+                                    }
+                                  }}
+                                  disabled={
+                                    pub.post_price === null ||
+                                    pub.post_price === undefined
+                                  }
+                                >
+                                  {isSelected ? "Selected" : "Select"}
+                                </Button>
+                              </div>
+                            </div>
+                          );
+                        }
+
                         return (
-                          <div 
-                            key={pub.domain} 
-                            className={`grid grid-cols-6 p-2 text-sm border-b last:border-0 items-center transition-colors ${isSelected ? 'bg-primary/10' : 'hover:bg-muted/50'}`}
+                          <div
+                            key={pub.domain}
+                            className={`grid grid-cols-6 p-2 text-sm border-b last:border-0 items-center transition-colors ${isSelected ? "bg-primary/10" : "hover:bg-muted/50"}`}
                           >
-                            <div className="col-span-2 font-medium truncate pr-2" title={pub.domain}>
+                            <div
+                              className="col-span-2 font-medium truncate pr-2"
+                              title={pub.domain}
+                            >
                               {pub.domain}
                             </div>
                             <div>{pub?.rank || "N/A"}</div>
                             <div>
-                              <span className={`px-1.5 py-0.5 rounded text-xs ${
-                                (pub.spam_score || 0) <= 30 ? "bg-green-100 text-green-800" :
-                                (pub.spam_score || 0) <= 60 ? "bg-orange-100 text-orange-800" : "bg-red-100 text-red-800"
-                              }`}>
+                              <span
+                                className={`px-1.5 py-0.5 rounded text-xs ${
+                                  (pub.spam_score || 0) <= 30
+                                    ? "bg-green-100 text-green-800"
+                                    : (pub.spam_score || 0) <= 60
+                                      ? "bg-orange-100 text-orange-800"
+                                      : "bg-red-100 text-red-800"
+                                }`}
+                              >
                                 {pub.spam_score || 0}%
                               </span>
                             </div>
                             <div className="text-right font-medium">
-                              {pub.post_price !== null && pub.post_price !== undefined ? `${pub.post_price} €` : "N/A"}
+                              {pub.post_price !== null &&
+                              pub.post_price !== undefined
+                                ? `${pub.post_price} €`
+                                : "N/A"}
                             </div>
                             <div className="text-right">
                               <Button
@@ -1658,13 +2356,17 @@ export default function ProjectDetailsClient({
                                   if (isSelected) {
                                     setSelectedPublisherPrice(null);
                                     setSelectedPublisherDomain(null);
+                                    setSelectedPublisher(null);
                                   } else {
                                     setSelectedPublisherPrice(pub.post_price);
                                     setSelectedPublisherDomain(pub.domain);
                                     setSelectedPublisher(pub);
                                   }
                                 }}
-                                disabled={pub.post_price === null || pub.post_price === undefined}
+                                disabled={
+                                  pub.post_price === null ||
+                                  pub.post_price === undefined
+                                }
                               >
                                 {isSelected ? "Selected" : "Select"}
                               </Button>
@@ -1694,25 +2396,26 @@ export default function ProjectDetailsClient({
                       <option value={500}>500</option>
                     </select>
                     <span className="text-xs text-muted-foreground">
-                      Showing {pubTotalItems > 0 ? pubStartIndex + 1 : 0}-{pubEndIndex} of {pubTotalItems}
+                      Showing {pubTotalItems > 0 ? pubStartIndex + 1 : 0}-
+                      {pubEndIndex} of {pubTotalItems}
                     </span>
                   </div>
                   <div className="flex gap-1">
-                    <Button 
-                      variant="outline" 
-                      size="sm" 
-                      className="h-7 px-2 text-xs" 
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="h-7 px-2 text-xs"
                       disabled={pubCurrentPage === 1}
-                      onClick={() => setPubCurrentPage(p => p - 1)}
+                      onClick={() => setPubCurrentPage((p) => p - 1)}
                     >
                       Prev
                     </Button>
-                    <Button 
-                      variant="outline" 
-                      size="sm" 
-                      className="h-7 px-2 text-xs" 
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="h-7 px-2 text-xs"
                       disabled={pubCurrentPage >= pubTotalPages}
-                      onClick={() => setPubCurrentPage(p => p + 1)}
+                      onClick={() => setPubCurrentPage((p) => p + 1)}
                     >
                       Next
                     </Button>
@@ -1721,9 +2424,12 @@ export default function ProjectDetailsClient({
               </div>
             )}
           </div>
-          
+
           <DialogFooter className="mt-4 border-t pt-4">
-            <Button variant="outline" onClick={() => setIsPlanDialogOpen(false)}>
+            <Button
+              variant="outline"
+              onClick={() => setIsPlanDialogOpen(false)}
+            >
               Cancel
             </Button>
             {planStep === 1 ? (
@@ -1735,9 +2441,15 @@ export default function ProjectDetailsClient({
                 <Button variant="outline" onClick={() => setPlanStep(1)}>
                   Back
                 </Button>
-                <Button 
-                    onClick={handleGeneratePlan} 
-                    disabled={generatingPlan || selectedPublisherPrice === null}
+                <Button
+                  onClick={handleGeneratePlan}
+                  disabled={
+                    generatingPlan ||
+                    (publisherTab === "companies" &&
+                      selectedPublisherPrice === null) ||
+                    (publisherTab === "freelancer" &&
+                      selectedFreelancers.length === 0)
+                  }
                 >
                   {generatingPlan ? (
                     <>
@@ -1754,8 +2466,115 @@ export default function ProjectDetailsClient({
         </DialogContent>
       </Dialog>
 
+      {/* Freelancer Package View Dialog */}
+      <Dialog
+        open={!!viewingFreelancer}
+        onOpenChange={(open) => {
+          if (!open) setViewingFreelancer(null);
+        }}
+      >
+        <DialogContent className="sm:max-w-[600px] max-h-[80vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>
+              Packages for {viewingFreelancer?.seller_name}
+            </DialogTitle>
+            <DialogDescription>
+              Select a package for your backlink plan.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="grid gap-4 py-4">
+            {viewingFreelancer?.pricing_tiers &&
+            viewingFreelancer?.pricing_tiers?.length > 0 ? (
+              viewingFreelancer.pricing_tiers.map((pkg: any, idx: number) => {
+                const isSelected =
+                  selectedPackages[viewingFreelancer.id]?.name === pkg.name;
+                return (
+                  <Card
+                    key={idx}
+                    className={`border ${isSelected ? "border-primary" : ""}`}
+                  >
+                    <CardHeader className="pb-2">
+                      <div className="flex justify-between items-start">
+                        <div>
+                          <CardTitle className="text-lg">{pkg.name}</CardTitle>
+                          <CardDescription className="font-semibold text-green-600 mt-1">
+                            {pkg.price}
+                          </CardDescription>
+                        </div>
+                        <Button
+                          variant={isSelected ? "default" : "outline"}
+                          size="sm"
+                          onClick={() => {
+                            if (isSelected) {
+                              // Deselect
+                              const newPkgs = { ...selectedPackages };
+                              delete newPkgs[viewingFreelancer.id];
+                              setSelectedPackages(newPkgs);
+                            } else {
+                              // Select
+                              setSelectedPackages({
+                                ...selectedPackages,
+                                [viewingFreelancer.id]: pkg,
+                              });
+                              // Also make sure the freelancer is selected
+                              if (
+                                !selectedFreelancerIds.includes(
+                                  viewingFreelancer.id,
+                                )
+                              ) {
+                                setSelectedFreelancerIds((prev) => [
+                                  ...prev,
+                                  viewingFreelancer.id,
+                                ]);
+                                setSelectedFreelancers((prev) => [
+                                  ...prev,
+                                  viewingFreelancer,
+                                ]);
+                              }
+                            }
+                          }}
+                        >
+                          {isSelected ? "Selected" : "Select"}
+                        </Button>
+                      </div>
+                    </CardHeader>
+                    <CardContent>
+                      <p className="text-sm text-muted-foreground mb-4">
+                        {pkg.description}
+                      </p>
+                      {pkg.features && pkg.features.length > 0 && (
+                        <ul className="text-xs space-y-1">
+                          {pkg.features.map((feature: string, fIdx: number) => (
+                            <li key={fIdx} className="flex items-center gap-2">
+                              <CheckCircle className="h-3 w-3 text-primary" />
+                              <span>{feature}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </CardContent>
+                  </Card>
+                );
+              })
+            ) : (
+              <div className="text-center text-muted-foreground py-8">
+                No packages available for this freelancer.
+              </div>
+            )}
+          </div>
+
+          <DialogFooter>
+            <Button onClick={() => setViewingFreelancer(null)}>Done</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
       {/* Meta Info Details Dialog */}
-      <Dialog open={isMetaDetailsDialogOpen} onOpenChange={setIsMetaDetailsDialogOpen}>
+      <Dialog
+        open={isMetaDetailsDialogOpen}
+        onOpenChange={setIsMetaDetailsDialogOpen}
+      >
         <DialogContent className="max-w-3xl max-h-[80vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>SEO Meta Details</DialogTitle>
@@ -1769,42 +2588,90 @@ export default function ProjectDetailsClient({
               <div className="space-y-6">
                 {/* Key SEO Fields Group */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {['title', 'meta_title', 'description', 'canonical', 'favicon'].map(key => (
+                  {[
+                    "title",
+                    "meta_title",
+                    "description",
+                    "canonical",
+                    "favicon",
+                  ].map((key) => (
                     <div key={key} className="border p-3 rounded-md">
-                      <h4 className="font-semibold capitalize mb-1 text-sm text-muted-foreground">{key.replace(/_/g, ' ')}</h4>
-                      <p className="text-sm break-words">{metaInfo[key] ? String(metaInfo[key]) : <span className="text-red-500 italic">Missing</span>}</p>
+                      <h4 className="font-semibold capitalize mb-1 text-sm text-muted-foreground">
+                        {key.replace(/_/g, " ")}
+                      </h4>
+                      <p className="text-sm break-words">
+                        {metaInfo[key] ? (
+                          String(metaInfo[key])
+                        ) : (
+                          <span className="text-red-500 italic">Missing</span>
+                        )}
+                      </p>
                     </div>
                   ))}
                 </div>
 
                 {/* Keywords */}
                 <div className="border p-3 rounded-md">
-                  <h4 className="font-semibold capitalize mb-1 text-sm text-muted-foreground">Meta Keywords</h4>
-                  <p className="text-sm break-words">{metaInfo.meta_keywords || <span className="text-red-500 italic">Missing</span>}</p>
+                  <h4 className="font-semibold capitalize mb-1 text-sm text-muted-foreground">
+                    Meta Keywords
+                  </h4>
+                  <p className="text-sm break-words">
+                    {metaInfo.meta_keywords || (
+                      <span className="text-red-500 italic">Missing</span>
+                    )}
+                  </p>
                 </div>
 
                 {/* H-Tags */}
                 <div className="border p-3 rounded-md">
-                  <h4 className="font-semibold capitalize mb-1 text-sm text-muted-foreground">Heading Tags (htags)</h4>
+                  <h4 className="font-semibold capitalize mb-1 text-sm text-muted-foreground">
+                    Heading Tags (htags)
+                  </h4>
                   {metaInfo.htags ? (
                     <pre className="text-xs overflow-auto bg-muted p-2 rounded max-h-40">
                       {JSON.stringify(metaInfo.htags, null, 2)}
                     </pre>
                   ) : (
-                    <span className="text-sm text-red-500 italic">Missing / Null</span>
+                    <span className="text-sm text-red-500 italic">
+                      Missing / Null
+                    </span>
                   )}
                 </div>
 
                 {/* Other Technical Details */}
                 <div className="space-y-2">
-                  <h4 className="font-semibold text-sm border-b pb-2">Technical Metrics</h4>
+                  <h4 className="font-semibold text-sm border-b pb-2">
+                    Technical Metrics
+                  </h4>
                   <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
                     {Object.entries(metaInfo)
-                      .filter(([key]) => !['title', 'meta_title', 'description', 'meta_keywords', 'canonical', 'favicon', 'content', 'htags'].includes(key))
+                      .filter(
+                        ([key]) =>
+                          ![
+                            "title",
+                            "meta_title",
+                            "description",
+                            "meta_keywords",
+                            "canonical",
+                            "favicon",
+                            "content",
+                            "htags",
+                          ].includes(key),
+                      )
                       .map(([key, value]) => (
-                        <div key={key} className="text-sm border-b pb-1 last:border-0">
-                          <span className="font-medium text-muted-foreground capitalize block text-xs mb-1">{key.replace(/_/g, ' ')}</span>
-                          <span className="truncate block font-mono" title={String(value)}>{value === null ? 'null' : String(value)}</span>
+                        <div
+                          key={key}
+                          className="text-sm border-b pb-1 last:border-0"
+                        >
+                          <span className="font-medium text-muted-foreground capitalize block text-xs mb-1">
+                            {key.replace(/_/g, " ")}
+                          </span>
+                          <span
+                            className="truncate block font-mono"
+                            title={String(value)}
+                          >
+                            {value === null ? "null" : String(value)}
+                          </span>
                         </div>
                       ))}
                   </div>
@@ -1813,12 +2680,23 @@ export default function ProjectDetailsClient({
                 {/* Content Analysis */}
                 {metaInfo.content && (
                   <div className="space-y-2">
-                    <h4 className="font-semibold text-sm border-b pb-2">Content Analysis</h4>
+                    <h4 className="font-semibold text-sm border-b pb-2">
+                      Content Analysis
+                    </h4>
                     <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
                       {Object.entries(metaInfo.content).map(([key, value]) => (
-                        <div key={key} className="text-sm border-b pb-1 last:border-0">
-                          <span className="font-medium text-muted-foreground capitalize block text-xs mb-1">{key.replace(/_/g, ' ')}</span>
-                          <span className="font-mono">{typeof value === 'number' ? value.toFixed(4) : String(value)}</span>
+                        <div
+                          key={key}
+                          className="text-sm border-b pb-1 last:border-0"
+                        >
+                          <span className="font-medium text-muted-foreground capitalize block text-xs mb-1">
+                            {key.replace(/_/g, " ")}
+                          </span>
+                          <span className="font-mono">
+                            {typeof value === "number"
+                              ? value.toFixed(4)
+                              : String(value)}
+                          </span>
                         </div>
                       ))}
                     </div>
@@ -1834,7 +2712,9 @@ export default function ProjectDetailsClient({
           </div>
 
           <DialogFooter>
-            <Button onClick={() => setIsMetaDetailsDialogOpen(false)}>Close</Button>
+            <Button onClick={() => setIsMetaDetailsDialogOpen(false)}>
+              Close
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
