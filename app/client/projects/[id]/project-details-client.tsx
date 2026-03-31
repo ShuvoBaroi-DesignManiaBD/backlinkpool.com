@@ -40,6 +40,8 @@ import {
   OctagonAlert,
   ArrowUpDown,
   ChevronsUpDown,
+  Clock,
+  CreditCard,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -366,7 +368,7 @@ export default function ProjectDetailsClient({
       : project.keywords || []
     ).filter((k: any) => k.keyword);
 
-  console.log("viewing_freelancer===>",keywords,viewingFreelancer);
+  console.log("viewing_freelancer===>", keywords, viewingFreelancer);
 
   // useEffect removed - competitor fetching moved to server component and actions
 
@@ -537,6 +539,7 @@ export default function ProjectDetailsClient({
     pubFilters.country,
   ]);
 
+  console.log("selected freelancers:",selectedFreelancers);
   const handleGeneratePlan = async () => {
     try {
       setGeneratingPlan(true);
@@ -562,6 +565,7 @@ export default function ProjectDetailsClient({
         avgCompetitorReferringDomains.toString(),
       );
       formData.append("client_prompt", clientPrompt);
+      console.log("Inside selected freelancers:",selectedFreelancers);
       if (publisherTab === "companies") {
         if (selectedPublisherPrice !== null) {
           formData.append("post_price", selectedPublisherPrice.toString());
@@ -571,11 +575,13 @@ export default function ProjectDetailsClient({
         }
       } else if (publisherTab === "freelancer") {
         if (selectedFreelancers.length > 0) {
+          
           // Send selected freelancers and their selected packages
           const freelancersWithPackages = selectedFreelancers.map((f) => ({
             ...f,
             selected_package: selectedPackages[f.id] || null,
           }));
+          console.log("Inside selected freelancers:",selectedFreelancers,freelancersWithPackages);
           formData.append(
             "publishers",
             JSON.stringify(freelancersWithPackages),
@@ -1896,6 +1902,57 @@ export default function ProjectDetailsClient({
 
             {planStep === 2 && (
               <div className="grid gap-4">
+                {/* Budget Display Above Filters */}
+                {(() => {
+                  const currentBudget = Number(planBudget) || 0;
+                  const remainingBudget =
+                    currentBudget -
+                    (publisherTab === "companies" &&
+                    selectedPublisherPrice !== null
+                      ? selectedPublisherPrice
+                      : 0) -
+                    (publisherTab === "freelancer"
+                      ? selectedFreelancers.reduce((total, f) => {
+                          const pkg = selectedPackages[f.id];
+                          if (pkg && pkg.price) {
+                            const p =
+                              typeof pkg.price === "string"
+                                ? parseFloat(pkg.price.replace(/[^0-9.]/g, ""))
+                                : pkg.price;
+                            return total + (isNaN(p) ? 0 : p);
+                          }
+                          return total + (f.starting_price || 0);
+                        }, 0)
+                      : 0);
+
+                  return (
+                    <div className="flex justify-between items-center bg-muted/50 p-4 rounded-lg border mb-2">
+                      <div>
+                        <span className="text-sm text-muted-foreground block mb-1">
+                          Total Budget
+                        </span>
+                        <span className="text-xl font-semibold">
+                          {currentBudget} USD
+                        </span>
+                      </div>
+                      <div className="text-right">
+                        <span className="text-sm text-muted-foreground block mb-1">
+                          Remaining
+                        </span>
+                        <span
+                          className={`text-xl font-semibold ${
+                            remainingBudget >= 0
+                              ? "text-green-600"
+                              : "text-red-600"
+                          }`}
+                        >
+                          {remainingBudget.toFixed(2)} USD
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })()}
+
                 <Tabs
                   value={publisherTab}
                   onValueChange={(val) => {
@@ -2271,45 +2328,11 @@ export default function ProjectDetailsClient({
                               <div className="text-right flex items-center justify-end gap-2">
                                 <Button
                                   size="sm"
-                                  variant="outline"
+                                  variant={isSelected ? "default" : "outline"}
                                   className="h-7 text-xs"
                                   onClick={() => setViewingFreelancer(pub)}
                                 >
-                                  View
-                                </Button>
-                                <Button
-                                  size="sm"
-                                  variant={isSelected ? "default" : "outline"}
-                                  className="h-7 text-xs"
-                                  onClick={() => {
-                                    if (isSelected) {
-                                      setSelectedFreelancerIds((prev) =>
-                                        prev.filter((id) => id !== pub.id),
-                                      );
-                                      setSelectedFreelancers((prev) =>
-                                        prev.filter((f) => f.id !== pub.id),
-                                      );
-                                      // Optional: also remove their package selection
-                                      const newPkgs = { ...selectedPackages };
-                                      delete newPkgs[pub.id];
-                                      setSelectedPackages(newPkgs);
-                                    } else {
-                                      setSelectedFreelancerIds((prev) => [
-                                        ...prev,
-                                        pub.id,
-                                      ]);
-                                      setSelectedFreelancers((prev) => [
-                                        ...prev,
-                                        pub,
-                                      ]);
-                                    }
-                                  }}
-                                  disabled={
-                                    pub.post_price === null ||
-                                    pub.post_price === undefined
-                                  }
-                                >
-                                  {isSelected ? "Selected" : "Select"}
+                                  {isSelected ? "Selected" : "View"}
                                 </Button>
                               </div>
                             </div>
@@ -2351,7 +2374,36 @@ export default function ProjectDetailsClient({
                               <Button
                                 size="sm"
                                 variant={isSelected ? "default" : "outline"}
-                                className="h-7 text-xs"
+                                className={
+                                  !isSelected &&
+                                  (Number(planBudget) || 0) -
+                                    (publisherTab === "freelancer"
+                                      ? selectedFreelancers.reduce(
+                                          (total, f) => {
+                                            const pkg = selectedPackages[f.id];
+                                            if (pkg && pkg.price) {
+                                              const p =
+                                                typeof pkg.price === "string"
+                                                  ? parseFloat(
+                                                      pkg.price.replace(
+                                                        /[^0-9.]/g,
+                                                        "",
+                                                      ),
+                                                    )
+                                                  : pkg.price;
+                                              return total + (isNaN(p) ? 0 : p);
+                                            }
+                                            return (
+                                              total + (f.starting_price || 0)
+                                            );
+                                          },
+                                          0,
+                                        )
+                                      : 0) <
+                                    pub.post_price
+                                    ? "h-7 text-xs opacity-50 cursor-not-allowed"
+                                    : "h-7 text-xs"
+                                }
                                 onClick={() => {
                                   if (isSelected) {
                                     setSelectedPublisherPrice(null);
@@ -2365,10 +2417,73 @@ export default function ProjectDetailsClient({
                                 }}
                                 disabled={
                                   pub.post_price === null ||
-                                  pub.post_price === undefined
+                                  pub.post_price === undefined ||
+                                  (!isSelected &&
+                                    (Number(planBudget) || 0) -
+                                      (publisherTab === "freelancer"
+                                        ? selectedFreelancers.reduce(
+                                            (total, f) => {
+                                              const pkg =
+                                                selectedPackages[f.id];
+                                              if (pkg && pkg.price) {
+                                                const p =
+                                                  typeof pkg.price === "string"
+                                                    ? parseFloat(
+                                                        pkg.price.replace(
+                                                          /[^0-9.]/g,
+                                                          "",
+                                                        ),
+                                                      )
+                                                    : pkg.price;
+                                                return (
+                                                  total + (isNaN(p) ? 0 : p)
+                                                );
+                                              }
+                                              return (
+                                                total + (f.starting_price || 0)
+                                              );
+                                            },
+                                            0,
+                                          )
+                                        : 0) <
+                                      pub.post_price)
                                 }
                               >
-                                {isSelected ? "Selected" : "Select"}
+                                {isSelected
+                                  ? "Selected"
+                                  : !isSelected &&
+                                      (Number(planBudget) || 0) -
+                                        (publisherTab === "freelancer"
+                                          ? selectedFreelancers.reduce(
+                                              (total, f) => {
+                                                const pkg =
+                                                  selectedPackages[f.id];
+                                                if (pkg && pkg.price) {
+                                                  const p =
+                                                    typeof pkg.price ===
+                                                    "string"
+                                                      ? parseFloat(
+                                                          pkg.price.replace(
+                                                            /[^0-9.]/g,
+                                                            "",
+                                                          ),
+                                                        )
+                                                      : pkg.price;
+                                                  return (
+                                                    total + (isNaN(p) ? 0 : p)
+                                                  );
+                                                }
+                                                return (
+                                                  total +
+                                                  (f.starting_price || 0)
+                                                );
+                                              },
+                                              0,
+                                            )
+                                          : 0) <
+                                        pub.post_price
+                                    ? "Over Budget"
+                                    : "Select"}
                               </Button>
                             </div>
                           </div>
@@ -2473,100 +2588,297 @@ export default function ProjectDetailsClient({
           if (!open) setViewingFreelancer(null);
         }}
       >
-        <DialogContent className="sm:max-w-[600px] max-h-[80vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle>
-              Packages for {viewingFreelancer?.seller_name}
-            </DialogTitle>
-            <DialogDescription>
-              Select a package for your backlink plan.
-            </DialogDescription>
-          </DialogHeader>
-
-          <div className="grid gap-4 py-4">
-            {viewingFreelancer?.pricing_tiers &&
-            viewingFreelancer?.pricing_tiers?.length > 0 ? (
-              viewingFreelancer.pricing_tiers.map((pkg: any, idx: number) => {
-                const isSelected =
-                  selectedPackages[viewingFreelancer.id]?.name === pkg.name;
-                return (
-                  <Card
-                    key={idx}
-                    className={`border ${isSelected ? "border-primary" : ""}`}
-                  >
-                    <CardHeader className="pb-2">
-                      <div className="flex justify-between items-start">
-                        <div>
-                          <CardTitle className="text-lg">{pkg.name}</CardTitle>
-                          <CardDescription className="font-semibold text-green-600 mt-1">
-                            {pkg.price}
-                          </CardDescription>
-                        </div>
-                        <Button
-                          variant={isSelected ? "default" : "outline"}
-                          size="sm"
-                          onClick={() => {
-                            if (isSelected) {
-                              // Deselect
-                              const newPkgs = { ...selectedPackages };
-                              delete newPkgs[viewingFreelancer.id];
-                              setSelectedPackages(newPkgs);
-                            } else {
-                              // Select
-                              setSelectedPackages({
-                                ...selectedPackages,
-                                [viewingFreelancer.id]: pkg,
-                              });
-                              // Also make sure the freelancer is selected
-                              if (
-                                !selectedFreelancerIds.includes(
-                                  viewingFreelancer.id,
-                                )
-                              ) {
-                                setSelectedFreelancerIds((prev) => [
-                                  ...prev,
-                                  viewingFreelancer.id,
-                                ]);
-                                setSelectedFreelancers((prev) => [
-                                  ...prev,
-                                  viewingFreelancer,
-                                ]);
-                              }
-                            }
-                          }}
-                        >
-                          {isSelected ? "Selected" : "Select"}
-                        </Button>
-                      </div>
-                    </CardHeader>
-                    <CardContent>
-                      <p className="text-sm text-muted-foreground mb-4">
-                        {pkg.description}
-                      </p>
-                      {pkg.features && pkg.features.length > 0 && (
-                        <ul className="text-xs space-y-1">
-                          {pkg.features.map((feature: string, fIdx: number) => (
-                            <li key={fIdx} className="flex items-center gap-2">
-                              <CheckCircle className="h-3 w-3 text-primary" />
-                              <span>{feature}</span>
-                            </li>
-                          ))}
-                        </ul>
-                      )}
-                    </CardContent>
-                  </Card>
-                );
-              })
-            ) : (
-              <div className="text-center text-muted-foreground py-8">
-                No packages available for this freelancer.
+        <DialogContent className="sm:max-w-[700px] max-h-[85vh] overflow-y-auto p-0">
+          <div className="p-6">
+            <DialogHeader className="mb-2">
+              <div className="flex justify-between items-start">
+                <div>
+                  <DialogTitle className="text-2xl font-semibold text-foreground">
+                    Packages of {viewingFreelancer?.seller_name}
+                  </DialogTitle>
+                  <DialogDescription className="text-muted-foreground mt-1 text-base">
+                    Select a package for your backlink plan.
+                  </DialogDescription>
+                </div>
               </div>
-            )}
-          </div>
+            </DialogHeader>
 
-          <DialogFooter>
-            <Button onClick={() => setViewingFreelancer(null)}>Done</Button>
-          </DialogFooter>
+            {/* Budget Display inside the dialog */}
+            {(() => {
+              const currentBudget = Number(planBudget) || 0;
+              const remainingBudget =
+                currentBudget -
+                (publisherTab === "companies" && selectedPublisherPrice !== null
+                  ? selectedPublisherPrice
+                  : 0) -
+                (publisherTab === "freelancer"
+                  ? selectedFreelancers.reduce((total, f) => {
+                      const pkg = selectedPackages[f.id];
+                      if (pkg && pkg.price) {
+                        const p =
+                          typeof pkg.price === "string"
+                            ? parseFloat(pkg.price.replace(/[^0-9.]/g, ""))
+                            : pkg.price;
+                        return total + (isNaN(p) ? 0 : p);
+                      }
+                      return total + (f.starting_price || 0);
+                    }, 0)
+                  : 0);
+              return (
+                <div className="flex justify-between items-center bg-muted/50 p-4 rounded-lg my-4 border">
+                  <div>
+                    <span className="text-sm text-muted-foreground block mb-1">
+                      Total Budget
+                    </span>
+                    <span className="text-xl font-semibold">
+                      {currentBudget} USD
+                    </span>
+                  </div>
+                  <div className="text-right">
+                    <span className="text-sm text-muted-foreground block mb-1">
+                      Remaining
+                    </span>
+                    <span
+                      className={`text-xl font-semibold ${
+                        remainingBudget >= 0 ? "text-green-600" : "text-red-600"
+                      }`}
+                    >
+                      {remainingBudget.toFixed(2)} USD
+                    </span>
+                  </div>
+                </div>
+              );
+            })()}
+
+            <div className="grid gap-6 py-2">
+              {viewingFreelancer?.pricing_tiers &&
+              (Array.isArray(viewingFreelancer.pricing_tiers)
+                ? viewingFreelancer.pricing_tiers
+                : []
+              ).length > 0 ? (
+                (Array.isArray(viewingFreelancer.pricing_tiers)
+                  ? viewingFreelancer.pricing_tiers
+                  : []
+                ).map((pkg: any, idx: number) => {
+                  const isSelected =
+                    selectedPackages[viewingFreelancer.id]?.name ===
+                    pkg.tier_name;
+
+                  // Safely render price and extract numeric value for budget checking
+                  let displayPrice = "N/A";
+                  let numericPrice = 0;
+                  if (pkg && pkg.price !== undefined && pkg.price !== null) {
+                    if (typeof pkg.price === "object") {
+                      try {
+                        displayPrice = JSON.stringify(pkg.price);
+                      } catch (e) {
+                        displayPrice = "Invalid Price";
+                      }
+                    } else {
+                      displayPrice = String(pkg.price);
+                      const p = parseFloat(
+                        displayPrice.replace(/[^0-9.]/g, ""),
+                      );
+                      if (!isNaN(p)) numericPrice = p;
+                    }
+                  }
+
+                  // Calculate remaining budget if this package were selected
+                  // (Subtract currently selected packages EXCEPT this freelancer's, then subtract this package's price)
+                  const otherFreelancersCost = selectedFreelancers.reduce(
+                    (total, f) => {
+                      if (f.id === viewingFreelancer.id) return total; // Skip current freelancer's old package cost
+                      const fPkg = selectedPackages[f.id];
+                      if (fPkg && fPkg.price) {
+                        const p =
+                          typeof fPkg.price === "string"
+                            ? parseFloat(fPkg.price.replace(/[^0-9.]/g, ""))
+                            : fPkg.price;
+                        return total + (isNaN(p) ? 0 : p);
+                      }
+                      return total + (f.starting_price || 0);
+                    },
+                    0,
+                  );
+
+                  const companiesCost =
+                    publisherTab === "companies" &&
+                    selectedPublisherPrice !== null
+                      ? selectedPublisherPrice
+                      : 0;
+
+                  const currentBudget = Number(planBudget) || 0;
+                  const wouldExceedBudget =
+                    otherFreelancersCost + companiesCost + numericPrice >
+                    currentBudget;
+
+                  // Safely render description
+                  let displayDesc = "";
+                  if (
+                    pkg &&
+                    pkg.description !== undefined &&
+                    pkg.description !== null
+                  ) {
+                    if (typeof pkg.description === "object") {
+                      try {
+                        displayDesc = JSON.stringify(pkg.description);
+                      } catch (e) {
+                        displayDesc = "";
+                      }
+                    } else {
+                      displayDesc = String(pkg.description);
+                    }
+                  }
+
+                  return (
+                    <Card
+                      key={idx}
+                      className={`border ${isSelected ? "border-primary shadow-sm" : ""} overflow-hidden`}
+                    >
+                      <div className="p-5">
+                        <div className="flex justify-between items-start mb-4">
+                          <div>
+                            <h3 className="text-xl font-medium text-foreground mb-2">
+                              {pkg?.tier_name || pkg?.name || "Unnamed Package"}
+                            </h3>
+                            <div className="flex flex-col gap-2 mt-2">
+                              <div className="flex items-center gap-1.5 text-base font-medium text-[#10b981]">
+                                <CreditCard className="w-4 h-4" />
+                                <span>{displayPrice} USD</span>
+                              </div>
+                              {pkg?.delivery_time && (
+                                <div className="flex items-center gap-1.5 text-sm font-medium text-blue-600">
+                                  <Clock className="w-4 h-4" />
+                                  <span>{pkg?.delivery_time} delivery</span>
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                          <Button
+                            variant="outline"
+                            className={
+                              isSelected
+                                ? "border-primary text-primary hover:bg-primary/5"
+                                : wouldExceedBudget
+                                  ? "opacity-50 cursor-not-allowed"
+                                  : ""
+                            }
+                            disabled={!isSelected && wouldExceedBudget}
+                            onClick={() => {
+                              if (isSelected) {
+                                // Deselect
+                                const newPkgs = { ...selectedPackages };
+                                delete newPkgs[viewingFreelancer.id];
+                                setSelectedPackages(newPkgs);
+
+                                // Automatically deselect freelancer if no package is selected
+                                setSelectedFreelancerIds((prev) =>
+                                  prev.filter(
+                                    (id) => id !== viewingFreelancer.id,
+                                  ),
+                                );
+                                setSelectedFreelancers((prev) =>
+                                  prev.filter(
+                                    (f) => f.id !== viewingFreelancer.id,
+                                  ),
+                                );
+                              } else {
+                                // Select
+                                setSelectedPackages({
+                                  ...selectedPackages,
+                                  [viewingFreelancer.id]: pkg,
+                                });
+                                // Also make sure the freelancer is selected
+                                if (
+                                  !selectedFreelancerIds.includes(
+                                    viewingFreelancer.id,
+                                  )
+                                ) {
+                                  setSelectedFreelancerIds((prev) => [
+                                    ...prev,
+                                    viewingFreelancer.id,
+                                  ]);
+                                  setSelectedFreelancers((prev) => [
+                                    ...prev,
+                                    viewingFreelancer,
+                                  ]);
+                                }
+                              }
+                            }}
+                          >
+                            {isSelected
+                              ? "Selected"
+                              : wouldExceedBudget
+                                ? "Over Budget"
+                                : "Select"}
+                          </Button>
+                        </div>
+
+                        {displayDesc && (
+                          <p className="text-sm text-muted-foreground mb-5">
+                            {displayDesc}
+                          </p>
+                        )}
+
+                        {pkg?.features &&
+                          Array.isArray(pkg.features) &&
+                          pkg.features.length > 0 && (
+                            <ul className="text-sm space-y-2 text-muted-foreground">
+                              {pkg.features.map(
+                                (feature: any, fIdx: number) => {
+                                  let displayFeature = "";
+                                  if (typeof feature === "object") {
+                                    try {
+                                      displayFeature =
+                                        feature?.value ||
+                                        JSON.stringify(feature);
+                                    } catch (e) {
+                                      displayFeature = "Invalid feature";
+                                    }
+                                  } else {
+                                    displayFeature = String(feature);
+                                  }
+
+                                  if (
+                                    !displayFeature ||
+                                    displayFeature === "undefined" ||
+                                    displayFeature === "null"
+                                  )
+                                    return null;
+
+                                  return (
+                                    <li
+                                      key={fIdx}
+                                      className="flex items-start gap-2"
+                                    >
+                                      <CheckCircle className="h-4 w-4 text-muted-foreground shrink-0 mt-0.5" />
+                                      <span>{displayFeature}</span>
+                                    </li>
+                                  );
+                                },
+                              )}
+                            </ul>
+                          )}
+                      </div>
+                    </Card>
+                  );
+                })
+              ) : (
+                <div className="text-center text-muted-foreground py-8">
+                  No packages available for this freelancer.
+                </div>
+              )}
+            </div>
+
+            <DialogFooter className="mt-4 pt-4 border-t">
+              <Button
+                variant="outline"
+                onClick={() => setViewingFreelancer(null)}
+              >
+                Close
+              </Button>
+            </DialogFooter>
+          </div>
         </DialogContent>
       </Dialog>
 

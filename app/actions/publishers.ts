@@ -178,13 +178,19 @@ export async function getFreelancePublishers() {
     return data.map((pub) => {
       // Find starting price from pricing_tiers
       let startingPrice = null;
-      if (
-        pub.pricing_tiers &&
-        Array.isArray(pub.pricing_tiers) &&
-        pub.pricing_tiers.length > 0
-      ) {
+      let parsedTiers = pub.pricing_tiers;
+
+      if (typeof parsedTiers === "string") {
+        try {
+          parsedTiers = JSON.parse(parsedTiers);
+        } catch (e) {
+          console.warn("Failed to parse pricing tiers", e);
+        }
+      }
+
+      if (parsedTiers && Array.isArray(parsedTiers) && parsedTiers.length > 0) {
         // Try to parse pricing tiers and find the lowest price
-        const prices = pub.pricing_tiers
+        const prices = parsedTiers
           .map((t: any) => {
             if (typeof t.price === "number") return t.price;
             if (typeof t.price === "string") {
@@ -207,7 +213,7 @@ export async function getFreelancePublishers() {
         star_rating: pub.star_rating || 0,
         total_reviews: pub.total_reviews || 0,
         starting_price: startingPrice,
-        pricing_tiers: pub.pricing_tiers || [],
+        pricing_tiers: parsedTiers, // Include parsed tiers
         domain: pub.profile_url || "Unknown", // Keep domain for compatibility if needed elsewhere
         post_price: startingPrice, // For generate plan
       };

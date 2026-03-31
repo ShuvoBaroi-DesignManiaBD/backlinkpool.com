@@ -1,11 +1,21 @@
 "use client";
 
 import Link from "next/link";
+import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
 } from "@/components/ui/card";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+
+type PublisherTab = "freelancer" | "agency" | "company";
+
+const publisherTabs: { value: PublisherTab; label: string }[] = [
+  { value: "freelancer", label: "Freelancer" },
+  { value: "agency", label: "Agency" },
+  { value: "company", label: "Company" },
+];
 
 type Publisher = {
   id: string;
@@ -13,7 +23,22 @@ type Publisher = {
   profile_url: string;
   star_rating: number;
   total_reviews: number;
-  pricing_tiers: { price: number; currency: string }[];
+  pricing_tiers: { price: number; currency: string }[] | null;
+  publisher_type: string | null;
+};
+
+const getPublisherType = (publisher: Publisher): PublisherTab | null => {
+  const publisherType = publisher.publisher_type?.trim().toLowerCase();
+
+  if (
+    publisherType === "freelancer" ||
+    publisherType === "agency" ||
+    publisherType === "company"
+  ) {
+    return publisherType;
+  }
+
+  return null;
 };
 
 interface AdminPublishersClientProps {
@@ -21,6 +46,25 @@ interface AdminPublishersClientProps {
 }
 
 export default function AdminPublishersClient({ publishers }: AdminPublishersClientProps) {
+  const [activeTab, setActiveTab] = useState<PublisherTab>("freelancer");
+
+  const publishersByType = useMemo(
+    () => ({
+      freelancer: publishers.filter(
+        (publisher) => getPublisherType(publisher) === "freelancer"
+      ),
+      agency: publishers.filter(
+        (publisher) => getPublisherType(publisher) === "agency"
+      ),
+      company: publishers.filter(
+        (publisher) => getPublisherType(publisher) === "company"
+      ),
+    }),
+    [publishers]
+  );
+
+  const filteredPublishers = publishersByType[activeTab];
+
   const getStartingPrice = (publisher: Publisher) => {
     if (!publisher.pricing_tiers || publisher.pricing_tiers.length === 0) return "N/A";
     const minPrice = Math.min(...publisher.pricing_tiers.map(t => t.price || 0));
@@ -40,6 +84,20 @@ export default function AdminPublishersClient({ publishers }: AdminPublishersCli
         </Button>
       </div>
 
+      <Tabs
+        value={activeTab}
+        onValueChange={(value) => setActiveTab(value as PublisherTab)}
+        className="w-full"
+      >
+        <TabsList className="grid w-full grid-cols-3">
+          {publisherTabs.map((tab) => (
+            <TabsTrigger key={tab.value} value={tab.value}>
+              {tab.label} ({publishersByType[tab.value].length})
+            </TabsTrigger>
+          ))}
+        </TabsList>
+      </Tabs>
+
       <Card>
         <CardContent className="p-0">
           <div className="rounded-md">
@@ -52,12 +110,12 @@ export default function AdminPublishersClient({ publishers }: AdminPublishersCli
               <div className="col-span-1 text-right">Actions</div>
             </div>
             <div className="divide-y">
-              {publishers.length === 0 ? (
+              {filteredPublishers.length === 0 ? (
                 <div className="p-4 text-center text-muted-foreground">
-                  No publishers found.
+                  No {activeTab} publishers found.
                 </div>
               ) : (
-                publishers.map((publisher) => (
+                filteredPublishers.map((publisher) => (
                   <div
                     key={publisher.id}
                     className="grid grid-cols-7 p-4 items-center"

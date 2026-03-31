@@ -111,7 +111,7 @@ export async function generateLinkPlan(formOrObj: FormData | any) {
     // Accept either FormData (from a <form action={generateLinkPlan}>) or an object
     const data = formOrObj instanceof FormData ? Object.fromEntries(formOrObj.entries()) : formOrObj || {};
     console.log(data);
-
+    if(data) return null;
     const projectId = data.project_id;
     const domain = data.domain;
     const clientPrompt = data.client_prompt || "";
@@ -141,13 +141,14 @@ export async function generateLinkPlan(formOrObj: FormData | any) {
     } else if (data.publishers) {
       try {
         selectedPublishers = typeof data.publishers === 'string' ? JSON.parse(data.publishers) : data.publishers;
-        if (selectedPublishers.length > 0) {
+        if (selectedPublishers.length === 1) {
           selectedPublisher = selectedPublishers[0]; // For fallback single publisher logic
         }
       } catch (e) {
         console.warn("Failed to parse publishers JSON", e);
       }
     }
+    console.log("selectedPublishers:", selectedPublishers);
     
     const landingPagesRaw = data?.landing_pages;
     let landingPages: any[] = [];
