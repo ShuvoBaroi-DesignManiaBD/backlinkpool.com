@@ -21,16 +21,10 @@ import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/components/auth-provider";
 import { PageLayout } from "@/components/page-layout";
-import {
-  Stepper,
-  StepperContent,
-  StepperDescription,
-  StepperFooter,
-  StepperHeader,
-  StepperStep,
-  StepperTitle,
-} from "@/components/ui/stepper";
+import { Stepper, StepperContent, StepperDescription, StepperFooter, StepperHeader, StepperStep, StepperTitle } from "@/components/ui/stepper";
 import { Progress } from "@/components/ui/progress";
+import { analyzeDomainDAandSpam } from "@/app/actions/analyze-domain";
+import { createWebsite } from "@/app/actions/websites";
 
 // List of countries for the dropdown
 const countries = [
@@ -79,23 +73,6 @@ const niches = [
   "Music", "Pets", "Automotive", "Real Estate", "Marketing", "Science", "Gaming", "Other"
 ];
 
-// Simulated website analysis function
-const analyzeWebsite = async (url: string) => {
-  // In a real app, this would be an API call to analyze the website
-  await new Promise((resolve) => setTimeout(resolve, 1500));
-  
-  // Return mock data
-  return {
-    domainAuthority: Math.floor(Math.random() * 50) + 20, // Random DA between 20-70
-    spamScore: Math.floor(Math.random() * 5), // Random spam score between 0-4
-    monthlyVisitors: Math.floor(Math.random() * 100000) + 5000, // Random visitors
-    backlinks: Math.floor(Math.random() * 5000) + 100, // Random backlinks count
-    domainAge: Math.floor(Math.random() * 10) + 1, // Random domain age in years
-    url: url,
-    isValid: true,
-  };
-};
-
 export default function AddWebsitePage() {
   const { user } = useAuth();
   const router = useRouter();
@@ -113,6 +90,8 @@ export default function AddWebsitePage() {
     description: "",
   });
 
+  console.log("website==>",websiteData);
+  
   if (!user || user.role !== "publisher") {
     return (
       <div className="flex h-screen items-center justify-center">
@@ -146,9 +125,30 @@ export default function AddWebsitePage() {
 
     setIsLoading(true);
     try {
+      let domain = formData.url;
+      // Clean up URL to extract domain if user entered full URL
+      try {
+        if (!domain.startsWith('http')) {
+          domain = 'https://' + domain;
+        }
+        const urlObj = new URL(domain);
+        domain = urlObj.hostname;
+        console.log(domain);
+        
+      } catch(e) {
+        // use as is if parsing fails
+        domain = formData.url.replace(/^https?:\/\//, '').split('/')[0];
+      }
+
       // Analyze the website URL
-      const websiteAnalysis = await analyzeWebsite(formData.url);
-      setWebsiteData(websiteAnalysis);
+      const websiteAnalysis = await analyzeDomainDAandSpam(domain);
+      
+      setWebsiteData({
+        ...websiteAnalysis,
+        backlinks: websiteAnalysis.backlinksCount || 0,
+        monthlyVisitors: 0, // Not provided by DataForSEO backlinks summary
+        domainAge: 0 // Not provided by DataForSEO backlinks summary
+      });
       setCurrentStep(2);
     } catch (error) {
       toast({
@@ -182,8 +182,27 @@ export default function AddWebsitePage() {
 
     setIsLoading(true);
     
-    // Simulate API call
-    await new Promise((resolve) => setTimeout(resolve, 1500));
+    const result = await createWebsite({
+      url: websiteData?.url || formData.url,
+      name: formData.name,
+      niche: formData.niche,
+      country: formData.country,
+      language: formData.language,
+      pricePerLink: parseFloat(formData.pricePerLink),
+      description: formData.description,
+      domainAuthority: websiteData?.domainAuthority || 0,
+      spamScore: websiteData?.spamScore || 0,
+    });
+
+    if (result.error) {
+      toast({
+        title: "Error",
+        description: result.error,
+        variant: "destructive",
+      });
+      setIsLoading(false);
+      return;
+    }
 
     toast({
       title: "Website Added",

@@ -43,13 +43,13 @@ export function PublisherSidebar() {
       title: "Website Stats",
       href: "/publisher/website-stats",
       icon: BarChart3,
-      show: publisherType !== "freelancer",
+      show: true,
     },
     {
       title: "Packages",
       href: "/publisher/packages",
       icon: Package,
-      show: publisherType === "freelancer",
+      show: true,
     },
     {
       title: "Orders",
@@ -61,7 +61,7 @@ export function PublisherSidebar() {
       title: "My Websites",
       href: "/publisher/websites",
       icon: Globe,
-      show: publisherType !== "freelancer",
+      show: true,
     },
     {
       title: "Payments",

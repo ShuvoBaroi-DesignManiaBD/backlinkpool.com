@@ -61,9 +61,8 @@ export function PublisherHeader() {
     router.push(`${pathname}?${params.toString()}`);
   };
 
-  const publisherType = user?.publisher_type?.toLowerCase() || "freelancer";
-  const canAddWebsite = publisherType !== "freelancer";
-  const showWebsiteSelector = publisherType !== "freelancer";
+  const canAddWebsite = true;
+  const showWebsiteSelector = true;
 
   return (
     <header className="sticky top-0 z-40 flex h-16 items-center gap-4 border-b bg-white dark:bg-zinc-950 px-6 shadow-sm">

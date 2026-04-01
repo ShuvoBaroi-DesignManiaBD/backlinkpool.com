@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Loader2 } from "lucide-react";
@@ -25,30 +25,53 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { getProfile } from "@/app/actions/publisher/getProfile";
 
 type Publisher = {
   id: string;
   seller_name: string;
   profile_url: string;
   package_features: { value: string }[];
-  pricing_tiers: { price: number; currency: string; tier_name: string; features: { value: string }[]; delivery_time: string }[];
+  pricing_tiers: {
+    price: number;
+    currency: string;
+    tier_name: string;
+    features: { value: string }[];
+    delivery_time: string;
+  }[];
   star_rating: number;
+  niche: string;
   total_reviews: number;
   created_at: string;
   status?: string;
+  price_per_post: number | null;
+  publisher_type: string | null;
+  country: string | null;
+  language: string | null;
+  profile_id: string | null;
 };
 
 interface AdminPublisherDetailsClientProps {
   publisher: Publisher;
 }
 
-export default function AdminPublisherDetailsClient({ publisher: initialPublisher }: AdminPublisherDetailsClientProps) {
+export default function AdminPublisherDetailsClient({
+  publisher: initialPublisher,
+}: AdminPublisherDetailsClientProps) {
   const router = useRouter();
   const { toast } = useToast();
   const [isLoading, setIsLoading] = useState(false);
   const [isApproving, setIsApproving] = useState(false);
   const [publisher, setPublisher] = useState<Publisher>(initialPublisher);
 
+  const [profile, setProfile] = useState<any | null>(null);
+  useEffect(() => {
+    getProfile(publisher.profile_id || "").then((data) => {
+      setProfile(data[0] || null);
+    });
+  }, [publisher.profile_id]);
+  console.log("profile", profile);
+  
   const handleSaveChanges = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsLoading(true);
@@ -82,12 +105,42 @@ export default function AdminPublisherDetailsClient({ publisher: initialPublishe
 
   // Helper to extract display values
   const getMinPrice = () => {
-    if (!publisher.pricing_tiers || publisher.pricing_tiers.length === 0) return 0;
-    return Math.min(...publisher.pricing_tiers.map((t) => t.price || 0));
+    if (publisher.pricing_tiers.length === 0 && !publisher.price_per_post) {
+      return 0;
+    }
+
+    if (
+      publisher?.publisher_type === "freelancer" &&
+      publisher.pricing_tiers.length !== 0
+    ) {
+      return publisher?.pricing_tiers?.[0]?.price || 0;
+    }
+
+    if (
+      publisher?.publisher_type !== "freelancer" &&
+      publisher?.price_per_post !== null &&
+      publisher?.price_per_post > 0
+    ) {
+      return publisher.price_per_post;
+    }
   };
 
+  console.log(
+    "price",
+    getMinPrice(),
+    publisher,
+    publisher?.publisher_type === "freelancer" &&
+      publisher.pricing_tiers.length !== 0,
+    publisher.pricing_tiers.length === 0 || !publisher.price_per_post,
+    publisher?.publisher_type !== "freelancer" &&
+      publisher?.price_per_post &&
+      publisher?.price_per_post > 0,
+    publisher?.pricing_tiers?.[0]?.price,
+  );
+
   const getDescription = () => {
-    if (!publisher.package_features || publisher.package_features.length === 0) return "No description available.";
+    if (!publisher.package_features || publisher.package_features.length === 0)
+      return "No description available.";
     return publisher.package_features.map((f) => f.value).join("\n");
   };
 
@@ -137,17 +190,34 @@ export default function AdminPublisherDetailsClient({ publisher: initialPublishe
                   <Input id="name" defaultValue={publisher.seller_name} />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="website">Profile URL</Label>
-                  <Input id="website" defaultValue={publisher.profile_url} />
+                  <Label htmlFor="username">Username</Label>
+                  <Input id="username" defaultValue={profile?.username || ""}  />
                 </div>
+                {profile && profile?.email && (
+                  <div className="col-span-2 space-y-2">
+                    <Label htmlFor="email">Email</Label>
+                    <Input className="font-semibold" disabled id="email" defaultValue={profile?.email || ""} />
+                  </div>
+                )}
+                {publisher?.publisher_type === "freelancer" && (
+                  <div className="space-y-2">
+                    <Label htmlFor="website">Profile URL</Label>
+                    <Input id="website" defaultValue={publisher.profile_url} />
+                  </div>
+                )}
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <Label htmlFor="niche">Niche</Label>
-                  <Input id="niche" defaultValue="General" />
+                  <Input
+                    id="niche"
+                    defaultValue={publisher?.niche || "General"}
+                  />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="pricePerLink">Price per Link (Starts at)</Label>
+                  <Label htmlFor="pricePerLink">
+                    Price per Link (Starts at)
+                  </Label>
                   <Input
                     id="pricePerLink"
                     type="number"
@@ -158,11 +228,17 @@ export default function AdminPublisherDetailsClient({ publisher: initialPublishe
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <Label htmlFor="country">Country</Label>
-                  <Input id="country" defaultValue="Unknown" />
+                  <Input
+                    id="country"
+                    defaultValue={publisher?.country || "Unknown"}
+                  />
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="language">Language</Label>
-                  <Input id="language" defaultValue="Unknown" />
+                  <Input
+                    id="language"
+                    defaultValue={publisher?.language || "Unknown"}
+                  />
                 </div>
               </div>
               <div className="grid grid-cols-2 gap-4">
@@ -226,14 +302,19 @@ export default function AdminPublisherDetailsClient({ publisher: initialPublishe
                     <TableBody>
                       {publisher.pricing_tiers.map((tier, index) => (
                         <TableRow key={index}>
-                          <TableCell className="font-medium">{tier.tier_name}</TableCell>
-                          <TableCell>{tier.price} {tier.currency}</TableCell>
+                          <TableCell className="font-medium">
+                            {tier.tier_name}
+                          </TableCell>
+                          <TableCell>
+                            {tier.price} {tier.currency}
+                          </TableCell>
                           <TableCell>{tier.delivery_time}</TableCell>
                           <TableCell className="text-xs text-muted-foreground">
                             <ul className="list-disc pl-3">
-                              {tier.features && tier.features.slice(0, 3).map((f, i) => (
-                                <li key={i}>{f.value}</li>
-                              ))}
+                              {tier.features &&
+                                tier.features
+                                  .slice(0, 3)
+                                  .map((f, i) => <li key={i}>{f.value}</li>)}
                               {tier.features && tier.features.length > 3 && (
                                 <li>+{tier.features.length - 3} more</li>
                               )}
@@ -245,7 +326,9 @@ export default function AdminPublisherDetailsClient({ publisher: initialPublishe
                   </Table>
                 </div>
               ) : (
-                <p className="text-muted-foreground text-sm">No pricing tiers available.</p>
+                <p className="text-muted-foreground text-sm">
+                  No pricing tiers available.
+                </p>
               )}
             </CardContent>
           </Card>
@@ -265,16 +348,12 @@ export default function AdminPublisherDetailsClient({ publisher: initialPublishe
                 </div>
                 <div className="flex justify-between">
                   <dt className="font-medium">Added Date:</dt>
-                  <dd>
-                    {new Date(publisher.created_at).toLocaleDateString()}
-                  </dd>
+                  <dd>{new Date(publisher.created_at).toLocaleDateString()}</dd>
                 </div>
                 <div className="flex justify-between">
                   <dt className="font-medium">Rating:</dt>
                   <dd>
-                    <span
-                      className="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium bg-green-100 text-green-800"
-                    >
+                    <span className="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium bg-green-100 text-green-800">
                       {publisher.star_rating} ★
                     </span>
                   </dd>
