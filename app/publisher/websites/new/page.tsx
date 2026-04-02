@@ -5,7 +5,14 @@ import type React from "react";
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, ArrowRight, Check, Globe, Loader2, Search } from "lucide-react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  Check,
+  Globe,
+  Loader2,
+  Search,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -21,56 +28,355 @@ import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/components/auth-provider";
 import { PageLayout } from "@/components/page-layout";
-import { Stepper, StepperContent, StepperDescription, StepperFooter, StepperHeader, StepperStep, StepperTitle } from "@/components/ui/stepper";
+import {
+  Stepper,
+  StepperContent,
+  StepperDescription,
+  StepperFooter,
+  StepperHeader,
+  StepperStep,
+  StepperTitle,
+} from "@/components/ui/stepper";
 import { Progress } from "@/components/ui/progress";
 import { analyzeDomainDAandSpam } from "@/app/actions/analyze-domain";
 import { createWebsite } from "@/app/actions/websites";
+import { formatCompactNumber } from "@/lib/utils";
 
 // List of countries for the dropdown
 const countries = [
-  "Afghanistan", "Albania", "Algeria", "Andorra", "Angola", "Antigua and Barbuda", "Argentina", "Armenia", "Australia", "Austria", 
-  "Azerbaijan", "Bahamas", "Bahrain", "Bangladesh", "Barbados", "Belarus", "Belgium", "Belize", "Benin", "Bhutan", 
-  "Bolivia", "Bosnia and Herzegovina", "Botswana", "Brazil", "Brunei", "Bulgaria", "Burkina Faso", "Burundi", "Cabo Verde", 
-  "Cambodia", "Cameroon", "Canada", "Central African Republic", "Chad", "Chile", "China", "Colombia", "Comoros", 
-  "Congo (Congo-Brazzaville)", "Costa Rica", "Croatia", "Cuba", "Cyprus", "Czechia (Czech Republic)", "Denmark", 
-  "Djibouti", "Dominica", "Dominican Republic", "Ecuador", "Egypt", "El Salvador", "Equatorial Guinea", "Eritrea", 
-  "Estonia", "Eswatini", "Ethiopia", "Fiji", "Finland", "France", "Gabon", "Gambia", "Georgia", "Germany", "Ghana", 
-  "Greece", "Grenada", "Guatemala", "Guinea", "Guinea-Bissau", "Guyana", "Haiti", "Holy See", "Honduras", "Hungary", 
-  "Iceland", "India", "Indonesia", "Iran", "Iraq", "Ireland", "Israel", "Italy", "Jamaica", "Japan", "Jordan", "Kazakhstan", 
-  "Kenya", "Kiribati", "Kuwait", "Kyrgyzstan", "Laos", "Latvia", "Lebanon", "Lesotho", "Liberia", "Libya", "Liechtenstein", 
-  "Lithuania", "Luxembourg", "Madagascar", "Malawi", "Malaysia", "Maldives", "Mali", "Malta", "Marshall Islands", "Mauritania", 
-  "Mauritius", "Mexico", "Micronesia", "Moldova", "Monaco", "Mongolia", "Montenegro", "Morocco", "Mozambique", "Myanmar", 
-  "Namibia", "Nauru", "Nepal", "Netherlands", "New Zealand", "Nicaragua", "Niger", "Nigeria", "North Korea", "North Macedonia", 
-  "Norway", "Oman", "Pakistan", "Palau", "Palestine State", "Panama", "Papua New Guinea", "Paraguay", "Peru", "Philippines", 
-  "Poland", "Portugal", "Qatar", "Romania", "Russia", "Rwanda", "Saint Kitts and Nevis", "Saint Lucia", 
-  "Saint Vincent and the Grenadines", "Samoa", "San Marino", "Sao Tome and Principe", "Saudi Arabia", "Senegal", "Serbia", 
-  "Seychelles", "Sierra Leone", "Singapore", "Slovakia", "Slovenia", "Solomon Islands", "Somalia", "South Africa", 
-  "South Korea", "South Sudan", "Spain", "Sri Lanka", "Sudan", "Suriname", "Sweden", "Switzerland", "Syria", "Tajikistan", 
-  "Tanzania", "Thailand", "Timor-Leste", "Togo", "Tonga", "Trinidad and Tobago", "Tunisia", "Turkey", "Turkmenistan", "Tuvalu", 
-  "Uganda", "Ukraine", "United Arab Emirates", "United Kingdom", "United States of America", "Uruguay", "Uzbekistan", 
-  "Vanuatu", "Venezuela", "Vietnam", "Yemen", "Zambia", "Zimbabwe"
+  "Afghanistan",
+  "Albania",
+  "Algeria",
+  "Andorra",
+  "Angola",
+  "Antigua and Barbuda",
+  "Argentina",
+  "Armenia",
+  "Australia",
+  "Austria",
+  "Azerbaijan",
+  "Bahamas",
+  "Bahrain",
+  "Bangladesh",
+  "Barbados",
+  "Belarus",
+  "Belgium",
+  "Belize",
+  "Benin",
+  "Bhutan",
+  "Bolivia",
+  "Bosnia and Herzegovina",
+  "Botswana",
+  "Brazil",
+  "Brunei",
+  "Bulgaria",
+  "Burkina Faso",
+  "Burundi",
+  "Cabo Verde",
+  "Cambodia",
+  "Cameroon",
+  "Canada",
+  "Central African Republic",
+  "Chad",
+  "Chile",
+  "China",
+  "Colombia",
+  "Comoros",
+  "Congo (Congo-Brazzaville)",
+  "Costa Rica",
+  "Croatia",
+  "Cuba",
+  "Cyprus",
+  "Czechia (Czech Republic)",
+  "Denmark",
+  "Djibouti",
+  "Dominica",
+  "Dominican Republic",
+  "Ecuador",
+  "Egypt",
+  "El Salvador",
+  "Equatorial Guinea",
+  "Eritrea",
+  "Estonia",
+  "Eswatini",
+  "Ethiopia",
+  "Fiji",
+  "Finland",
+  "France",
+  "Gabon",
+  "Gambia",
+  "Georgia",
+  "Germany",
+  "Ghana",
+  "Greece",
+  "Grenada",
+  "Guatemala",
+  "Guinea",
+  "Guinea-Bissau",
+  "Guyana",
+  "Haiti",
+  "Holy See",
+  "Honduras",
+  "Hungary",
+  "Iceland",
+  "India",
+  "Indonesia",
+  "Iran",
+  "Iraq",
+  "Ireland",
+  "Israel",
+  "Italy",
+  "Jamaica",
+  "Japan",
+  "Jordan",
+  "Kazakhstan",
+  "Kenya",
+  "Kiribati",
+  "Kuwait",
+  "Kyrgyzstan",
+  "Laos",
+  "Latvia",
+  "Lebanon",
+  "Lesotho",
+  "Liberia",
+  "Libya",
+  "Liechtenstein",
+  "Lithuania",
+  "Luxembourg",
+  "Madagascar",
+  "Malawi",
+  "Malaysia",
+  "Maldives",
+  "Mali",
+  "Malta",
+  "Marshall Islands",
+  "Mauritania",
+  "Mauritius",
+  "Mexico",
+  "Micronesia",
+  "Moldova",
+  "Monaco",
+  "Mongolia",
+  "Montenegro",
+  "Morocco",
+  "Mozambique",
+  "Myanmar",
+  "Namibia",
+  "Nauru",
+  "Nepal",
+  "Netherlands",
+  "New Zealand",
+  "Nicaragua",
+  "Niger",
+  "Nigeria",
+  "North Korea",
+  "North Macedonia",
+  "Norway",
+  "Oman",
+  "Pakistan",
+  "Palau",
+  "Palestine State",
+  "Panama",
+  "Papua New Guinea",
+  "Paraguay",
+  "Peru",
+  "Philippines",
+  "Poland",
+  "Portugal",
+  "Qatar",
+  "Romania",
+  "Russia",
+  "Rwanda",
+  "Saint Kitts and Nevis",
+  "Saint Lucia",
+  "Saint Vincent and the Grenadines",
+  "Samoa",
+  "San Marino",
+  "Sao Tome and Principe",
+  "Saudi Arabia",
+  "Senegal",
+  "Serbia",
+  "Seychelles",
+  "Sierra Leone",
+  "Singapore",
+  "Slovakia",
+  "Slovenia",
+  "Solomon Islands",
+  "Somalia",
+  "South Africa",
+  "South Korea",
+  "South Sudan",
+  "Spain",
+  "Sri Lanka",
+  "Sudan",
+  "Suriname",
+  "Sweden",
+  "Switzerland",
+  "Syria",
+  "Tajikistan",
+  "Tanzania",
+  "Thailand",
+  "Timor-Leste",
+  "Togo",
+  "Tonga",
+  "Trinidad and Tobago",
+  "Tunisia",
+  "Turkey",
+  "Turkmenistan",
+  "Tuvalu",
+  "Uganda",
+  "Ukraine",
+  "United Arab Emirates",
+  "United Kingdom",
+  "United States of America",
+  "Uruguay",
+  "Uzbekistan",
+  "Vanuatu",
+  "Venezuela",
+  "Vietnam",
+  "Yemen",
+  "Zambia",
+  "Zimbabwe",
 ];
 
 // List of languages for the dropdown
 const languages = [
-  "Afrikaans", "Albanian", "Amharic", "Arabic", "Armenian", "Azerbaijani", "Basque", "Belarusian", "Bengali", 
-  "Bosnian", "Bulgarian", "Burmese", "Catalan", "Cebuano", "Chichewa", "Chinese (Simplified)", "Chinese (Traditional)", 
-  "Corsican", "Croatian", "Czech", "Danish", "Dutch", "English", "Esperanto", "Estonian", "Filipino", "Finnish", "French", 
-  "Frisian", "Galician", "Georgian", "German", "Greek", "Gujarati", "Haitian Creole", "Hausa", "Hawaiian", "Hebrew", 
-  "Hindi", "Hmong", "Hungarian", "Icelandic", "Igbo", "Indonesian", "Irish", "Italian", "Japanese", "Javanese", "Kannada", 
-  "Kazakh", "Khmer", "Kinyarwanda", "Korean", "Kurdish", "Kyrgyz", "Lao", "Latin", "Latvian", "Lithuanian", "Luxembourgish", 
-  "Macedonian", "Malagasy", "Malay", "Malayalam", "Maltese", "Maori", "Marathi", "Mongolian", "Nepali", "Norwegian", 
-  "Odia", "Pashto", "Persian", "Polish", "Portuguese", "Punjabi", "Romanian", "Russian", "Samoan", "Scots Gaelic", 
-  "Serbian", "Sesotho", "Shona", "Sindhi", "Sinhala", "Slovak", "Slovenian", "Somali", "Spanish", "Sundanese", "Swahili", 
-  "Swedish", "Tajik", "Tamil", "Tatar", "Telugu", "Thai", "Turkish", "Turkmen", "Ukrainian", "Urdu", "Uyghur", "Uzbek", 
-  "Vietnamese", "Welsh", "Xhosa", "Yiddish", "Yoruba", "Zulu"
+  "Afrikaans",
+  "Albanian",
+  "Amharic",
+  "Arabic",
+  "Armenian",
+  "Azerbaijani",
+  "Basque",
+  "Belarusian",
+  "Bengali",
+  "Bosnian",
+  "Bulgarian",
+  "Burmese",
+  "Catalan",
+  "Cebuano",
+  "Chichewa",
+  "Chinese (Simplified)",
+  "Chinese (Traditional)",
+  "Corsican",
+  "Croatian",
+  "Czech",
+  "Danish",
+  "Dutch",
+  "English",
+  "Esperanto",
+  "Estonian",
+  "Filipino",
+  "Finnish",
+  "French",
+  "Frisian",
+  "Galician",
+  "Georgian",
+  "German",
+  "Greek",
+  "Gujarati",
+  "Haitian Creole",
+  "Hausa",
+  "Hawaiian",
+  "Hebrew",
+  "Hindi",
+  "Hmong",
+  "Hungarian",
+  "Icelandic",
+  "Igbo",
+  "Indonesian",
+  "Irish",
+  "Italian",
+  "Japanese",
+  "Javanese",
+  "Kannada",
+  "Kazakh",
+  "Khmer",
+  "Kinyarwanda",
+  "Korean",
+  "Kurdish",
+  "Kyrgyz",
+  "Lao",
+  "Latin",
+  "Latvian",
+  "Lithuanian",
+  "Luxembourgish",
+  "Macedonian",
+  "Malagasy",
+  "Malay",
+  "Malayalam",
+  "Maltese",
+  "Maori",
+  "Marathi",
+  "Mongolian",
+  "Nepali",
+  "Norwegian",
+  "Odia",
+  "Pashto",
+  "Persian",
+  "Polish",
+  "Portuguese",
+  "Punjabi",
+  "Romanian",
+  "Russian",
+  "Samoan",
+  "Scots Gaelic",
+  "Serbian",
+  "Sesotho",
+  "Shona",
+  "Sindhi",
+  "Sinhala",
+  "Slovak",
+  "Slovenian",
+  "Somali",
+  "Spanish",
+  "Sundanese",
+  "Swahili",
+  "Swedish",
+  "Tajik",
+  "Tamil",
+  "Tatar",
+  "Telugu",
+  "Thai",
+  "Turkish",
+  "Turkmen",
+  "Ukrainian",
+  "Urdu",
+  "Uyghur",
+  "Uzbek",
+  "Vietnamese",
+  "Welsh",
+  "Xhosa",
+  "Yiddish",
+  "Yoruba",
+  "Zulu",
 ];
 
 // List of niches for the dropdown
 const niches = [
-  "Technology", "Health", "Finance", "Travel", "Food", "Fashion", "Sports", "Entertainment", 
-  "Education", "Business", "Lifestyle", "Home & Garden", "Art", "Cryptocurrency", "Parenting", 
-  "Music", "Pets", "Automotive", "Real Estate", "Marketing", "Science", "Gaming", "Other"
+  "Technology",
+  "Health",
+  "Finance",
+  "Travel",
+  "Food",
+  "Fashion",
+  "Sports",
+  "Entertainment",
+  "Education",
+  "Business",
+  "Lifestyle",
+  "Home & Garden",
+  "Art",
+  "Cryptocurrency",
+  "Parenting",
+  "Music",
+  "Pets",
+  "Automotive",
+  "Real Estate",
+  "Marketing",
+  "Science",
+  "Gaming",
+  "Other",
 ];
 
 export default function AddWebsitePage() {
@@ -90,8 +396,8 @@ export default function AddWebsitePage() {
     description: "",
   });
 
-  console.log("website==>",websiteData);
-  
+  console.log("website==>", websiteData);
+
   if (!user || user.role !== "publisher") {
     return (
       <div className="flex h-screen items-center justify-center">
@@ -103,7 +409,7 @@ export default function AddWebsitePage() {
   const handleChange = (
     e: React.ChangeEvent<
       HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement
-    >
+    >,
   ) => {
     const { name, value } = e.target;
     setFormData((prev) => ({
@@ -128,26 +434,25 @@ export default function AddWebsitePage() {
       let domain = formData.url;
       // Clean up URL to extract domain if user entered full URL
       try {
-        if (!domain.startsWith('http')) {
-          domain = 'https://' + domain;
+        if (!domain.startsWith("http")) {
+          domain = "https://" + domain;
         }
         const urlObj = new URL(domain);
         domain = urlObj.hostname;
         console.log(domain);
-        
-      } catch(e) {
+      } catch (e) {
         // use as is if parsing fails
-        domain = formData.url.replace(/^https?:\/\//, '').split('/')[0];
+        domain = formData.url.replace(/^https?:\/\//, "").split("/")[0];
       }
 
       // Analyze the website URL
       const websiteAnalysis = await analyzeDomainDAandSpam(domain);
-      
+
       setWebsiteData({
         ...websiteAnalysis,
         backlinks: websiteAnalysis.backlinksCount || 0,
-        monthlyVisitors: 0, // Not provided by DataForSEO backlinks summary
-        domainAge: 0 // Not provided by DataForSEO backlinks summary
+        monthlyVisitors: websiteAnalysis.monthlyVisitors || 0, // Not provided by DataForSEO backlinks summary
+        domainAge: websiteAnalysis.domainAge || 0, // Not provided by DataForSEO backlinks summary
       });
       setCurrentStep(2);
     } catch (error) {
@@ -163,7 +468,7 @@ export default function AddWebsitePage() {
 
   const handleDetailsSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    
+
     // Validate required fields
     if (
       !formData.name ||
@@ -181,7 +486,7 @@ export default function AddWebsitePage() {
     }
 
     setIsLoading(true);
-    
+
     const result = await createWebsite({
       url: websiteData?.url || formData.url,
       name: formData.name,
@@ -191,6 +496,8 @@ export default function AddWebsitePage() {
       pricePerLink: parseFloat(formData.pricePerLink),
       description: formData.description,
       domainAuthority: websiteData?.domainAuthority || 0,
+      monthlyVisitors: websiteData?.monthlyVisitors || 0,
+      backlinks: websiteData?.backlinks || 0,
       spamScore: websiteData?.spamScore || 0,
     });
 
@@ -233,17 +540,31 @@ export default function AddWebsitePage() {
 
         <Stepper className="mb-8">
           <StepperHeader>
-            <StepperStep step={1} active={currentStep === 1} completed={currentStep > 1}>
+            <StepperStep
+              step={1}
+              active={currentStep === 1}
+              completed={currentStep > 1}
+            >
               <StepperTitle>Website URL</StepperTitle>
               <StepperDescription>Enter your website URL</StepperDescription>
             </StepperStep>
-            <StepperStep step={2} active={currentStep === 2} completed={currentStep > 2}>
+            <StepperStep
+              step={2}
+              active={currentStep === 2}
+              completed={currentStep > 2}
+            >
               <StepperTitle>Website Analysis</StepperTitle>
               <StepperDescription>Review website metrics</StepperDescription>
             </StepperStep>
-            <StepperStep step={3} active={currentStep === 3} completed={currentStep > 3}>
+            <StepperStep
+              step={3}
+              active={currentStep === 3}
+              completed={currentStep > 3}
+            >
               <StepperTitle>Website Details</StepperTitle>
-              <StepperDescription>Complete website information</StepperDescription>
+              <StepperDescription>
+                Complete website information
+              </StepperDescription>
             </StepperStep>
           </StepperHeader>
         </Stepper>
@@ -255,11 +576,17 @@ export default function AddWebsitePage() {
             <CardHeader>
               <CardTitle>Enter Website URL</CardTitle>
               <CardDescription>
-                Enter the URL of the website or subdirectory you want to add. For large portals, we recommend adding specific subdirectories (e.g., domain.com/travel/).
+                Enter the URL of the website or subdirectory you want to add.
+                For large portals, we recommend adding specific subdirectories
+                (e.g., domain.com/travel/).
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <form id="urlForm" onSubmit={handleUrlSubmit} className="space-y-4">
+              <form
+                id="urlForm"
+                onSubmit={handleUrlSubmit}
+                className="space-y-4"
+              >
                 <div className="space-y-2">
                   <Label htmlFor="url">Website URL</Label>
                   <div className="flex items-center space-x-2">
@@ -277,7 +604,8 @@ export default function AddWebsitePage() {
                     </div>
                   </div>
                   <p className="text-xs text-muted-foreground">
-                    For large portals, add specific subdirectories for better targeting
+                    For large portals, add specific subdirectories for better
+                    targeting
                   </p>
                 </div>
               </form>
@@ -300,45 +628,85 @@ export default function AddWebsitePage() {
             <CardHeader>
               <CardTitle>Website Analysis Results</CardTitle>
               <CardDescription>
-                Review the metrics for {formData.url}. These metrics will be visible to potential clients.
+                Review the metrics for {formData.url}. These metrics will be
+                visible to potential clients.
               </CardDescription>
             </CardHeader>
             <CardContent>
               <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                 <div className="space-y-2 p-4 border rounded-lg">
-                  <p className="text-sm font-medium text-muted-foreground">Domain Authority</p>
-                  <p className="text-2xl font-bold">{websiteData.domainAuthority}</p>
-                  <p className="text-xs text-muted-foreground">Higher scores indicate stronger authority</p>
+                  <p className="text-sm font-medium text-muted-foreground">
+                    Domain Authority
+                  </p>
+                  <p className="text-2xl font-bold">
+                    {websiteData.domainAuthority}
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    Higher scores indicate stronger authority
+                  </p>
                 </div>
-                
+
                 <div className="space-y-2 p-4 border rounded-lg">
-                  <p className="text-sm font-medium text-muted-foreground">Spam Score</p>
-                  <p className="text-2xl font-bold">{websiteData.spamScore}/10</p>
-                  <p className="text-xs text-muted-foreground">Lower scores are better</p>
+                  <p className="text-sm font-medium text-muted-foreground">
+                    Spam Score
+                  </p>
+                  <p className="text-2xl font-bold">
+                    {websiteData.spamScore}/10
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    Lower scores are better
+                  </p>
                 </div>
-                
+
                 <div className="space-y-2 p-4 border rounded-lg">
-                  <p className="text-sm font-medium text-muted-foreground">Monthly Visitors</p>
-                  <p className="text-2xl font-bold">{websiteData.monthlyVisitors.toLocaleString()}</p>
-                  <p className="text-xs text-muted-foreground">Estimated monthly traffic</p>
+                  <p className="text-sm font-medium text-muted-foreground">
+                    Monthly Visitors
+                  </p>
+                  <p className="text-2xl font-bold">
+                    {formatCompactNumber(websiteData.monthlyVisitors)}
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    Estimated monthly traffic
+                  </p>
                 </div>
-                
+
                 <div className="space-y-2 p-4 border rounded-lg">
-                  <p className="text-sm font-medium text-muted-foreground">Backlinks</p>
-                  <p className="text-2xl font-bold">{websiteData.backlinks.toLocaleString()}</p>
-                  <p className="text-xs text-muted-foreground">Total backlinks to your domain</p>
+                  <p className="text-sm font-medium text-muted-foreground">
+                    Backlinks
+                  </p>
+                  <p className="text-2xl font-bold">
+                    {formatCompactNumber(websiteData.backlinks)}
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    Total backlinks to your domain
+                  </p>
                 </div>
-                
+
                 <div className="space-y-2 p-4 border rounded-lg">
-                  <p className="text-sm font-medium text-muted-foreground">Domain Age</p>
-                  <p className="text-2xl font-bold">{websiteData.domainAge} years</p>
-                  <p className="text-xs text-muted-foreground">Older domains typically have more authority</p>
+                  <p className="text-sm font-medium text-muted-foreground">
+                    Domain Age
+                  </p>
+                  <p className="text-2xl font-bold">
+                    {websiteData.domainAge > 0
+                      ? websiteData.domainAge
+                      : "Unknown"}{" "}
+                    years
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    Older domains typically have more authority
+                  </p>
                 </div>
-                
+
                 <div className="space-y-2 p-4 border rounded-lg">
-                  <p className="text-sm font-medium text-muted-foreground">URL</p>
-                  <p className="text-sm font-medium truncate">{websiteData.url}</p>
-                  <p className="text-xs text-muted-foreground">Verified and valid URL</p>
+                  <p className="text-sm font-medium text-muted-foreground">
+                    URL
+                  </p>
+                  <p className="text-sm font-medium truncate">
+                    {websiteData.url}
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    Verified and valid URL
+                  </p>
                 </div>
               </div>
             </CardContent>
@@ -360,7 +728,8 @@ export default function AddWebsitePage() {
             <CardHeader>
               <CardTitle>Complete Website Details</CardTitle>
               <CardDescription>
-                Provide additional information about your website to help clients find it.
+                Provide additional information about your website to help
+                clients find it.
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -394,7 +763,7 @@ export default function AddWebsitePage() {
                     />
                   </div>
                 </div>
-                
+
                 <div className="space-y-2">
                   <Label htmlFor="niche">Niche</Label>
                   <select
@@ -407,11 +776,13 @@ export default function AddWebsitePage() {
                   >
                     <option value="">Select a niche</option>
                     {niches.map((niche) => (
-                      <option key={niche} value={niche}>{niche}</option>
+                      <option key={niche} value={niche}>
+                        {niche}
+                      </option>
                     ))}
                   </select>
                 </div>
-                
+
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="space-y-2">
                     <Label htmlFor="country">Country</Label>
@@ -460,7 +831,7 @@ export default function AddWebsitePage() {
                     </div>
                   </div>
                 </div>
-                
+
                 <div className="space-y-2">
                   <Label htmlFor="description">Website Description</Label>
                   <Textarea

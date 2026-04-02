@@ -24,6 +24,7 @@ import DashboardNav from "@/components/dashboard-nav";
 import { PageLayout } from "@/components/page-layout";
 import { mockWebsites } from "@/lib/mock-data";
 import type { Website } from "@/lib/mock-data";
+import { formatCompactNumber } from "@/lib/utils";
 import {
   Select,
   SelectContent,
@@ -39,12 +40,12 @@ export default function WebsiteDetailsPage() {
   const { toast } = useToast();
   const [isLoading, setIsLoading] = useState(false);
   const [website, setWebsite] = useState<Website | undefined>(
-    mockWebsites.find((w) => w.id === params.id)
+    mockWebsites.find((w) => w.id === params.id),
   );
 
   // Check if website is in pending status
   const isPending = website?.status === "Pending";
-  
+
   useEffect(() => {
     if (!website) {
       // Website not found, redirect to websites list
@@ -71,11 +72,11 @@ export default function WebsiteDetailsPage() {
   }
 
   const handleChange = (
-    e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>
+    e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>,
   ) => {
     // Don't allow changes if website is pending
     if (isPending) return;
-    
+
     const { name, value } = e.target;
     setWebsite((prev) => {
       if (!prev) return prev;
@@ -92,7 +93,7 @@ export default function WebsiteDetailsPage() {
   const handleNicheChange = (value: string) => {
     // Don't allow changes if website is pending
     if (isPending) return;
-    
+
     setWebsite((prev) => {
       if (!prev) return prev;
       return {
@@ -105,9 +106,9 @@ export default function WebsiteDetailsPage() {
   const handleStatusChange = async () => {
     // Only allow changing status from Active to Inactive
     if (website?.status !== "Active") return;
-    
+
     setIsLoading(true);
-    
+
     // Update website status to Inactive
     setWebsite((prev) => {
       if (!prev) return prev;
@@ -116,15 +117,15 @@ export default function WebsiteDetailsPage() {
         status: "Inactive",
       };
     });
-    
+
     // Simulate API call
     await new Promise((resolve) => setTimeout(resolve, 1000));
-    
+
     toast({
       title: "Status Updated",
       description: "Your website status has been changed to Inactive.",
     });
-    
+
     setIsLoading(false);
   };
 
@@ -134,12 +135,13 @@ export default function WebsiteDetailsPage() {
       e.preventDefault();
       toast({
         title: "Website Pending Review",
-        description: "You cannot edit this website until it's approved by an admin.",
+        description:
+          "You cannot edit this website until it's approved by an admin.",
         variant: "destructive",
       });
       return;
     }
-    
+
     e.preventDefault();
     setIsLoading(true);
 
@@ -178,8 +180,8 @@ export default function WebsiteDetailsPage() {
         <div className="mb-8">
           <h1 className="text-3xl font-bold">Edit Website</h1>
           <p className="text-muted-foreground">
-            {isPending 
-              ? "This website is pending admin approval and cannot be edited" 
+            {isPending
+              ? "This website is pending admin approval and cannot be edited"
               : "Update your website information"}
           </p>
         </div>
@@ -189,8 +191,8 @@ export default function WebsiteDetailsPage() {
             <CardHeader>
               <CardTitle>Website Details</CardTitle>
               <CardDescription>
-                {isPending 
-                  ? "Website information (read-only until approved)" 
+                {isPending
+                  ? "Website information (read-only until approved)"
                   : "View and edit your website information"}
               </CardDescription>
             </CardHeader>
@@ -309,9 +311,9 @@ export default function WebsiteDetailsPage() {
                     Cancel
                   </Button>
                   {website?.status === "Active" && (
-                    <Button 
-                      type="button" 
-                      variant="destructive" 
+                    <Button
+                      type="button"
+                      variant="destructive"
                       onClick={handleStatusChange}
                       disabled={isLoading}
                     >
@@ -349,6 +351,14 @@ export default function WebsiteDetailsPage() {
                     <dd>{website.spamScore}%</dd>
                   </div>
                   <div className="flex justify-between">
+                    <dt className="font-medium">Monthly Visitors:</dt>
+                    <dd>{formatCompactNumber(website.monthlyVisitors || 0)}</dd>
+                  </div>
+                  <div className="flex justify-between">
+                    <dt className="font-medium">Backlinks:</dt>
+                    <dd>{formatCompactNumber(website.backlinks || 0)}</dd>
+                  </div>
+                  <div className="flex justify-between">
                     <dt className="font-medium">Orders Completed:</dt>
                     <dd>{website.ordersCompleted}</dd>
                   </div>
@@ -360,8 +370,8 @@ export default function WebsiteDetailsPage() {
                           website.status === "Active"
                             ? "bg-green-100 text-green-800"
                             : website.status === "Pending"
-                            ? "bg-yellow-100 text-yellow-800"
-                            : "bg-red-100 text-red-800"
+                              ? "bg-yellow-100 text-yellow-800"
+                              : "bg-red-100 text-red-800"
                         }`}
                       >
                         {website.status}

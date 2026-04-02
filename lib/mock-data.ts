@@ -11,6 +11,8 @@ export interface Website {
   ordersCompleted: number;
   status: "Active" | "Pending" | "Inactive";
   description?: string;
+  monthlyVisitors?: number;
+  backlinks?: number;
 }
 
 // New Project interface for client projects

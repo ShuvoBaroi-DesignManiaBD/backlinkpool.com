@@ -434,6 +434,7 @@ export async function analyzeDomainDAandSpam(domain: string) {
   let domainAuthority = 0;
   let spamScore = 0;
   let backlinksCount = 0;
+  let monthlyVisitors = 0;
 
   if (username && password) {
     const auth = Buffer.from(`${username}:${password}`).toString("base64");
@@ -446,6 +447,15 @@ export async function analyzeDomainDAandSpam(domain: string) {
           "Content-Type": "application/json",
         },
         body: JSON.stringify(post_array),
+      });
+      
+      const monthlyVisitorsResponse = await fetch(`${baseUrl}dataforseo_labs/google/domain_rank_overview/live`, {
+        method: "POST",
+        headers: {
+          Authorization: `Basic ${auth}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify([{target: domain}]),
       });
 
       if (!response.ok) {
@@ -461,13 +471,27 @@ export async function analyzeDomainDAandSpam(domain: string) {
         const data = await response.json();
         const task = data.tasks?.[0];
         const result = task?.result?.[0];
-        console.log("DataForSEO response data:", data);
+        console.log("DataForSEO response data:", data,task,result);
 
         if (result) {
           domainAuthority = result?.rank || 0;
           spamScore = result?.backlinks_spam_score || 0;
           backlinksCount = result?.backlinks || 0;
         }
+        const monthlyVisitorsData = await monthlyVisitorsResponse.json();
+        const monthlyVisitorsTask = monthlyVisitorsData?.tasks?.[0];
+        console.log("DataForSEO monthly visitors response data:", monthlyVisitorsData,monthlyVisitorsTask?.result?.[0]?.items || 0);
+        if (monthlyVisitorsTask?.result?.[0]?.items?.length > 0) {
+          const visitorsInLocations = monthlyVisitorsTask?.result?.[0]?.items;
+          let totalVisitors = 0;
+          visitorsInLocations.forEach((visitor: any,) => {
+            totalVisitors += Number(visitor?.metrics?.organic?.etv || 0) + Number(visitor?.metrics?.paid?.etv|| 0);
+          });
+          monthlyVisitors = totalVisitors;
+          console.log(totalVisitors);
+          
+        }
+
       }
     } catch (e) {
       console.error("DataForSEO fetch failed", e);
@@ -483,6 +507,7 @@ export async function analyzeDomainDAandSpam(domain: string) {
     domainAuthority,
     spamScore,
     backlinksCount,
+    monthlyVisitors,
     url: domain,
     isValid: true,
   };

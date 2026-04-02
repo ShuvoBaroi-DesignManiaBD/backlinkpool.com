@@ -12,10 +12,11 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { mockWebsites } from "@/lib/mock-data";
+import { Website } from "@/lib/mock-data";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/components/auth-provider";
 import { Input } from "@/components/ui/input";
+import { getPublisherWebsites } from "@/app/actions/websites";
 import {
   Select,
   SelectContent,
@@ -29,36 +30,14 @@ import { Label } from "@/components/ui/label";
 const DEFAULT_ITEMS_PER_PAGE = 10;
 const PAGE_SIZE_OPTIONS = [5, 10, 25, 50];
 
-// Get unique niches from websites
-const getUniqueNiches = () => {
-  const niches = mockWebsites.map(website => website.niche);
-  return [...new Set(niches)];
-};
-
-// Get min and max values for DA and price
-const getMinMaxValues = () => {
-  let minDA = Infinity;
-  let maxDA = 0;
-  let minPrice = Infinity;
-  let maxPrice = 0;
-
-  mockWebsites.forEach(website => {
-    minDA = Math.min(minDA, website.domainAuthority);
-    maxDA = Math.max(maxDA, website.domainAuthority);
-    minPrice = Math.min(minPrice, website.pricePerLink);
-    maxPrice = Math.max(maxPrice, website.pricePerLink);
-  });
-
-  return { minDA, maxDA, minPrice, maxPrice };
-};
-
 export default function PublisherWebsitesPage() {
   const { user } = useAuth();
   const router = useRouter();
+  const [isLoading, setIsLoading] = useState(true);
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage, setItemsPerPage] = useState(DEFAULT_ITEMS_PER_PAGE);
-  const [allWebsites] = useState(mockWebsites);
-  const [filteredWebsites, setFilteredWebsites] = useState(mockWebsites);
+  const [allWebsites, setAllWebsites] = useState<Website[]>([]);
+  const [filteredWebsites, setFilteredWebsites] = useState<Website[]>([]);
   const [filters, setFilters] = useState({
     status: "all",
     niche: "all",
@@ -69,6 +48,46 @@ export default function PublisherWebsitesPage() {
     search: "",
     sortBy: "none",
   });
+
+  // Fetch real data
+  useEffect(() => {
+    async function loadWebsites() {
+      if (!user) return;
+      setIsLoading(true);
+      const { websites, error } = await getPublisherWebsites();
+      if (websites) {
+        setAllWebsites(websites as Website[]);
+        setFilteredWebsites(websites as Website[]);
+      } else {
+        console.error(error);
+      }
+      setIsLoading(false);
+    }
+    loadWebsites();
+  }, [user]);
+
+  // Get unique niches from websites
+  const getUniqueNiches = () => {
+    const niches = allWebsites.map(website => website.niche);
+    return [...new Set(niches)];
+  };
+
+  // Get min and max values for DA and price
+  const getMinMaxValues = () => {
+    let minDA = Infinity;
+    let maxDA = 0;
+    let minPrice = Infinity;
+    let maxPrice = 0;
+
+    allWebsites.forEach(website => {
+      minDA = Math.min(minDA, website.domainAuthority);
+      maxDA = Math.max(maxDA, website.domainAuthority);
+      minPrice = Math.min(minPrice, website.pricePerLink);
+      maxPrice = Math.max(maxPrice, website.pricePerLink);
+    });
+
+    return { minDA, maxDA, minPrice, maxPrice };
+  };
 
   // Apply filters whenever they change
   useEffect(() => {
@@ -181,6 +200,16 @@ export default function PublisherWebsitesPage() {
 
   const publisherType = user?.publisher_type?.toLowerCase() || "freelancer";
   const canAddWebsite = publisherType !== "freelancer";
+
+  if (isLoading) {
+    return (
+      <PageLayout isHeader={false} className="-mt-4">
+        <div className="flex h-[50vh] items-center justify-center">
+          <p className="text-muted-foreground">Loading websites...</p>
+        </div>
+      </PageLayout>
+    );
+  }
 
   return (
     <PageLayout isHeader={false} className="-mt-4">

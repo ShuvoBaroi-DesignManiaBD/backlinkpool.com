@@ -12,31 +12,37 @@ export async function createWebsite(data: {
   pricePerLink: number;
   description: string;
   domainAuthority: number;
+  monthlyVisitors?: number;
+  backlinks?: number;
+  ordersCompleted?: number;
   spamScore: number;
 }) {
   try {
     const supabase = await createClient();
-    const { data: { user } } = await supabase.auth.getUser();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
 
     if (!user) {
       return { error: "Unauthorized" };
     }
 
-    const { error } = await supabase
-      .from("websites")
-      .insert({
-        owner_id: user.id,
-        url: data.url,
-        name: data.name,
-        niche: data.niche,
-        country: data.country,
-        language: data.language,
-        price_per_link: data.pricePerLink,
-        description: data.description,
-        domain_authority: data.domainAuthority,
-        spam_score: data.spamScore,
-        status: "Active",
-      });
+    const { error } = await supabase.from("websites").insert({
+      owner_id: user.id,
+      url: data.url,
+      name: data.name,
+      niche: data.niche,
+      country: data.country,
+      language: data.language,
+      price_per_link: data.pricePerLink,
+      description: data.description,
+      domain_authority: data.domainAuthority,
+      monthly_visitors: data.monthlyVisitors || 0,
+      backlinks: data.backlinks || 0,
+      orders_completed: data.ordersCompleted || 0,
+      spam_score: data.spamScore,
+      status: "Active",
+    });
 
     if (error) {
       console.error("Error creating website:", error);
@@ -45,6 +51,53 @@ export async function createWebsite(data: {
 
     revalidatePath("/publisher/websites");
     return { success: true };
+  } catch (error) {
+    console.error("Server action error:", error);
+    return { error: "Internal server error" };
+  }
+}
+
+export async function getPublisherWebsites() {
+  try {
+    const supabase = await createClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+
+    if (!user) {
+      return { error: "Unauthorized" };
+    }
+
+    const { data, error } = await supabase
+      .from("websites")
+      .select("*")
+      .eq("owner_id", user.id)
+      .order("created_at", { ascending: false });
+
+    if (error) {
+      console.error("Error fetching websites:", error);
+      return { error: "Failed to fetch websites" };
+    }
+
+    // Map database fields to our application's expected format
+    const websites = data.map((website) => ({
+      id: website.id,
+      url: website.url,
+      name: website.name,
+      niche: website.niche,
+      country: website.country,
+      language: website.language,
+      domainAuthority: website.domain_authority,
+      monthlyVisitors: website.monthly_visitors || 0,
+      backlinks: website.backlinks || 0,
+      spamScore: website.spam_score,
+      pricePerLink: website.price_per_link,
+      ordersCompleted: website.orders_completed || 0,
+      status: website.status,
+      description: website.description,
+    }));
+
+    return { websites };
   } catch (error) {
     console.error("Server action error:", error);
     return { error: "Internal server error" };

@@ -1,32 +1,45 @@
-"use client";
-
-import { useSearchParams, useRouter } from "next/navigation";
+import { redirect } from "next/navigation";
 import { WebsiteStats } from "../components/website-stats";
-import { mockWebsites } from "@/lib/mock-data";
+import { getPublisherWebsites } from "@/app/actions/websites";
 import { PageLayout } from "@/components/page-layout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { useEffect } from "react";
 
-export default function WebsiteStatsPage() {
-  const searchParams = useSearchParams();
-  const router = useRouter();
-  const websiteId = searchParams.get('websiteId');
-  
-  // Find the selected website or default to the first one if none is selected
-  const selectedWebsite = websiteId 
-    ? mockWebsites.find(w => w.id === websiteId) 
-    : (mockWebsites.length > 0 ? mockWebsites[0] : null);
+export default async function WebsiteStatsPage(props: {
+  searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
+}) {
+  const searchParams = await props.searchParams;
+  const websiteId = searchParams?.websiteId as string | undefined;
+
+  const { websites, error } = await getPublisherWebsites();
+
+  if (error || !websites) {
+    return (
+      <PageLayout isHeader={false} className="-mt-4">
+        <div className="space-y-6">
+          <Card>
+            <CardHeader>
+              <CardTitle>Website Stats</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <p className="text-red-500">Failed to load websites: {error}</p>
+            </CardContent>
+          </Card>
+        </div>
+      </PageLayout>
+    );
+  }
 
   // Automatically redirect to the first website if no websiteId is provided
-  useEffect(() => {
-    if (!websiteId && mockWebsites.length > 0) {
-      const firstWebsiteId = mockWebsites[0].id;
-      // Create a new URL with the current pathname and the first website ID
-      const params = new URLSearchParams(searchParams.toString());
-      params.set('websiteId', firstWebsiteId);
-      router.push(`${window.location.pathname}?${params.toString()}`);
-    }
-  }, [websiteId, searchParams, router]);
+  if (!websiteId && websites.length > 0) {
+    redirect(`/publisher/website-stats?websiteId=${websites[0].id}`);
+  }
+
+  // Find the selected website
+  const selectedWebsite = websiteId
+    ? websites.find((w) => w.id === websiteId)
+    : websites.length > 0
+      ? websites[0]
+      : null;
 
   return (
     <PageLayout isHeader={false} className="-mt-4">
