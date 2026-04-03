@@ -511,6 +511,8 @@ export default function ProjectDetailsClient({
     }
   };
 
+  console.log("publishers", publishersList);
+
   const fetchFreelance = async () => {
     setLoadingFreelancePublishers(true);
     try {
@@ -539,7 +541,7 @@ export default function ProjectDetailsClient({
     pubFilters.country,
   ]);
 
-  console.log("selected freelancers:",selectedFreelancers);
+  console.log("selected freelancers:", selectedFreelancers);
   const handleGeneratePlan = async () => {
     try {
       setGeneratingPlan(true);
@@ -565,7 +567,7 @@ export default function ProjectDetailsClient({
         avgCompetitorReferringDomains.toString(),
       );
       formData.append("client_prompt", clientPrompt);
-      console.log("Inside selected freelancers:",selectedFreelancers);
+      console.log("Inside selected freelancers:", selectedFreelancers);
       if (publisherTab === "companies") {
         if (selectedPublisherPrice !== null) {
           formData.append("post_price", selectedPublisherPrice.toString());
@@ -575,13 +577,16 @@ export default function ProjectDetailsClient({
         }
       } else if (publisherTab === "freelancer") {
         if (selectedFreelancers.length > 0) {
-          
           // Send selected freelancers and their selected packages
           const freelancersWithPackages = selectedFreelancers.map((f) => ({
             ...f,
             selected_package: selectedPackages[f.id] || null,
           }));
-          console.log("Inside selected freelancers:",selectedFreelancers,freelancersWithPackages);
+          console.log(
+            "Inside selected freelancers:",
+            selectedFreelancers,
+            freelancersWithPackages,
+          );
           formData.append(
             "publishers",
             JSON.stringify(freelancersWithPackages),
@@ -1487,8 +1492,7 @@ export default function ProjectDetailsClient({
                 <Table>
                   <TableHeader>
                     <TableRow>
-                      <TableHead>Domain</TableHead>
-                      <TableHead>DA</TableHead>
+                      <TableHead>Domain</TableHead> <TableHead>DA</TableHead>
                       <TableHead>Backlinks</TableHead>
                       <TableHead>Spam Score</TableHead>
                       <TableHead>Referring domains</TableHead>
@@ -2253,8 +2257,9 @@ export default function ProjectDetailsClient({
 
                 <div className="rounded-md border h-[300px] overflow-hidden flex flex-col mt-4">
                   {publisherTab === "companies" ? (
-                    <div className="grid grid-cols-6 bg-muted p-2 text-xs font-medium border-b shrink-0">
+                    <div className="grid grid-cols-8 bg-muted p-2 text-xs font-medium border-b shrink-0">
                       <div className="col-span-2">Domain</div>
+                      <div className="col-span-2">Publisher</div>
                       <div>DA</div>
                       <div>Spam</div>
                       <div className="text-right">Price</div>
@@ -2342,13 +2347,19 @@ export default function ProjectDetailsClient({
                         return (
                           <div
                             key={pub.domain}
-                            className={`grid grid-cols-6 p-2 text-sm border-b last:border-0 items-center transition-colors ${isSelected ? "bg-primary/10" : "hover:bg-muted/50"}`}
+                            className={`grid grid-cols-8 p-2 text-sm border-b last:border-0 items-center transition-colors ${isSelected ? "bg-primary/10" : "hover:bg-muted/50"}`}
                           >
                             <div
                               className="col-span-2 font-medium truncate pr-2"
                               title={pub.domain}
                             >
                               {pub.domain}
+                            </div>
+                            <div
+                              className="col-span-2 font-medium truncate pr-2"
+                              title={pub.seller_name}
+                            >
+                              {pub.seller_name}
                             </div>
                             <div>{pub?.rank || "N/A"}</div>
                             <div>
@@ -2370,10 +2381,32 @@ export default function ProjectDetailsClient({
                                 ? `${pub.post_price} €`
                                 : "N/A"}
                             </div>
-                            <div className="text-right">
+                            <div className="text-right flex items-center justify-end gap-2">
+                              {pub.pricing_tiers &&
+                                (Array.isArray(pub.pricing_tiers)
+                                  ? pub.pricing_tiers
+                                  : []
+                                ).length > 0 && (
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                    className="h-7 text-xs"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      setViewingFreelancer(pub);
+                                    }}
+                                  >
+                                    View packages
+                                  </Button>
+                                )}
                               <Button
                                 size="sm"
-                                variant={isSelected ? "default" : "outline"}
+                                variant={
+                                  isSelected &&
+                                  !selectedPublisher?.selected_package
+                                    ? "default"
+                                    : "outline"
+                                }
                                 className={
                                   !isSelected &&
                                   (Number(planBudget) || 0) -
@@ -2594,7 +2627,12 @@ export default function ProjectDetailsClient({
               <div className="flex justify-between items-start">
                 <div>
                   <DialogTitle className="text-2xl font-semibold text-foreground">
-                    Packages of {viewingFreelancer?.seller_name}
+                    Packages of{" "}
+                    {viewingFreelancer?.seller_name &&
+                    viewingFreelancer?.seller_name !== "Unknown"
+                      ? viewingFreelancer?.seller_name
+                      : viewingFreelancer?.domain ||
+                        viewingFreelancer?.seller_name}
                   </DialogTitle>
                   <DialogDescription className="text-muted-foreground mt-1 text-base">
                     Select a package for your backlink plan.
@@ -2661,8 +2699,12 @@ export default function ProjectDetailsClient({
                   : []
                 ).map((pkg: any, idx: number) => {
                   const isSelected =
-                    selectedPackages[viewingFreelancer.id]?.name ===
-                    pkg.tier_name;
+                    publisherTab === "companies"
+                      ? selectedPublisherDomain === viewingFreelancer.domain &&
+                        selectedPublisher?.selected_package?.tier_name ===
+                          pkg.tier_name
+                      : selectedPackages[viewingFreelancer.id]?.name ===
+                        pkg.tier_name;
 
                   // Safely render price and extract numeric value for budget checking
                   let displayPrice = "N/A";
@@ -2701,11 +2743,7 @@ export default function ProjectDetailsClient({
                     0,
                   );
 
-                  const companiesCost =
-                    publisherTab === "companies" &&
-                    selectedPublisherPrice !== null
-                      ? selectedPublisherPrice
-                      : 0;
+                  const companiesCost = 0; // Selecting a package for a company replaces any existing selection
 
                   const currentBudget = Number(planBudget) || 0;
                   const wouldExceedBudget =
@@ -2765,43 +2803,62 @@ export default function ProjectDetailsClient({
                             }
                             disabled={!isSelected && wouldExceedBudget}
                             onClick={() => {
-                              if (isSelected) {
-                                // Deselect
-                                const newPkgs = { ...selectedPackages };
-                                delete newPkgs[viewingFreelancer.id];
-                                setSelectedPackages(newPkgs);
-
-                                // Automatically deselect freelancer if no package is selected
-                                setSelectedFreelancerIds((prev) =>
-                                  prev.filter(
-                                    (id) => id !== viewingFreelancer.id,
-                                  ),
-                                );
-                                setSelectedFreelancers((prev) =>
-                                  prev.filter(
-                                    (f) => f.id !== viewingFreelancer.id,
-                                  ),
-                                );
+                              if (publisherTab === "companies") {
+                                if (isSelected) {
+                                  setSelectedPublisherPrice(null);
+                                  setSelectedPublisherDomain(null);
+                                  setSelectedPublisher(null);
+                                } else {
+                                  setSelectedPublisherPrice(
+                                    numericPrice || pkg.price,
+                                  );
+                                  setSelectedPublisherDomain(
+                                    viewingFreelancer.domain,
+                                  );
+                                  setSelectedPublisher({
+                                    ...viewingFreelancer,
+                                    selected_package: pkg,
+                                  });
+                                }
                               } else {
-                                // Select
-                                setSelectedPackages({
-                                  ...selectedPackages,
-                                  [viewingFreelancer.id]: pkg,
-                                });
-                                // Also make sure the freelancer is selected
-                                if (
-                                  !selectedFreelancerIds.includes(
-                                    viewingFreelancer.id,
-                                  )
-                                ) {
-                                  setSelectedFreelancerIds((prev) => [
-                                    ...prev,
-                                    viewingFreelancer.id,
-                                  ]);
-                                  setSelectedFreelancers((prev) => [
-                                    ...prev,
-                                    viewingFreelancer,
-                                  ]);
+                                if (isSelected) {
+                                  // Deselect
+                                  const newPkgs = { ...selectedPackages };
+                                  delete newPkgs[viewingFreelancer.id];
+                                  setSelectedPackages(newPkgs);
+
+                                  // Automatically deselect freelancer if no package is selected
+                                  setSelectedFreelancerIds((prev) =>
+                                    prev.filter(
+                                      (id) => id !== viewingFreelancer.id,
+                                    ),
+                                  );
+                                  setSelectedFreelancers((prev) =>
+                                    prev.filter(
+                                      (f) => f.id !== viewingFreelancer.id,
+                                    ),
+                                  );
+                                } else {
+                                  // Select
+                                  setSelectedPackages({
+                                    ...selectedPackages,
+                                    [viewingFreelancer.id]: pkg,
+                                  });
+                                  // Also make sure the freelancer is selected
+                                  if (
+                                    !selectedFreelancerIds.includes(
+                                      viewingFreelancer.id,
+                                    )
+                                  ) {
+                                    setSelectedFreelancerIds((prev) => [
+                                      ...prev,
+                                      viewingFreelancer.id,
+                                    ]);
+                                    setSelectedFreelancers((prev) => [
+                                      ...prev,
+                                      viewingFreelancer,
+                                    ]);
+                                  }
                                 }
                               }
                             }}

@@ -20,6 +20,7 @@ import { Textarea } from "@/components/ui/textarea";
 export default function PackagesPage() {
   const { user, supabase } = useAuth();
   const { toast } = useToast();
+  const [isPublisherExist, setIsPublisherExist] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [isFetching, setIsFetching] = useState(true);
 
@@ -41,6 +42,7 @@ export default function PackagesPage() {
     },
   });
 
+  console.log("packages", packages);
   useEffect(() => {
     async function loadPackages() {
       if (!user) return;
@@ -50,8 +52,11 @@ export default function PackagesPage() {
           .from("publishers")
           .select("pricing_tiers")
           .eq("profile_id", user.id)
-          .single();
-
+          .maybeSingle();
+        console.log(data);
+        if (data) {
+          setIsPublisherExist(true);
+        }
         if (error) throw error;
 
         if (
@@ -85,6 +90,7 @@ export default function PackagesPage() {
     loadPackages();
   }, [user, supabase]);
 
+  console.log("user", user);
   const handleChange = (
     pkg: "basic" | "standard" | "premium",
     field: string,
@@ -164,17 +170,38 @@ export default function PackagesPage() {
         },
       ];
 
-      const { error } = await supabase
-        .from("publishers")
-        .update({ pricing_tiers: pricingTiers })
-        .eq("profile_id", user.id);
+      console.log("pricingTiers", pricingTiers, user);
+      if (!isPublisherExist) {
+        const { data, error } = await supabase.from("publishers").insert({
+          seller_name: user?.name || user?.username || "Unknown",
+          publisher_type: user?.publisher_type,
+          profile_id: user.id,
+          pricing_tiers: pricingTiers,
+        });
 
-      if (error) throw error;
+        console.log("inserted data", data);
 
-      toast({
-        title: "Packages Saved",
-        description: "Your pricing packages have been updated successfully.",
-      });
+        if (error) throw error;
+
+        toast({
+          title: "Packages Saved",
+          description: "Your pricing packages have been updated successfully.",
+        });
+      } else {
+        const { data, error } = await supabase
+          .from("publishers")
+          .update({ pricing_tiers: pricingTiers })
+          .eq("profile_id", user.id);
+
+        console.log("updated data", data);
+
+        if (error) throw error;
+
+        toast({
+          title: "Packages Saved",
+          description: "Your pricing packages have been updated successfully.",
+        });
+      }
     } catch (error: any) {
       console.error("Error saving packages:", error);
       toast({

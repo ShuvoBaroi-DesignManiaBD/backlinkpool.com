@@ -348,17 +348,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   /**
    * Logout function
-   * Clears user data and redirects to home page
+   * Clears user data and redirects to login page
    */
   const logout = async () => {
     try {
+      // Perform server-side logout first to clear cookies
+      await supabase.auth.signOut();
+      
       // Optimistic update - clear user immediately
       setUser(null);
-      router.push("/");
-      router.refresh();
-
-      // Perform server-side logout
-      await supabase.auth.signOut();
+      
+      // Perform a hard redirect to clear all Next.js client-side cache
+      // This prevents issues where RSC payloads are rendered as raw text
+      window.location.href = "/login";
     } catch (error) {
       console.error("Logout failed:", error);
     }

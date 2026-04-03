@@ -75,18 +75,67 @@ export async function getPublishers(filters: PublisherFilter) {
       try {
         const supabase = createClient(supabaseUrl, supabaseKey);
 
-        const { data: allData, error: dbError } = await supabase
-          .from("domains")
-          .select("domain, organic_etv, spam_score, rank, post_price")
-          .order("organic_etv", { ascending: false })
-          .limit(topN || 1000); // Higher limit for "all"
-
-        if (!dbError && allData && allData.length > 0) {
-          // Deduplicate by domain
-          const uniqueDomains = Array.from(
-            new Map(allData.map((item) => [item.domain, item])).values(),
+        const { data: websitesData, error: websitesError } = await supabase
+          .from("websites")
+          .select(
+            "id, url, owner_id, monthly_visitors, spam_score, domain_authority, price_per_link",
           );
-          return uniqueDomains;
+
+        if (!websitesError && websitesData && websitesData.length > 0) {
+          const ownerIds = Array.from(
+            new Set(websitesData.map((w: any) => w.owner_id).filter(Boolean)),
+          );
+
+          let publishersMap: Record<string, any> = {};
+
+          if (ownerIds.length > 0) {
+            const { data: publishersData, error: pubError } = await supabase
+              .from("publishers")
+              .select("profile_id, seller_name, pricing_tiers")
+              .in("profile_id", ownerIds);
+
+            if (!pubError && publishersData) {
+              publishersData.forEach((pub: any) => {
+                publishersMap[pub.profile_id] = pub;
+              });
+            }
+          }
+
+          const mappedWebsites = websitesData.map((w: any) => {
+            const pub = w.owner_id ? publishersMap[w.owner_id] : null;
+            let pricingTiers = null;
+
+            if (pub && pub.pricing_tiers) {
+              let parsedTiers = pub.pricing_tiers;
+              if (typeof parsedTiers === "string") {
+                try {
+                  parsedTiers = JSON.parse(parsedTiers);
+                } catch (e) {
+                  console.warn("Failed to parse pricing tiers", e);
+                }
+              }
+              if (Array.isArray(parsedTiers) && parsedTiers.length > 0) {
+                pricingTiers = parsedTiers;
+              }
+            }
+
+            return {
+              id: w.id,
+              domain: w.url
+                ? w.url.replace(/^https?:\/\//, "").replace(/\/$/, "")
+                : "Unknown",
+              organic_etv: w.monthly_visitors || 0,
+              spam_score: w.spam_score || 0,
+              rank: w.domain_authority || 0,
+              post_price: w.price_per_link,
+              seller_name: pub?.seller_name || "Unknown",
+              pricing_tiers: pricingTiers,
+            };
+          });
+
+          console.log(mappedWebsites);
+          
+          return mappedWebsites;
         } else {
           console.log(
             "DB fetch returned empty, falling back to popular categories API fetch.",
