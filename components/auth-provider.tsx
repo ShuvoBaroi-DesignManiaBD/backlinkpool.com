@@ -362,9 +362,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       // Optimistic update - clear user immediately
       setUser(null);
       
-      // Perform a hard redirect to clear all Next.js client-side cache
-      // This prevents issues where RSC payloads are rendered as raw text
-      window.location.href = "/login";
+      // Use Next.js router for client-side navigation
+      // Followed by router.refresh() to clear the Next.js client-side router cache
+      router.push("/login");
+      router.refresh();
     } catch (error) {
       console.error("Logout failed:", error);
       setIsLoggingOut(false);
