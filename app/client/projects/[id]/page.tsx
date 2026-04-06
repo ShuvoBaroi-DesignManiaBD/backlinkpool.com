@@ -107,7 +107,8 @@ export default async function ProjectDetailsPage({
   if (competitors.length === 0 && projectData.domain) {
       console.log("No competitors found in DB, fetching...");
       // We call the server action directly to populate the DB and get the data
-      const result = await refreshCompetitors(projectId);
+      // Pass skipRevalidate = true since we are currently rendering a server component
+      const result = await refreshCompetitors(projectId, true);
       if (result && result.success && result.data) {
           competitors = result.data.sort((a: any, b: any) => b.domain_authority - a.domain_authority);
       }

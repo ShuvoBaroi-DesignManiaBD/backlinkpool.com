@@ -4,7 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { revalidatePath } from "next/cache";
 import { getCompetitors } from "@/app/actions/analyze-domain";
 
-export async function refreshCompetitors(projectId: string) {
+export async function refreshCompetitors(projectId: string, skipRevalidate: boolean = false) {
   const supabase = await createClient();
 
   // 1. Get project domain
@@ -30,7 +30,9 @@ export async function refreshCompetitors(projectId: string) {
     if (!competitorsList || competitorsList.length === 0) {
       // If no competitors found, just return empty list (and maybe clear DB?)
       await supabase.from('project_competitors').delete().eq('project_id', projectId);
-      revalidatePath(`/client/projects/${projectId}`);
+      if (!skipRevalidate) {
+        revalidatePath(`/client/projects/${projectId}`);
+      }
       return { success: true, data: [] };
     }
 
@@ -73,7 +75,9 @@ export async function refreshCompetitors(projectId: string) {
 
     if (insertError) throw insertError;
 
-    revalidatePath(`/client/projects/${projectId}`);
+    if (!skipRevalidate) {
+      revalidatePath(`/client/projects/${projectId}`);
+    }
     return { success: true, data: inserted };
 
   } catch (e: any) {

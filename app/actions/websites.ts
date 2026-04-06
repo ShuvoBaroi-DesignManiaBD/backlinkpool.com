@@ -16,6 +16,7 @@ export async function createWebsite(data: {
   backlinks?: number;
   ordersCompleted?: number;
   spamScore: number;
+  pricingTiers?: any[];
 }) {
   try {
     const supabase = await createClient();
@@ -41,6 +42,7 @@ export async function createWebsite(data: {
       backlinks: data.backlinks || 0,
       orders_completed: data.ordersCompleted || 0,
       spam_score: data.spamScore,
+      pricing_tiers: data.pricingTiers || [],
       status: "Active",
     });
 
@@ -50,6 +52,50 @@ export async function createWebsite(data: {
     }
 
     revalidatePath("/publisher/websites");
+    return { success: true };
+  } catch (error) {
+    console.error("Server action error:", error);
+    return { error: "Internal server error" };
+  }
+}
+
+export async function updateWebsitePackages(
+  websiteId: string,
+  pricingTiers: any[],
+) {
+  try {
+    const supabase = await createClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+
+    if (!user) {
+      return { error: "Unauthorized" };
+    }
+
+    // Verify ownership
+    const { data: website, error: verifyError } = await supabase
+      .from("websites")
+      .select("id")
+      .eq("id", websiteId)
+      .eq("owner_id", user.id)
+      .single();
+
+    if (verifyError || !website) {
+      return { error: "Website not found or unauthorized" };
+    }
+
+    const { error: updateError } = await supabase
+      .from("websites")
+      .update({ pricing_tiers: pricingTiers })
+      .eq("id", websiteId);
+
+    if (updateError) {
+      console.error("Error updating packages:", updateError);
+      return { error: "Failed to update packages" };
+    }
+
+    revalidatePath("/publisher/packages");
     return { success: true };
   } catch (error) {
     console.error("Server action error:", error);
@@ -95,6 +141,7 @@ export async function getPublisherWebsites() {
       ordersCompleted: website.orders_completed || 0,
       status: website.status,
       description: website.description,
+      pricing_tiers: website.pricing_tiers || [],
     }));
 
     return { websites };

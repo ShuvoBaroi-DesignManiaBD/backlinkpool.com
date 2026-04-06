@@ -72,7 +72,6 @@ export default function RegisterPage() {
     niche: "",
     country: "",
     language: "",
-    pricePerPost: "",
     // Client specific fields
     company: "",
     // Writer specific fields
@@ -487,19 +486,6 @@ export default function RegisterPage() {
                                 name="language"
                                 placeholder="English"
                                 value={formData.language}
-                                onChange={handleChange}
-                              />
-                            </div>
-                            <div className="space-y-2">
-                              <Label htmlFor="pricePerPost">
-                                Price per post
-                              </Label>
-                              <Input
-                                id="pricePerPost"
-                                name="pricePerPost"
-                                type="number"
-                                placeholder="50"
-                                value={formData.pricePerPost}
                                 onChange={handleChange}
                               />
                             </div>

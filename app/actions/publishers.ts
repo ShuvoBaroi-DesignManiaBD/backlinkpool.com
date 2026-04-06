@@ -78,7 +78,7 @@ export async function getPublishers(filters: PublisherFilter) {
         const { data: websitesData, error: websitesError } = await supabase
           .from("websites")
           .select(
-            "id, url, owner_id, monthly_visitors, spam_score, domain_authority, price_per_link",
+            "id, url, owner_id, monthly_visitors, spam_score, domain_authority, price_per_link,packages",
           );
 
         if (!websitesError && websitesData && websitesData.length > 0) {
@@ -101,12 +101,14 @@ export async function getPublishers(filters: PublisherFilter) {
             }
           }
 
-          const mappedWebsites = websitesData.map((w: any) => {
+          console.log(websitesData);
+          
+          const mappedWebsites = websitesData?.map((w: any) => {
             const pub = w.owner_id ? publishersMap[w.owner_id] : null;
             let pricingTiers = null;
-
-            if (pub && pub.pricing_tiers) {
-              let parsedTiers = pub.pricing_tiers;
+            console.log("packages",pub.packages, pub);
+            if (pub && w.packages) {
+              let parsedTiers = w.packages;
               if (typeof parsedTiers === "string") {
                 try {
                   parsedTiers = JSON.parse(parsedTiers);
@@ -133,7 +135,7 @@ export async function getPublishers(filters: PublisherFilter) {
             };
           });
 
-          console.log(mappedWebsites);
+          console.log(mappedWebsites?.pricing_tiers);
           
           return mappedWebsites;
         } else {

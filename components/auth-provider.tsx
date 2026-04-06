@@ -37,7 +37,6 @@ export type RegisterData = {
   niche?: string;
   country?: string;
   language?: string;
-  pricePerPost?: string;
   company?: string;
   specialties?: string;
   experience?: string;

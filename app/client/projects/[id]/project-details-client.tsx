@@ -42,6 +42,7 @@ import {
   ChevronsUpDown,
   Clock,
   CreditCard,
+  Link2,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -226,6 +227,10 @@ export default function ProjectDetailsClient({
     string | null
   >(null);
 
+  // For multiple companies/agencies
+  const [selectedCompanyIds, setSelectedCompanyIds] = useState<string[]>([]);
+  const [selectedCompanies, setSelectedCompanies] = useState<any[]>([]);
+
   // For multiple freelancers and their packages
   const [selectedFreelancerIds, setSelectedFreelancerIds] = useState<string[]>(
     [],
@@ -234,7 +239,7 @@ export default function ProjectDetailsClient({
   const [viewingFreelancer, setViewingFreelancer] = useState<any>(null);
   const [selectedPackages, setSelectedPackages] = useState<Record<string, any>>(
     {},
-  ); // Maps freelancer id to selected package
+  ); // Maps freelancer/company id to selected package
 
   const [publisherTab, setPublisherTab] = useState<"freelancer" | "companies">(
     "freelancer",
@@ -527,21 +532,10 @@ export default function ProjectDetailsClient({
 
   useEffect(() => {
     if (planStep === 2) {
-      if (publisherTab === "companies") {
-        fetchPublishers();
-      } else {
-        fetchFreelance();
-      }
+      fetchPublishers();
     }
-  }, [
-    planStep,
-    publisherTab,
-    pubFilters.niche,
-    pubFilters.language,
-    pubFilters.country,
-  ]);
+  }, [planStep, pubFilters.niche, pubFilters.language, pubFilters.country]);
 
-  console.log("selected freelancers:", selectedFreelancers);
   const handleGeneratePlan = async () => {
     try {
       setGeneratingPlan(true);
@@ -567,56 +561,36 @@ export default function ProjectDetailsClient({
         avgCompetitorReferringDomains.toString(),
       );
       formData.append("client_prompt", clientPrompt);
-      console.log("Inside selected freelancers:", selectedFreelancers);
-      if (publisherTab === "companies") {
-        if (selectedPublisherPrice !== null) {
-          formData.append("post_price", selectedPublisherPrice.toString());
-        }
-        if (selectedPublisher) {
-          formData.append("publisher", JSON.stringify(selectedPublisher));
-        }
-      } else if (publisherTab === "freelancer") {
-        if (selectedFreelancers.length > 0) {
-          // Send selected freelancers and their selected packages
-          const freelancersWithPackages = selectedFreelancers.map((f) => ({
-            ...f,
-            selected_package: selectedPackages[f.id] || null,
-          }));
-          console.log(
-            "Inside selected freelancers:",
-            selectedFreelancers,
-            freelancersWithPackages,
-          );
-          formData.append(
-            "publishers",
-            JSON.stringify(freelancersWithPackages),
-          );
 
-          // Optionally calculate an average or min price to send as post_price if needed by the plan generator
-          const prices = freelancersWithPackages
-            .map((f) => {
-              if (
-                f.selected_package &&
-                typeof f.selected_package.price === "number"
-              )
-                return f.selected_package.price;
-              if (
-                f.selected_package &&
-                typeof f.selected_package.price === "string"
-              ) {
-                const num = parseFloat(
-                  f.selected_package.price.replace(/[^0-9.]/g, ""),
-                );
-                return isNaN(num) ? f.starting_price : num;
-              }
-              return f.starting_price;
-            })
-            .filter((p) => p !== null && p !== undefined);
-
-          if (prices.length > 0) {
-            const avgPrice = prices.reduce((a, b) => a + b, 0) / prices.length;
-            formData.append("post_price", avgPrice.toString());
+      if (selectedCompanies.length > 0) {
+        const publishersData = selectedCompanies.map((c) => {
+          const pkg = selectedPackages[c.id] || null;
+          let price = c?.post_price || c.starting_price || 0;
+          if (pkg && typeof pkg.price === "number") {
+            price = pkg.price;
+          } else if (pkg && typeof pkg.price === "string") {
+            const num = parseFloat(pkg.price.replace(/[^0-9.]/g, ""));
+            if (!isNaN(num)) price = num;
           }
+          return {
+            publisher_id: c.id,
+            publisher_name:
+              c.name || c.seller_name || c.website_url || c.domain,
+            selected_package: pkg,
+            post_price: price,
+          };
+        });
+
+        formData.append("publishers", JSON.stringify(publishersData));
+
+        // Calculate an average price to send as post_price
+        const prices = publishersData
+          .map((p) => p?.post_price)
+          .filter((p) => p !== null && p !== undefined);
+
+        if (prices.length > 0) {
+          const avgPrice = prices.reduce((a, b) => a + b, 0) / prices.length;
+          formData.append("post_price", avgPrice.toString());
         }
       }
 
@@ -653,50 +627,10 @@ export default function ProjectDetailsClient({
   };
 
   // Publisher filtering and pagination
-  const currentPublishersList =
-    publisherTab === "companies" ? publishersList : freelancePublishersList;
-  const currentLoadingPublishers =
-    publisherTab === "companies"
-      ? loadingPublishers
-      : loadingFreelancePublishers;
+  const currentPublishersList = publishersList;
+  const currentLoadingPublishers = loadingPublishers;
 
   const filteredPublishers = useMemo(() => {
-    if (publisherTab === "freelancer") {
-      return freelancePublishersList.filter((pub) => {
-        if (
-          freelanceFilters.searchTerm &&
-          !pub.seller_name
-            ?.toLowerCase()
-            .includes(freelanceFilters.searchTerm.toLowerCase()) &&
-          !pub.profile_url
-            ?.toLowerCase()
-            .includes(freelanceFilters.searchTerm.toLowerCase())
-        )
-          return false;
-        if (
-          freelanceFilters.minRating &&
-          (pub.star_rating || 0) < Number(freelanceFilters.minRating)
-        )
-          return false;
-        if (
-          freelanceFilters.minReviews &&
-          (pub.total_reviews || 0) < Number(freelanceFilters.minReviews)
-        )
-          return false;
-        if (
-          freelanceFilters.minPrice &&
-          (pub.starting_price || 0) < Number(freelanceFilters.minPrice)
-        )
-          return false;
-        if (
-          freelanceFilters.maxPrice &&
-          (pub.starting_price || 0) > Number(freelanceFilters.maxPrice)
-        )
-          return false;
-        return true;
-      });
-    }
-
     return publishersList.filter((pub) => {
       if (
         pubSearchTerm &&
@@ -709,12 +643,12 @@ export default function ProjectDetailsClient({
         return false;
       if (
         pubFilters.minPrice &&
-        (pub.post_price || 0) < Number(pubFilters.minPrice)
+        (pub?.post_price || 0) < Number(pubFilters.minPrice)
       )
         return false;
       if (
         pubFilters.maxPrice &&
-        (pub.post_price || 0) > Number(pubFilters.maxPrice)
+        (pub?.post_price || 0) > Number(pubFilters.maxPrice)
       )
         return false;
       if (
@@ -724,14 +658,7 @@ export default function ProjectDetailsClient({
         return false;
       return true;
     });
-  }, [
-    publisherTab,
-    publishersList,
-    freelancePublishersList,
-    pubSearchTerm,
-    pubFilters,
-    freelanceFilters,
-  ]);
+  }, [publishersList, pubSearchTerm, pubFilters]);
 
   const pubTotalItems = filteredPublishers.length;
   const pubTotalPages = Math.ceil(pubTotalItems / pubPageSize);
@@ -1957,36 +1884,9 @@ export default function ProjectDetailsClient({
                   );
                 })()}
 
-                <Tabs
-                  value={publisherTab}
-                  onValueChange={(val) => {
-                    setPublisherTab(val as "freelancer" | "companies");
-                    setPubCurrentPage(1);
-                    setSelectedPublisherDomain(null);
-                    setSelectedPublisherPrice(null);
-                    setSelectedPublisher(null);
-                    setSelectedFreelancerIds([]);
-                    setSelectedFreelancers([]);
-                  }}
-                  className="w-full"
-                >
-                  <TabsList className="grid w-full grid-cols-2 mb-4">
-                    <TabsTrigger value="freelancer">Freelancer</TabsTrigger>
-                    <TabsTrigger value="companies">
-                      Companies/Agencies
-                    </TabsTrigger>
-                  </TabsList>
+                {/* Tabs removed as per requirement */}
 
-                  {/* Both tabs share the same filters and table layout for now, but use different data sources based on publisherTab */}
-                  <TabsContent value="freelancer" className="mt-0">
-                    {/* Empty content here because we share the UI below, just wrapped Tabs around it */}
-                  </TabsContent>
-                  <TabsContent value="companies" className="mt-0">
-                    {/* Empty content here */}
-                  </TabsContent>
-                </Tabs>
-
-                {publisherTab === "companies" && (
+                {/* {publisherTab === "companies" && (
                   <>
                     <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
                       <div className="col-span-2 md:col-span-1">
@@ -2253,27 +2153,17 @@ export default function ProjectDetailsClient({
                       </Button>
                     </div>
                   </div>
-                )}
+                )} */}
 
                 <div className="rounded-md border h-[300px] overflow-hidden flex flex-col mt-4">
-                  {publisherTab === "companies" ? (
-                    <div className="grid grid-cols-8 bg-muted p-2 text-xs font-medium border-b shrink-0">
-                      <div className="col-span-2">Domain</div>
-                      <div className="col-span-2">Publisher</div>
-                      <div>DA</div>
-                      <div>Spam</div>
-                      <div className="text-right">Price</div>
-                      <div className="text-right">Action</div>
-                    </div>
-                  ) : (
-                    <div className="grid grid-cols-6 bg-muted p-2 text-xs font-medium border-b shrink-0">
-                      <div className="col-span-2">Name</div>
-                      <div className="col-span-1">Rating</div>
-                      <div className="col-span-1">Reviews</div>
-                      <div className="text-right">Starting Price</div>
-                      <div className="text-right">Action</div>
-                    </div>
-                  )}
+                  <div className="grid grid-cols-9 bg-muted p-2 text-xs font-medium border-b shrink-0">
+                    <div className="col-span-2">Domain</div>
+                    <div className="">Publisher</div>
+                    <div>DA</div>
+                    <div>Spam</div>
+                    <div className="text-right">Price</div>
+                    <div className="text-right col-span-3">Action</div>
+                  </div>
 
                   <div className="overflow-y-auto flex-1 p-0">
                     {currentLoadingPublishers ? (
@@ -2287,67 +2177,19 @@ export default function ProjectDetailsClient({
                       </div>
                     ) : (
                       paginatedPublishers.map((pub) => {
-                        const isSelected =
-                          publisherTab === "freelancer"
-                            ? selectedFreelancerIds.includes(pub.id)
-                            : selectedPublisherDomain === pub.domain;
+                        const isSelected = selectedCompanyIds.includes(pub.id);
 
-                        if (publisherTab === "freelancer") {
-                          return (
-                            <div
-                              key={pub.id || pub.domain}
-                              className={`grid grid-cols-6 p-2 text-sm border-b last:border-0 items-center transition-colors ${isSelected ? "bg-primary/10" : "hover:bg-muted/50"}`}
-                            >
-                              <div
-                                className="col-span-2 font-medium truncate pr-2 flex flex-col"
-                                title={pub.seller_name}
-                              >
-                                <span>{pub.seller_name}</span>
-                                {pub.profile_url && (
-                                  <a
-                                    href={pub.profile_url}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="text-xs text-muted-foreground hover:underline truncate"
-                                    onClick={(e) => e.stopPropagation()}
-                                  >
-                                    {pub.profile_url}
-                                  </a>
-                                )}
-                              </div>
-                              <div className="col-span-1 flex items-center gap-1">
-                                {pub.star_rating}{" "}
-                                <span className="text-yellow-500 text-xs">
-                                  ★
-                                </span>
-                              </div>
-                              <div className="col-span-1">
-                                {pub.total_reviews}
-                              </div>
-                              <div className="text-right font-medium text-green-600">
-                                {pub.starting_price !== null &&
-                                pub.starting_price !== undefined
-                                  ? `${pub.starting_price} USD`
-                                  : "N/A"}
-                              </div>
-                              <div className="text-right flex items-center justify-end gap-2">
-                                <Button
-                                  size="sm"
-                                  variant={isSelected ? "default" : "outline"}
-                                  className="h-7 text-xs"
-                                  onClick={() => setViewingFreelancer(pub)}
-                                >
-                                  {isSelected ? "Selected" : "View"}
-                                </Button>
-                              </div>
-                            </div>
-                          );
-                        }
+                        const hasPackages =
+                          pub.pricing_tiers &&
+                          (Array.isArray(pub.pricing_tiers)
+                            ? pub.pricing_tiers
+                            : []
+                          ).length > 0;
 
                         return (
                           <div
                             key={pub.domain}
-                            className={`grid grid-cols-8 p-2 text-sm border-b last:border-0 items-center transition-colors ${isSelected ? "bg-primary/10" : "hover:bg-muted/50"}`}
+                            className={`grid grid-cols-9 p-2 text-sm border-b last:border-0 items-center transition-colors ${isSelected ? "bg-primary/10" : "hover:bg-muted/50"}`}
                           >
                             <div
                               className="col-span-2 font-medium truncate pr-2"
@@ -2356,7 +2198,7 @@ export default function ProjectDetailsClient({
                               {pub.domain}
                             </div>
                             <div
-                              className="col-span-2 font-medium truncate pr-2"
+                              className="col-span-1 font-medium truncate pr-2"
                               title={pub.seller_name}
                             >
                               {pub.seller_name}
@@ -2376,88 +2218,141 @@ export default function ProjectDetailsClient({
                               </span>
                             </div>
                             <div className="text-right font-medium">
-                              {pub.post_price !== null &&
-                              pub.post_price !== undefined
-                                ? `${pub.post_price} €`
-                                : "N/A"}
+                              {pub.pricing_tiers
+                                ? pub.pricing_tiers[0].price
+                                : pub?.post_price !== null &&
+                                    pub?.post_price !== undefined
+                                  ? `${pub?.post_price} €`
+                                  : "N/A"}
                             </div>
-                            <div className="text-right flex items-center justify-end gap-2">
-                              {pub.pricing_tiers &&
-                                (Array.isArray(pub.pricing_tiers)
-                                  ? pub.pricing_tiers
-                                  : []
-                                ).length > 0 && (
-                                  <Button
-                                    size="sm"
-                                    variant="outline"
-                                    className="h-7 text-xs"
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      setViewingFreelancer(pub);
-                                    }}
-                                  >
-                                    View packages
-                                  </Button>
-                                )}
-                              <Button
-                                size="sm"
-                                variant={
-                                  isSelected &&
-                                  !selectedPublisher?.selected_package
-                                    ? "default"
-                                    : "outline"
-                                }
-                                className={
-                                  !isSelected &&
-                                  (Number(planBudget) || 0) -
-                                    (publisherTab === "freelancer"
-                                      ? selectedFreelancers.reduce(
-                                          (total, f) => {
-                                            const pkg = selectedPackages[f.id];
-                                            if (pkg && pkg.price) {
-                                              const p =
-                                                typeof pkg.price === "string"
-                                                  ? parseFloat(
-                                                      pkg.price.replace(
-                                                        /[^0-9.]/g,
-                                                        "",
-                                                      ),
-                                                    )
-                                                  : pkg.price;
-                                              return total + (isNaN(p) ? 0 : p);
-                                            }
-                                            return (
-                                              total + (f.starting_price || 0)
-                                            );
-                                          },
-                                          0,
-                                        )
-                                      : 0) <
-                                    pub.post_price
-                                    ? "h-7 text-xs opacity-50 cursor-not-allowed"
-                                    : "h-7 text-xs"
-                                }
-                                onClick={() => {
-                                  if (isSelected) {
-                                    setSelectedPublisherPrice(null);
-                                    setSelectedPublisherDomain(null);
-                                    setSelectedPublisher(null);
-                                  } else {
-                                    setSelectedPublisherPrice(pub.post_price);
-                                    setSelectedPublisherDomain(pub.domain);
-                                    setSelectedPublisher(pub);
+                            <div className="col-span-3 text-right flex items-center justify-end gap-2">
+                              {hasPackages && (
+                                <Button
+                                  size="sm"
+                                  variant={
+                                    isSelected && selectedPackages[pub.id]
+                                      ? "default"
+                                      : "outline"
                                   }
-                                }}
-                                disabled={
-                                  pub.post_price === null ||
-                                  pub.post_price === undefined ||
-                                  (!isSelected &&
+                                  className="h-7 text-xs"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setViewingFreelancer(pub);
+                                  }}
+                                >
+                                  {isSelected && selectedPackages[pub.id]
+                                    ? "Package Selected"
+                                    : "View packages"}
+                                </Button>
+                              )}
+
+                              {!hasPackages && (
+                                <Button
+                                  size="sm"
+                                  variant={isSelected ? "default" : "outline"}
+                                  className={
+                                    !isSelected &&
                                     (Number(planBudget) || 0) -
-                                      (publisherTab === "freelancer"
-                                        ? selectedFreelancers.reduce(
-                                            (total, f) => {
+                                      selectedCompanies.reduce((total, c) => {
+                                        const pkg = selectedPackages[c.id];
+                                        if (pkg && pkg.price) {
+                                          const p =
+                                            typeof pkg.price === "string"
+                                              ? parseFloat(
+                                                  pkg.price.replace(
+                                                    /[^0-9.]/g,
+                                                    "",
+                                                  ),
+                                                )
+                                              : pkg.price;
+                                          return total + (isNaN(p) ? 0 : p);
+                                        }
+                                        return (
+                                          total +
+                                          (c?.post_price ||
+                                            c.starting_price ||
+                                            0)
+                                        );
+                                      }, 0) <
+                                      pub?.post_price
+                                      ? "h-7 text-xs opacity-50 cursor-not-allowed"
+                                      : "h-7 text-xs"
+                                  }
+                                  onClick={() => {
+                                    if (isSelected) {
+                                      // Deselect
+                                      const newPkgs = { ...selectedPackages };
+                                      delete newPkgs[pub.id];
+                                      setSelectedPackages(newPkgs);
+                                      setSelectedCompanyIds((prev) =>
+                                        prev.filter((id) => id !== pub.id),
+                                      );
+                                      setSelectedCompanies((prev) =>
+                                        prev.filter((c) => c.id !== pub.id),
+                                      );
+                                    } else {
+                                      // Check if another domain from the same publisher has a package selected
+                                      const hasPackageFromSamePublisher =
+                                        selectedCompanies.some(
+                                          (c) =>
+                                            c.owner_id === pub.owner_id &&
+                                            selectedPackages[c.id],
+                                        );
+                                      if (hasPackageFromSamePublisher) {
+                                        toast.error(
+                                          "You cannot select this domain because a package is already selected for this publisher.",
+                                        );
+                                        return;
+                                      }
+
+                                      // Select
+                                      setSelectedCompanyIds((prev) => [
+                                        ...prev,
+                                        pub.id,
+                                      ]);
+                                      setSelectedCompanies((prev) => [
+                                        ...prev,
+                                        pub,
+                                      ]);
+                                    }
+                                  }}
+                                  disabled={
+                                    pub?.post_price === null ||
+                                    pub?.post_price === undefined ||
+                                    (!isSelected &&
+                                      (Number(planBudget) || 0) -
+                                        selectedCompanies.reduce((total, c) => {
+                                          const pkg = selectedPackages[c.id];
+                                          if (pkg && pkg.price) {
+                                            const p =
+                                              typeof pkg.price === "string"
+                                                ? parseFloat(
+                                                    pkg.price.replace(
+                                                      /[^0-9.]/g,
+                                                      "",
+                                                    ),
+                                                  )
+                                                : pkg.price;
+                                            return total + (isNaN(p) ? 0 : p);
+                                          }
+                                          return (
+                                            total +
+                                            (c?.post_price ||
+                                              c.starting_price ||
+                                              0)
+                                          );
+                                        }, 0) <
+                                        pub?.post_price)
+                                  }
+                                >
+                                  {isSelected
+                                    ? "Selected"
+                                    : !isSelected &&
+                                        (Number(planBudget) || 0) -
+                                          selectedCompanies.reduce(
+                                            (total, c) => {
                                               const pkg =
-                                                selectedPackages[f.id];
+                                                selectedPackages[c.id];
                                               if (pkg && pkg.price) {
                                                 const p =
                                                   typeof pkg.price === "string"
@@ -2473,51 +2368,19 @@ export default function ProjectDetailsClient({
                                                 );
                                               }
                                               return (
-                                                total + (f.starting_price || 0)
+                                                total +
+                                                (c?.post_price ||
+                                                  c.starting_price ||
+                                                  0)
                                               );
                                             },
                                             0,
-                                          )
-                                        : 0) <
-                                      pub.post_price)
-                                }
-                              >
-                                {isSelected
-                                  ? "Selected"
-                                  : !isSelected &&
-                                      (Number(planBudget) || 0) -
-                                        (publisherTab === "freelancer"
-                                          ? selectedFreelancers.reduce(
-                                              (total, f) => {
-                                                const pkg =
-                                                  selectedPackages[f.id];
-                                                if (pkg && pkg.price) {
-                                                  const p =
-                                                    typeof pkg.price ===
-                                                    "string"
-                                                      ? parseFloat(
-                                                          pkg.price.replace(
-                                                            /[^0-9.]/g,
-                                                            "",
-                                                          ),
-                                                        )
-                                                      : pkg.price;
-                                                  return (
-                                                    total + (isNaN(p) ? 0 : p)
-                                                  );
-                                                }
-                                                return (
-                                                  total +
-                                                  (f.starting_price || 0)
-                                                );
-                                              },
-                                              0,
-                                            )
-                                          : 0) <
-                                        pub.post_price
-                                    ? "Over Budget"
-                                    : "Select"}
-                              </Button>
+                                          ) <
+                                          pub?.post_price
+                                      ? "Over Budget"
+                                      : "Select"}
+                                </Button>
+                              )}
                             </div>
                           </div>
                         );
@@ -2591,13 +2454,7 @@ export default function ProjectDetailsClient({
                 </Button>
                 <Button
                   onClick={handleGeneratePlan}
-                  disabled={
-                    generatingPlan ||
-                    (publisherTab === "companies" &&
-                      selectedPublisherPrice === null) ||
-                    (publisherTab === "freelancer" &&
-                      selectedFreelancers.length === 0)
-                  }
+                  disabled={generatingPlan || selectedCompanies.length === 0}
                 >
                   {generatingPlan ? (
                     <>
@@ -2646,22 +2503,17 @@ export default function ProjectDetailsClient({
               const currentBudget = Number(planBudget) || 0;
               const remainingBudget =
                 currentBudget -
-                (publisherTab === "companies" && selectedPublisherPrice !== null
-                  ? selectedPublisherPrice
-                  : 0) -
-                (publisherTab === "freelancer"
-                  ? selectedFreelancers.reduce((total, f) => {
-                      const pkg = selectedPackages[f.id];
-                      if (pkg && pkg.price) {
-                        const p =
-                          typeof pkg.price === "string"
-                            ? parseFloat(pkg.price.replace(/[^0-9.]/g, ""))
-                            : pkg.price;
-                        return total + (isNaN(p) ? 0 : p);
-                      }
-                      return total + (f.starting_price || 0);
-                    }, 0)
-                  : 0);
+                selectedCompanies.reduce((total, c) => {
+                  const pkg = selectedPackages[c.id];
+                  if (pkg && pkg.price) {
+                    const p =
+                      typeof pkg.price === "string"
+                        ? parseFloat(pkg.price.replace(/[^0-9.]/g, ""))
+                        : pkg.price;
+                    return total + (isNaN(p) ? 0 : p);
+                  }
+                  return total + (c?.post_price || c.starting_price || 0);
+                }, 0);
               return (
                 <div className="flex justify-between items-center bg-muted/50 p-4 rounded-lg my-4 border">
                   <div>
@@ -2700,8 +2552,8 @@ export default function ProjectDetailsClient({
                 ).map((pkg: any, idx: number) => {
                   const isSelected =
                     publisherTab === "companies"
-                      ? selectedPublisherDomain === viewingFreelancer.domain &&
-                        selectedPublisher?.selected_package?.tier_name ===
+                      ? selectedCompanyIds.includes(viewingFreelancer.id) &&
+                        selectedPackages[viewingFreelancer.id]?.tier_name ===
                           pkg.tier_name
                       : selectedPackages[viewingFreelancer.id]?.name ===
                         pkg.tier_name;
@@ -2727,28 +2579,22 @@ export default function ProjectDetailsClient({
 
                   // Calculate remaining budget if this package were selected
                   // (Subtract currently selected packages EXCEPT this freelancer's, then subtract this package's price)
-                  const otherFreelancersCost = selectedFreelancers.reduce(
-                    (total, f) => {
-                      if (f.id === viewingFreelancer.id) return total; // Skip current freelancer's old package cost
-                      const fPkg = selectedPackages[f.id];
-                      if (fPkg && fPkg.price) {
-                        const p =
-                          typeof fPkg.price === "string"
-                            ? parseFloat(fPkg.price.replace(/[^0-9.]/g, ""))
-                            : fPkg.price;
-                        return total + (isNaN(p) ? 0 : p);
-                      }
-                      return total + (f.starting_price || 0);
-                    },
-                    0,
-                  );
-
-                  const companiesCost = 0; // Selecting a package for a company replaces any existing selection
+                  const companiesCost = selectedCompanies.reduce((total, c) => {
+                    if (c.id === viewingFreelancer.id) return total; // Skip current company's old package cost
+                    const fPkg = selectedPackages[c.id];
+                    if (fPkg && fPkg.price) {
+                      const p =
+                        typeof fPkg.price === "string"
+                          ? parseFloat(fPkg.price.replace(/[^0-9.]/g, ""))
+                          : fPkg.price;
+                      return total + (isNaN(p) ? 0 : p);
+                    }
+                    return total + (c?.post_price || c.starting_price || 0);
+                  }, 0);
 
                   const currentBudget = Number(planBudget) || 0;
                   const wouldExceedBudget =
-                    otherFreelancersCost + companiesCost + numericPrice >
-                    currentBudget;
+                    companiesCost + numericPrice > currentBudget;
 
                   // Safely render description
                   let displayDesc = "";
@@ -2784,12 +2630,20 @@ export default function ProjectDetailsClient({
                                 <CreditCard className="w-4 h-4" />
                                 <span>{displayPrice} USD</span>
                               </div>
-                              {pkg?.delivery_time && (
-                                <div className="flex items-center gap-1.5 text-sm font-medium text-blue-600">
-                                  <Clock className="w-4 h-4" />
-                                  <span>{pkg?.delivery_time} delivery</span>
-                                </div>
-                              )}
+                              <div className="flex gap-3">
+                                {pkg?.delivery_time && (
+                                  <div className="flex items-center gap-1.5 text-sm font-medium text-blue-600">
+                                    <Clock className="w-4 h-4" />
+                                    <span>{pkg?.delivery_time} delivery</span>
+                                  </div>
+                                )}
+                                {pkg?.guest_posts && (
+                                  <div className="flex items-center gap-1.5 text-sm font-medium text-blue-600">
+                                    <Link2 className="w-4 h-4" />
+                                    <span>{pkg?.guest_posts} guest posts</span>
+                                  </div>
+                                )}
+                              </div>
                             </div>
                           </div>
                           <Button
@@ -2805,20 +2659,54 @@ export default function ProjectDetailsClient({
                             onClick={() => {
                               if (publisherTab === "companies") {
                                 if (isSelected) {
-                                  setSelectedPublisherPrice(null);
-                                  setSelectedPublisherDomain(null);
-                                  setSelectedPublisher(null);
+                                  const newPkgs = { ...selectedPackages };
+                                  delete newPkgs[viewingFreelancer.id];
+                                  setSelectedPackages(newPkgs);
+                                  setSelectedCompanyIds((prev) =>
+                                    prev.filter(
+                                      (id) => id !== viewingFreelancer.id,
+                                    ),
+                                  );
+                                  setSelectedCompanies((prev) =>
+                                    prev.filter(
+                                      (c) => c.id !== viewingFreelancer.id,
+                                    ),
+                                  );
                                 } else {
-                                  setSelectedPublisherPrice(
-                                    numericPrice || pkg.price,
-                                  );
-                                  setSelectedPublisherDomain(
-                                    viewingFreelancer.domain,
-                                  );
-                                  setSelectedPublisher({
-                                    ...viewingFreelancer,
-                                    selected_package: pkg,
+                                  // Check if another domain from the same publisher has a package selected
+                                  const hasPackageFromSamePublisher =
+                                    selectedCompanies.some(
+                                      (c) =>
+                                        c.owner_id ===
+                                          viewingFreelancer.owner_id &&
+                                        c.id !== viewingFreelancer.id &&
+                                        selectedPackages[c.id],
+                                    );
+                                  if (hasPackageFromSamePublisher) {
+                                    toast.error(
+                                      "You cannot select this package because a package is already selected for this publisher on another domain.",
+                                    );
+                                    return;
+                                  }
+
+                                  setSelectedPackages({
+                                    ...selectedPackages,
+                                    [viewingFreelancer.id]: pkg,
                                   });
+                                  if (
+                                    !selectedCompanyIds.includes(
+                                      viewingFreelancer.id,
+                                    )
+                                  ) {
+                                    setSelectedCompanyIds((prev) => [
+                                      ...prev,
+                                      viewingFreelancer.id,
+                                    ]);
+                                    setSelectedCompanies((prev) => [
+                                      ...prev,
+                                      viewingFreelancer,
+                                    ]);
+                                  }
                                 }
                               } else {
                                 if (isSelected) {
