@@ -234,6 +234,51 @@ export async function requestOrderImprovement(orderId: string, notes: string) {
   }
 }
 
+export async function saveOrderContentDetails(orderId: string, details: any) {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+
+  if (!user) return { error: "Unauthorized" };
+
+  // Verify ownership first
+  const { data: order } = await supabase
+    .from('orders')
+    .select('id')
+    .eq('id', orderId)
+    .eq('client_id', user.id)
+    .single();
+
+  if (!order) return { error: "Order not found or unauthorized" };
+
+  try {
+    // Update order
+    await supabase
+        .from('orders')
+        .update({ content_type: details.contentType })
+        .eq('id', orderId);
+
+    // Update guest post
+    const { error } = await supabase
+        .from('guest_posts')
+        .update({ 
+            content: details.content,
+            ai_generated: details.contentType === 'ai-generated',
+            prompt: details.aiPrompt,
+            article_title: details.aiTitle,
+            keywords: details.aiKeywords
+        })
+        .eq('order_id', orderId);
+
+    if (error) throw error;
+
+    revalidatePath(`/client/orders/${orderId}`);
+    return { success: true };
+  } catch (error: any) {
+    console.error("Error saving content details:", error);
+    return { error: error.message };
+  }
+}
+
 export async function updateOrderContent(orderId: string, content: string) {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();

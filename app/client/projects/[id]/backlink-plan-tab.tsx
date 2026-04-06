@@ -2,17 +2,61 @@
 
 import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { Loader2, Wand2, DollarSign, Target, TrendingUp, AlertTriangle, Calendar, CheckCircle, Trash2 } from "lucide-react";
-import { generateLinkPlan, generateAndAddToCart } from "@/app/actions/backlinks-plan";
+import {
+  Loader2,
+  Wand2,
+  DollarSign,
+  Target,
+  TrendingUp,
+  AlertTriangle,
+  Calendar,
+  CheckCircle,
+  Trash2,
+  Info,
+  PenTool,
+  Eye,
+  Maximize2,
+} from "lucide-react";
+import {
+  generateLinkPlan,
+  generateAndAddToCart,
+} from "@/app/actions/backlinks-plan";
 import { toast } from "sonner";
-import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from "@/components/ui/accordion";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Textarea } from "@/components/ui/textarea";
 import { ShoppingCart } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -26,11 +70,12 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { createPaymentIntent } from "@/app/actions/stripe";
-import { getPublishers } from "@/app/actions/publishers";
 import { loadStripe } from "@stripe/stripe-js";
 import { Elements } from "@stripe/react-stripe-js";
 import CheckoutForm from "@/app/client/wallet/components/checkout-form";
-import { createOrder } from "@/app/actions/orders";
+import { createOrder, saveOrderContentDetails } from "@/app/actions/orders";
+import { generateAIContent } from "@/app/actions/ai";
+import OrderDetailsClient from "@/app/client/orders/[id]/order-details-client";
 
 const publishableKey = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY;
 const stripePromise = publishableKey ? loadStripe(publishableKey) : null;
@@ -50,7 +95,7 @@ export default function BacklinkPlanTab({
   avgCompetitorDA = 0,
   avgCompetitorBacklinks = 0,
   avgCompetitorReferringDomains = 0,
-  initialPlan = null
+  initialPlan = null,
 }: BacklinkPlanTabProps) {
   const router = useRouter();
   const [activeTab, setActiveTab] = useState("gap-analysis");
@@ -67,19 +112,20 @@ export default function BacklinkPlanTab({
   const [isOrderAllOpen, setIsOrderAllOpen] = useState(false);
   const [currentStep, setCurrentStep] = useState(1);
   const [orderDetails, setOrderDetails] = useState<any[]>([]);
-  const [publishers, setPublishers] = useState<any[]>([]);
-  const [loadingPublishers, setLoadingPublishers] = useState(false);
   const [clientSecret, setClientSecret] = useState<string | null>(null);
   const [creatingOrders, setCreatingOrders] = useState(false);
+  const [isSavingContent, setIsSavingContent] = useState(false);
   const [planLandingPages, setPlanLandingPages] = useState<string[]>([]);
-
 
   // const supabase = createClient();
 
   useEffect(() => {
     if (initialPlan) {
       setGapPlan(initialPlan);
-      if (initialPlan?.landing_pages && Array.isArray(initialPlan.landing_pages)) {
+      if (
+        initialPlan?.landing_pages &&
+        Array.isArray(initialPlan.landing_pages)
+      ) {
         setPlanLandingPages(initialPlan.landing_pages || []);
         console.log("initialPlan:", initialPlan);
         // if (landingPages?.length > 0) {
@@ -94,27 +140,29 @@ export default function BacklinkPlanTab({
 
   console.log("planLandingPages:", planLandingPages);
   const handleRemoveLandingPage = (id: string) => {
-    setPlanLandingPages(prev => prev.filter(pId => pId !== id));
+    setPlanLandingPages((prev) => prev.filter((pId) => pId !== id));
     setGapPlan((prev: any) => ({
       ...prev,
-      landing_pages: prev.landing_pages ? prev.landing_pages.filter((pId: string) => pId !== id) : []
+      landing_pages: prev.landing_pages
+        ? prev.landing_pages.filter((pId: string) => pId !== id)
+        : [],
     }));
   };
 
   const handleAddLandingPage = (id: string) => {
     if (!planLandingPages.includes(id)) {
-      setPlanLandingPages(prev => [...prev, id]);
+      setPlanLandingPages((prev) => [...prev, id]);
       setGapPlan((prev: any) => ({
         ...prev,
-        landing_pages: [...(prev.landing_pages || []), id]
+        landing_pages: [...(prev.landing_pages || []), id],
       }));
     }
   };
 
   const handleSelectMonth = (index: number) => {
-    setSelectedMonths(prev => {
+    setSelectedMonths((prev) => {
       if (prev.includes(index)) {
-        return prev.filter(i => i !== index);
+        return prev.filter((i) => i !== index);
       } else {
         return [...prev, index];
       }
@@ -136,7 +184,7 @@ export default function BacklinkPlanTab({
     }
 
     // Initialize order details
-    const selected = selectedMonths.map(index => {
+    const selected = selectedMonths.map((index) => {
       const plan = gapPlan.monthly_plan[index];
       return {
         ...plan,
@@ -144,7 +192,15 @@ export default function BacklinkPlanTab({
         targetUrl: project.domain || "", // Default to project domain
         anchorText: "",
         requirements: "",
-        selectedPublisher: null
+        selectedPublisher: null,
+        contentType: "client-provided",
+        content: "",
+        aiPrompt: "",
+        aiTitle: "",
+        aiKeywords: "",
+        isGenerating: false,
+        isPreviewMode: false,
+        isFullScreenPreview: false,
       };
     });
     setOrderDetails(selected);
@@ -179,48 +235,95 @@ export default function BacklinkPlanTab({
   const handleNextStep = async () => {
     if (currentStep === 1) {
       // Validate details
-      const invalid = orderDetails.find(d => !d.targetUrl); // Anchor text might be optional depending on strategy, but usually required. Let's require URL at least.
+      const invalid = orderDetails.find((d) => !d.targetUrl); // Anchor text might be optional depending on strategy, but usually required. Let's require URL at least.
       if (invalid) {
         toast.error("Please fill in Target URL for all orders.");
         return;
       }
-      setCurrentStep(2);
-    } else if (currentStep === 2) {
-      // Move to Payment
+
       // Calculate total and init payment
-      const total = orderDetails.reduce((sum, item) => sum + (item.cost || 0), 0);
+      const total = orderDetails.reduce(
+        (sum, item) => sum + (item.cost || 0),
+        0,
+      );
       try {
         const res = await createPaymentIntent(total);
         if (res.error) throw new Error(res.error);
         setClientSecret(res.clientSecret);
-        setCurrentStep(3);
+        setCurrentStep(2);
       } catch (err: any) {
         toast.error(err.message);
       }
     }
   };
 
-  const onPaymentSuccess = () => {
-    setCurrentStep(4);
-    loadPublishers();
+  const onPaymentSuccess = async () => {
+    await handleFinalizeOrders();
   };
 
-  const loadPublishers = async () => {
-    setLoadingPublishers(true);
+  const handleGenerateContent = async (index: number) => {
+    const item = orderDetails[index];
+    if (!item.aiPrompt) {
+      toast.error("Please enter a prompt");
+      return;
+    }
+
+    updateOrderDetail(index, "isGenerating", true);
     try {
-      const pubs = await getPublishers({ fetchAllFromDB: true, topN: 100 });
-      setPublishers(pubs);
-    } catch (e) {
-      console.error(e);
-      toast.error("Failed to load publishers");
+      const data = await generateAIContent(item.aiPrompt);
+
+      if (data.error) {
+        toast.error(data.error);
+      } else {
+        const newDetails = [...orderDetails];
+        newDetails[index] = {
+          ...newDetails[index],
+          aiTitle: data.title,
+          aiKeywords: data.keywords,
+          content: data.content,
+          contentType: "ai-generated",
+          isGenerating: false,
+        };
+        setOrderDetails(newDetails);
+        toast.success("Content generated successfully!");
+      }
+    } catch (error) {
+      console.error("Error generating content:", error);
+      toast.error("Failed to generate content");
+      updateOrderDetail(index, "isGenerating", false);
+    }
+  };
+
+  const handleSaveAllContent = async () => {
+    setIsSavingContent(true);
+    try {
+      for (const item of orderDetails) {
+        if (!item.id) continue;
+
+        const res = await saveOrderContentDetails(item.id, {
+          content: item.content,
+          contentType: item.contentType,
+          aiPrompt: item.aiPrompt,
+          aiTitle: item.aiTitle,
+          aiKeywords: item.aiKeywords,
+        });
+        if (res?.error) throw new Error(res.error);
+      }
+      toast.success("Content saved successfully!");
+      setIsOrderAllOpen(false);
+      setSelectedMonths([]);
+      router.refresh();
+    } catch (e: any) {
+      toast.error(`Error saving content: ${e.message}`);
     } finally {
-      setLoadingPublishers(false);
+      setIsSavingContent(false);
     }
   };
 
   const handleFinalizeOrders = async () => {
     setCreatingOrders(true);
     try {
+      const createdOrders = [];
       for (const item of orderDetails) {
         const payload = {
           projectId: project.id,
@@ -230,16 +333,44 @@ export default function BacklinkPlanTab({
           type: "article-posting",
           contentType: "client-provided",
           requirements: item.requirements,
-          domain: item.selectedPublisher?.domain,
+          domain: undefined, // Publisher selection removed
           backlinksCount: item.links_count,
-          guestPostsCount: item.guest_posts_count
+          guestPostsCount: item.guest_posts_count,
         };
         const res = await createOrder(payload);
         if (res.error) throw new Error(res.error);
+
+        // We need the order details to pass to OrderDetailsClient
+        // Since createOrder just returns { success: true, orderId: orderData.id }
+        // We push a mock/basic object or fetch it from DB.
+        createdOrders.push({
+          id: res.orderId,
+          publisherName: "Unknown Publisher",
+          status: "Processing",
+          date: new Date()
+            .toLocaleDateString("en-GB", {
+              day: "2-digit",
+              month: "2-digit",
+              year: "numeric",
+            })
+            .replace(/\//g, "-"),
+          price: item.cost,
+          contentStatus: "Pending",
+          contentType: "client-provided",
+          targetKeyword: "N/A",
+          targetUrl: item.targetUrl,
+          anchorText: item.anchorText || "N/A",
+          contentReview: false,
+          writerType: "human",
+          writerCost: 0,
+          content: "",
+          publishedUrl: null,
+          month: item.month,
+        });
       }
       toast.success("All orders created successfully!");
-      setIsOrderAllOpen(false);
-      setSelectedMonths([]);
+      setOrderDetails(createdOrders); // Overwrite orderDetails with the created orders
+      setCurrentStep(3); // Go to Content step
       router.refresh();
     } catch (e: any) {
       toast.error(`Error creating orders: ${e.message}`);
@@ -258,11 +389,17 @@ export default function BacklinkPlanTab({
       formData.append("months", months);
 
       // Add competitor stats
-      formData.append('DA', project.domain_authority || 0);
+      formData.append("DA", project.domain_authority || 0);
       formData.append("backlinks", project.backlinksCount || 0);
-      formData.append("competitors_average_backlinks", avgCompetitorBacklinks.toString());
+      formData.append(
+        "competitors_average_backlinks",
+        avgCompetitorBacklinks.toString(),
+      );
       formData.append("competitors_average_DA", avgCompetitorDA.toString());
-      formData.append("competitors_average_referring_domains", avgCompetitorReferringDomains.toString());
+      formData.append(
+        "competitors_average_referring_domains",
+        avgCompetitorReferringDomains.toString(),
+      );
 
       const result = await generateLinkPlan(formData);
 
@@ -301,12 +438,11 @@ export default function BacklinkPlanTab({
     }
   };
 
-  console.log("Landing pages",landingPages,planLandingPages);
+  console.log("Landing pages", landingPages, planLandingPages);
   console.log("initialPlan:", initialPlan, landingPages);
-  
+
   return (
     <div className="space-y-6">
-
       {/* Tab 1: Competitor Gap Analysis */}
       <div className="space-y-6">
         {/* <Card>
@@ -368,26 +504,43 @@ export default function BacklinkPlanTab({
             <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
               <Card>
                 <CardContent className="pt-6">
-                  <div className="text-sm font-medium text-muted-foreground">Total Links Possible</div>
-                  <div className="text-2xl font-bold">{gapPlan.overview?.total_links_possible || 0}</div>
+                  <div className="text-sm font-medium text-muted-foreground">
+                    Total Links Possible
+                  </div>
+                  <div className="text-2xl font-bold">
+                    {gapPlan.overview?.total_links_possible || 0}
+                  </div>
                 </CardContent>
               </Card>
               <Card>
                 <CardContent className="pt-6">
-                  <div className="text-sm font-medium text-muted-foreground">Total Cost</div>
-                  <div className="text-2xl font-bold">${gapPlan.overview?.total_cost || 0}</div>
+                  <div className="text-sm font-medium text-muted-foreground">
+                    Total Cost
+                  </div>
+                  <div className="text-2xl font-bold">
+                    ${gapPlan.overview?.total_cost || 0}
+                  </div>
                 </CardContent>
               </Card>
               <Card>
                 <CardContent className="pt-6">
-                  <div className="text-sm font-medium text-muted-foreground">Domain Gap</div>
-                  <div className="text-2xl font-bold text-amber-600">{gapPlan.overview?.domain_gap || 0}</div>
+                  <div className="text-sm font-medium text-muted-foreground">
+                    Domain Gap
+                  </div>
+                  <div className="text-2xl font-bold text-amber-600">
+                    {gapPlan.overview?.domain_gap || 0}
+                  </div>
                 </CardContent>
               </Card>
               <Card>
                 <CardContent className="pt-6">
-                  <div className="text-sm font-medium text-muted-foreground">Strategy</div>
-                  <div className="text-sm text-muted-foreground mt-1 line-clamp-3" title={gapPlan.overview?.strategy_summary}>
+                  <div className="text-sm font-medium text-muted-foreground">
+                    Strategy
+                  </div>
+                  <div
+                    className="text-sm text-muted-foreground mt-1 line-clamp-3"
+                    title={gapPlan.overview?.strategy_summary}
+                  >
                     {gapPlan.overview?.strategy_summary || "N/A"}
                   </div>
                 </CardContent>
@@ -398,7 +551,10 @@ export default function BacklinkPlanTab({
             <Card>
               <CardHeader className="flex flex-row items-center justify-between">
                 <CardTitle>Monthly Schedule</CardTitle>
-                <Button onClick={handleOpenOrderAll} disabled={selectedMonths.length === 0}>
+                <Button
+                  onClick={handleOpenOrderAll}
+                  disabled={selectedMonths.length === 0}
+                >
                   Order All ({selectedMonths.length})
                 </Button>
               </CardHeader>
@@ -408,7 +564,11 @@ export default function BacklinkPlanTab({
                     <TableRow>
                       <TableHead className="w-[50px]">
                         <Checkbox
-                          checked={gapPlan.monthly_plan && selectedMonths.length === gapPlan.monthly_plan.length}
+                          checked={
+                            gapPlan.monthly_plan &&
+                            selectedMonths.length ===
+                              gapPlan.monthly_plan.length
+                          }
                           onCheckedChange={handleSelectAll}
                         />
                       </TableHead>
@@ -430,12 +590,16 @@ export default function BacklinkPlanTab({
                             onCheckedChange={() => handleSelectMonth(i)}
                           />
                         </TableCell>
-                        <TableCell className="font-bold">Month {m.month}</TableCell>
+                        <TableCell className="font-bold">
+                          Month {m.month}
+                        </TableCell>
                         <TableCell>{m.links_count}</TableCell>
                         <TableCell>{m.guest_posts_count}</TableCell>
                         <TableCell>${m.cost}</TableCell>
                         <TableCell>{m.focus_strategy}</TableCell>
-                        <TableCell className="text-muted-foreground text-sm">{m.expected_outcome}</TableCell>
+                        <TableCell className="text-muted-foreground text-sm">
+                          {m.expected_outcome}
+                        </TableCell>
                         <TableCell className="text-right">
                           <Button
                             size="sm"
@@ -465,12 +629,14 @@ export default function BacklinkPlanTab({
               </CardHeader>
               <CardContent>
                 <ul className="space-y-2">
-                  {gapPlan.key_recommendations?.map((item: string, i: number) => (
-                    <li key={i} className="flex items-start gap-2 text-sm">
-                      <CheckCircle className="h-4 w-4 text-green-500 mt-0.5 flex-shrink-0" />
-                      <span>{item}</span>
-                    </li>
-                  ))}
+                  {gapPlan.key_recommendations?.map(
+                    (item: string, i: number) => (
+                      <li key={i} className="flex items-start gap-2 text-sm">
+                        <CheckCircle className="h-4 w-4 text-green-500 mt-0.5 flex-shrink-0" />
+                        <span>{item}</span>
+                      </li>
+                    ),
+                  )}
                 </ul>
               </CardContent>
             </Card>
@@ -541,26 +707,40 @@ export default function BacklinkPlanTab({
           <DialogHeader>
             {/* Steps Indicator */}
             <div className="flex justify-between items-center mb-6 px-4">
-              {["Order Details", "Landing Pages", "Payment", "Publisher"].map((step, index) => {
+              {["Order Details", "Payment", "Content"].map((step, index) => {
                 const stepNum = index + 1;
                 const isActive = currentStep === stepNum;
                 const isCompleted = currentStep > stepNum;
 
                 return (
-                  <div key={index} className="flex flex-col items-center relative z-10">
+                  <div
+                    key={index}
+                    className="flex flex-col items-center relative z-10"
+                  >
                     <div
                       className={`w-8 h-8 rounded-full flex items-center justify-center text-sm font-medium transition-colors duration-200 
-                        ${isActive ? "bg-primary/70 text-primary-foreground ring-2 ring-primary ring-offset-2" :
-                          isCompleted ? "bg-green-700 text-primary-foreground" : "bg-muted text-muted-foreground border border-input"}`}
+                        ${
+                          isActive
+                            ? "bg-primary/70 text-primary-foreground ring-2 ring-primary ring-offset-2"
+                            : isCompleted
+                              ? "bg-green-700 text-primary-foreground"
+                              : "bg-muted text-muted-foreground border border-input"
+                        }`}
                     >
-                      {isCompleted ? <CheckCircle className="h-4 w-4" /> : stepNum}
+                      {isCompleted ? (
+                        <CheckCircle className="h-4 w-4" />
+                      ) : (
+                        stepNum
+                      )}
                     </div>
-                    <span className={`text-xs mt-2 font-medium ${isActive ? "text-foreground" : "text-muted-foreground"}`}>
+                    <span
+                      className={`text-xs mt-2 font-medium ${isActive ? "text-foreground" : "text-muted-foreground"}`}
+                    >
                       {step}
                     </span>
                     {/* Connector Line */}
-                    {index < 3 && (
-                      <div className="absolute top-4 left-full w-[calc(100vw/6)] h-[2px] -translate-y-1/2 -z-10 bg-muted" />
+                    {index < 2 && (
+                      <div className="absolute top-4 left-full w-[calc((100vw-32px)/4)] h-[2px] -translate-y-1/2 -z-10 bg-muted" />
                     )}
                   </div>
                 );
@@ -569,15 +749,14 @@ export default function BacklinkPlanTab({
 
             <DialogTitle>
               {currentStep === 1 && "Step 1: Order Details"}
-              {currentStep === 2 && "Step 2: Selected Landing Pages"}
-              {currentStep === 3 && "Step 3: Payment"}
-              {currentStep === 4 && "Step 4: Choose Publisher"}
+              {currentStep === 2 && "Step 2: Payment"}
+              {currentStep === 3 && "Step 3: Content"}
             </DialogTitle>
             <DialogDescription>
               {currentStep === 1 && "Review and edit your selected orders."}
-              {currentStep === 2 && "Review the landing pages selected for this plan."}
-              {currentStep === 3 && "Complete your payment securely."}
-              {currentStep === 4 && "Select publishers for your orders."}
+              {currentStep === 2 && "Complete your payment securely."}
+              {currentStep === 3 &&
+                "Review and provide content for your orders."}
             </DialogDescription>
           </DialogHeader>
 
@@ -606,7 +785,13 @@ export default function BacklinkPlanTab({
                           <Input
                             type="number"
                             value={item.guest_posts_count || 0}
-                            onChange={(e) => updateOrderDetail(i, 'guest_posts_count', parseInt(e.target.value) || 0)}
+                            onChange={(e) =>
+                              updateOrderDetail(
+                                i,
+                                "guest_posts_count",
+                                parseInt(e.target.value) || 0,
+                              )
+                            }
                             className="w-16"
                           />
                         </TableCell>
@@ -614,7 +799,13 @@ export default function BacklinkPlanTab({
                           <Input
                             type="number"
                             value={item.cost}
-                            onChange={(e) => updateOrderDetail(i, 'cost', parseFloat(e.target.value))}
+                            onChange={(e) =>
+                              updateOrderDetail(
+                                i,
+                                "cost",
+                                parseFloat(e.target.value),
+                              )
+                            }
                             className="w-20"
                           />
                         </TableCell>
@@ -622,18 +813,26 @@ export default function BacklinkPlanTab({
                           <Input
                             placeholder="https://..."
                             value={item.targetUrl}
-                            onChange={(e) => updateOrderDetail(i, 'targetUrl', e.target.value)}
+                            onChange={(e) =>
+                              updateOrderDetail(i, "targetUrl", e.target.value)
+                            }
                           />
                         </TableCell>
                         <TableCell>
                           <Input
                             placeholder="Keywords..."
                             value={item.anchorText}
-                            onChange={(e) => updateOrderDetail(i, 'anchorText', e.target.value)}
+                            onChange={(e) =>
+                              updateOrderDetail(i, "anchorText", e.target.value)
+                            }
                           />
                         </TableCell>
                         <TableCell>
-                          <Button variant="ghost" size="icon" onClick={() => removeOrder(i)}>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => removeOrder(i)}
+                          >
                             <Trash2 className="h-4 w-4 text-red-500" />
                           </Button>
                         </TableCell>
@@ -643,69 +842,17 @@ export default function BacklinkPlanTab({
                 </Table>
                 <div className="flex justify-end pt-4">
                   <div className="text-xl font-bold">
-                    Total: ${orderDetails.reduce((sum, item) => sum + (item.cost || 0), 0).toFixed(2)}
+                    Total: $
+                    {orderDetails
+                      .reduce((sum, item) => sum + (item.cost || 0), 0)
+                      .toFixed(2)}
                   </div>
                 </div>
               </div>
             )}
 
-            {/* Step 2: Landing Pages */}
-            {currentStep === 2 && (
-              <div className="space-y-4">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Page URL</TableHead>
-                      <TableHead>Status</TableHead>
-                      <TableHead></TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {planLandingPages?.length > 0 ? landingPages?.filter(p => planLandingPages.includes(p.id)).map(p => (
-                      <TableRow key={p.id}>
-                        <TableCell className="font-medium truncate max-w-[300px]" title={p.url}>
-                          {p.url}
-                        </TableCell>
-                        <TableCell>
-                          <Badge variant="secondary">Selected</Badge>
-                        </TableCell>
-                        <TableCell>
-                          <Button variant="ghost" size="icon" onClick={() => handleRemoveLandingPage(page.id)}>
-                            <Trash2 className="h-4 w-4 text-red-500" />
-                          </Button>
-                        </TableCell>
-                      </TableRow>)):(<TableRow>
-                      <TableCell colSpan={3} className="text-center text-muted-foreground py-8">
-                        No specific landing pages were selected for this plan.
-                      </TableCell>
-                    </TableRow>
-                  )}
-                  </TableBody>
-                </Table>
-
-                {/* Add Landing Page Section */}
-                <div className="flex items-center gap-2 pt-4 border-t">
-                  <Select onValueChange={(val) => handleAddLandingPage(val)}>
-                    <SelectTrigger className="w-full">
-                      <SelectValue placeholder="Add existing landing page..." />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {landingPages?.filter(p => !planLandingPages.includes(p.id)).map((p) => (
-                          <SelectItem key={p.id} value={p.id}>
-                            {p.url} ({p.name || "Untitled"})
-                          </SelectItem>
-                        ))}
-                      {landingPages?.filter(p => !planLandingPages.includes(p.id)).length === 0 && (
-                        <div className="p-2 text-sm text-muted-foreground text-center">No more pages to add</div>
-                      )}
-                    </SelectContent>
-                  </Select>
-                </div>
-              </div>
-            )}
-
-            {/* Step 3: Payment */}
-            {currentStep === 3 && clientSecret && stripePromise && (
+            {/* Step 2: Payment */}
+            {currentStep === 2 && clientSecret && stripePromise && (
               <div className="space-y-4">
                 <Elements
                   stripe={stripePromise}
@@ -715,112 +862,437 @@ export default function BacklinkPlanTab({
                   }}
                 >
                   <CheckoutForm
-                    amount={orderDetails.reduce((sum, item) => sum + (item.cost || 0), 0)}
+                    amount={orderDetails.reduce(
+                      (sum, item) => sum + (item.cost || 0),
+                      0,
+                    )}
                     onSuccess={onPaymentSuccess}
                   />
                 </Elements>
+                {creatingOrders && (
+                  <div className="flex items-center justify-center py-8 flex-col gap-4">
+                    <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                    <p>Finalizing your orders...</p>
+                  </div>
+                )}
               </div>
             )}
 
-            {/* Step 4: Publisher */}
-            {currentStep === 4 && (
+            {/* Step 3: Content */}
+            {currentStep === 3 && (
               <div className="space-y-6">
-                {loadingPublishers ? (
-                  <div className="flex justify-center py-8">
-                    <Loader2 className="h-8 w-8 animate-spin" />
-                  </div>
-                ) : (
-                  <>
-                    <div className="flex items-end gap-4 border-b pb-4">
-                      <div className="flex-1 space-y-2">
-                        <Label>Select Publisher for All</Label>
-                        <Select onValueChange={(val) => {
-                          const pub = publishers.find(p => p.domain === val);
-                          const newDetails = orderDetails.map(d => ({ ...d, selectedPublisher: pub }));
-                          setOrderDetails(newDetails);
-                        }}>
-                          <SelectTrigger>
-                            <SelectValue placeholder="Choose for all..." />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {publishers.map((p, idx) => (
-                              <SelectItem key={idx} value={p.domain}>
-                                {p.domain}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                      </div>
-                    </div>
-                    <div className="space-y-6">
-                      {orderDetails.map((item, i) => (
-                        <Card key={i}>
-                          <CardHeader className="py-3">
-                            <CardTitle className="text-base">Month {item.month} - Select Publisher</CardTitle>
-                          </CardHeader>
-                          <CardContent className="py-3">
-                            <div className="space-y-2">
-                              <Label>Select Publisher (Domain)</Label>
-                              <Select
-                                value={item.selectedPublisher?.domain || ""}
-                                onValueChange={(val) => {
-                                  const pub = publishers.find(p => p.domain === val);
-                                  updateOrderDetail(i, 'selectedPublisher', pub);
+                {orderDetails.map((contentItem, index) => (
+                  <Card key={index} className="mb-6">
+                    <CardHeader>
+                      <CardTitle>Month {contentItem.month} - Content</CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                      <Tabs
+                        defaultValue={
+                          contentItem.contentType === "ai-generated"
+                            ? "writing-placement"
+                            : "content-placement"
+                        }
+                        className="w-full"
+                        onValueChange={(val) =>
+                          updateOrderDetail(
+                            index,
+                            "contentType",
+                            val === "content-placement"
+                              ? "client-provided"
+                              : "ai-generated",
+                          )
+                        }
+                      >
+                        <TabsList className="grid w-full grid-cols-2">
+                          <TabsTrigger value="content-placement">
+                            Content placement
+                          </TabsTrigger>
+                          <TabsTrigger value="writing-placement">
+                            Writing & placement
+                          </TabsTrigger>
+                        </TabsList>
+                        <TabsContent
+                          value="content-placement"
+                          className="mt-4 space-y-4"
+                        >
+                          <Alert className="bg-blue-50 text-blue-800 border-blue-200">
+                            <Info className="h-4 w-4" />
+                            <AlertDescription>
+                              You provide the article. We place it.
+                            </AlertDescription>
+                          </Alert>
+                          <div className="space-y-2">
+                            <div className="flex items-center justify-between">
+                              <Label>Article Content</Label>
+                              <div className="flex items-center gap-1">
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  className="h-8 w-8 p-0"
+                                  onClick={() =>
+                                    updateOrderDetail(
+                                      index,
+                                      "isPreviewMode",
+                                      !contentItem.isPreviewMode,
+                                    )
+                                  }
+                                  title={
+                                    contentItem.isPreviewMode
+                                      ? "Edit Mode"
+                                      : "Preview Mode"
+                                  }
+                                >
+                                  {contentItem.isPreviewMode ? (
+                                    <PenTool className="h-4 w-4" />
+                                  ) : (
+                                    <Eye className="h-4 w-4" />
+                                  )}
+                                </Button>
+                                <Dialog
+                                  open={contentItem.isFullScreenPreview}
+                                  onOpenChange={(open) =>
+                                    updateOrderDetail(
+                                      index,
+                                      "isFullScreenPreview",
+                                      open,
+                                    )
+                                  }
+                                >
+                                  <DialogTrigger asChild>
+                                    <Button
+                                      variant="ghost"
+                                      size="sm"
+                                      className="h-8 w-8 p-0"
+                                      title="Full Screen Preview"
+                                    >
+                                      <Maximize2 className="h-4 w-4" />
+                                    </Button>
+                                  </DialogTrigger>
+                                  <DialogContent className="max-w-4xl h-[80vh] flex flex-col">
+                                    <DialogHeader>
+                                      <DialogTitle>Content Preview</DialogTitle>
+                                    </DialogHeader>
+                                    <div className="flex-1 overflow-auto border rounded-md p-4 article-content max-w-none">
+                                      <div
+                                        dangerouslySetInnerHTML={{
+                                          __html: contentItem.content,
+                                        }}
+                                      />
+                                    </div>
+                                  </DialogContent>
+                                </Dialog>
+                              </div>
+                            </div>
+                            {contentItem.isPreviewMode ? (
+                              <div
+                                className="min-h-[300px] w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 overflow-auto article-content max-w-none"
+                                dangerouslySetInnerHTML={{
+                                  __html: contentItem.content,
                                 }}
-                              >
-                                <SelectTrigger>
-                                  <SelectValue placeholder="Choose a publisher..." />
-                                </SelectTrigger>
-                                <SelectContent>
-                                  {publishers.map((p, idx) => (
-                                    <SelectItem key={idx} value={p.domain}>
-                                      {p.domain} (DA: {p.rank || 'N/A'}, Spam: {p.spam_score || 'N/A'})
-                                    </SelectItem>
-                                  ))}
-                                </SelectContent>
-                              </Select>
-                              {item.selectedPublisher && (
-                                <div className="text-xs text-muted-foreground mt-1">
-                                  Selected: {item.selectedPublisher.domain}
+                              />
+                            ) : (
+                              <Textarea
+                                placeholder="Paste your article content here (HTML supported)..."
+                                className="min-h-[300px] font-mono text-sm"
+                                value={contentItem.content}
+                                onChange={(e) =>
+                                  updateOrderDetail(
+                                    index,
+                                    "content",
+                                    e.target.value,
+                                  )
+                                }
+                              />
+                            )}
+                            <div className="flex justify-between text-xs text-muted-foreground">
+                              <span>HTML supported</span>
+                              <span>{contentItem.content.length} chars</span>
+                            </div>
+                          </div>
+                        </TabsContent>
+                        <TabsContent
+                          value="writing-placement"
+                          className="mt-4 space-y-6"
+                        >
+                          <RadioGroup
+                            defaultValue="ai-generated"
+                            value={contentItem.contentType}
+                            onValueChange={(val) =>
+                              updateOrderDetail(index, "contentType", val)
+                            }
+                          >
+                            <div
+                              className={`flex flex-col border rounded-lg cursor-pointer hover:bg-muted/50 transition-colors ${contentItem.contentType === "ai-generated" ? "border-primary bg-primary/5" : ""}`}
+                            >
+                              <div className="flex items-center space-x-2 p-4">
+                                <RadioGroupItem
+                                  value="ai-generated"
+                                  id={`ai-generated-${index}`}
+                                />
+                                <Label
+                                  htmlFor={`ai-generated-${index}`}
+                                  className="flex-1 cursor-pointer"
+                                >
+                                  <div className="flex items-center gap-2">
+                                    <Wand2 className="h-4 w-4 text-purple-500" />
+                                    <span className="font-semibold">
+                                      AI Content Generation
+                                    </span>
+                                  </div>
+                                  <span className="text-sm text-muted-foreground block mt-1">
+                                    Generate high-quality content instantly
+                                    using AI.
+                                  </span>
+                                </Label>
+                                <Badge
+                                  variant="secondary"
+                                  className="bg-purple-100 text-purple-700 hover:bg-purple-200"
+                                >
+                                  New
+                                </Badge>
+                              </div>
+
+                              {contentItem.contentType === "ai-generated" && (
+                                <div className="p-4 pt-0 space-y-4 border-t mt-2 bg-white/50">
+                                  <div className="space-y-2 pt-4">
+                                    <Label htmlFor={`ai-prompt-${index}`}>
+                                      Prompt
+                                    </Label>
+                                    <div className="flex gap-2">
+                                      <Input
+                                        id={`ai-prompt-${index}`}
+                                        placeholder="e.g. Write an article about the benefits of SEO for small businesses"
+                                        value={contentItem.aiPrompt}
+                                        onChange={(e) =>
+                                          updateOrderDetail(
+                                            index,
+                                            "aiPrompt",
+                                            e.target.value,
+                                          )
+                                        }
+                                      />
+                                      <Button
+                                        type="button"
+                                        onClick={() =>
+                                          handleGenerateContent(index)
+                                        }
+                                        disabled={
+                                          contentItem.isGenerating ||
+                                          !contentItem.aiPrompt
+                                        }
+                                      >
+                                        {contentItem.isGenerating ? (
+                                          <>
+                                            <Wand2 className="mr-2 h-4 w-4 animate-spin" />
+                                            Generating...
+                                          </>
+                                        ) : (
+                                          <>
+                                            <Wand2 className="mr-2 h-4 w-4" />
+                                            Generate
+                                          </>
+                                        )}
+                                      </Button>
+                                    </div>
+                                  </div>
+
+                                  {(contentItem.aiTitle ||
+                                    contentItem.content) && (
+                                    <div className="space-y-4 animate-in fade-in slide-in-from-top-2">
+                                      <div className="space-y-2">
+                                        <Label htmlFor={`ai-title-${index}`}>
+                                          Article Title
+                                        </Label>
+                                        <Input
+                                          id={`ai-title-${index}`}
+                                          value={contentItem.aiTitle}
+                                          onChange={(e) =>
+                                            updateOrderDetail(
+                                              index,
+                                              "aiTitle",
+                                              e.target.value,
+                                            )
+                                          }
+                                          placeholder="Generated title will appear here"
+                                        />
+                                      </div>
+
+                                      <div className="space-y-2">
+                                        <Label htmlFor={`ai-keywords-${index}`}>
+                                          Keywords
+                                        </Label>
+                                        <Input
+                                          id={`ai-keywords-${index}`}
+                                          value={contentItem.aiKeywords}
+                                          onChange={(e) =>
+                                            updateOrderDetail(
+                                              index,
+                                              "aiKeywords",
+                                              e.target.value,
+                                            )
+                                          }
+                                          placeholder="Generated keywords will appear here"
+                                        />
+                                      </div>
+
+                                      <div className="space-y-2">
+                                        <div className="flex items-center justify-between">
+                                          <Label
+                                            htmlFor={`ai-content-${index}`}
+                                          >
+                                            Content
+                                          </Label>
+                                          <div className="flex items-center gap-1">
+                                            <Button
+                                              variant="ghost"
+                                              size="sm"
+                                              className="h-8 w-8 p-0"
+                                              onClick={() =>
+                                                updateOrderDetail(
+                                                  index,
+                                                  "isPreviewMode",
+                                                  !contentItem.isPreviewMode,
+                                                )
+                                              }
+                                              title={
+                                                contentItem.isPreviewMode
+                                                  ? "Edit Mode"
+                                                  : "Preview Mode"
+                                              }
+                                            >
+                                              {contentItem.isPreviewMode ? (
+                                                <PenTool className="h-4 w-4" />
+                                              ) : (
+                                                <Eye className="h-4 w-4" />
+                                              )}
+                                            </Button>
+                                            <Dialog
+                                              open={
+                                                contentItem.isFullScreenPreview
+                                              }
+                                              onOpenChange={(open) =>
+                                                updateOrderDetail(
+                                                  index,
+                                                  "isFullScreenPreview",
+                                                  open,
+                                                )
+                                              }
+                                            >
+                                              <DialogTrigger asChild>
+                                                <Button
+                                                  variant="ghost"
+                                                  size="sm"
+                                                  className="h-8 w-8 p-0"
+                                                  title="Full Screen Preview"
+                                                >
+                                                  <Maximize2 className="h-4 w-4" />
+                                                </Button>
+                                              </DialogTrigger>
+                                              <DialogContent className="max-w-4xl h-[80vh] flex flex-col">
+                                                <DialogHeader>
+                                                  <DialogTitle>
+                                                    Content Preview
+                                                  </DialogTitle>
+                                                </DialogHeader>
+                                                <div className="flex-1 overflow-auto border rounded-md p-4 article-content max-w-none">
+                                                  <div
+                                                    dangerouslySetInnerHTML={{
+                                                      __html:
+                                                        contentItem.content,
+                                                    }}
+                                                  />
+                                                </div>
+                                              </DialogContent>
+                                            </Dialog>
+                                          </div>
+                                        </div>
+                                        {contentItem.isPreviewMode ? (
+                                          <div
+                                            className="min-h-[300px] w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 overflow-auto article-content max-w-none"
+                                            dangerouslySetInnerHTML={{
+                                              __html: contentItem.content,
+                                            }}
+                                          />
+                                        ) : (
+                                          <Textarea
+                                            id={`ai-content-${index}`}
+                                            value={contentItem.content}
+                                            onChange={(e) =>
+                                              updateOrderDetail(
+                                                index,
+                                                "content",
+                                                e.target.value,
+                                              )
+                                            }
+                                            className="min-h-[300px] font-mono text-sm"
+                                            placeholder="Generated content will appear here"
+                                          />
+                                        )}
+                                      </div>
+                                    </div>
+                                  )}
                                 </div>
                               )}
                             </div>
-                          </CardContent>
-                        </Card>
-                      ))}
-                    </div>
-                  </>
-                )}
+
+                            <div
+                              className={`flex items-center space-x-2 border p-4 rounded-lg cursor-pointer hover:bg-muted/50 transition-colors ${contentItem.contentType === "copywriter" ? "border-primary bg-primary/5" : ""}`}
+                            >
+                              <RadioGroupItem
+                                value="copywriter"
+                                id={`copywriter-${index}`}
+                              />
+                              <Label
+                                htmlFor={`copywriter-${index}`}
+                                className="flex-1 cursor-pointer"
+                              >
+                                <span className="font-semibold block">
+                                  Content will be written by a copywriter from
+                                  BacklinkPool
+                                </span>
+                                <span className="text-sm text-muted-foreground">
+                                  Professional copywriting service.
+                                </span>
+                              </Label>
+                              <Badge>+$15.00</Badge>
+                            </div>
+                          </RadioGroup>
+                        </TabsContent>
+                      </Tabs>
+                    </CardContent>
+                  </Card>
+                ))}
               </div>
             )}
           </div>
 
           <DialogFooter>
             {currentStep === 1 && (
-              <Button onClick={handleNextStep}>Next: Landing Pages</Button>
+              <Button onClick={handleNextStep}>Next: Payment</Button>
             )}
-            {currentStep === 2 && (
+            {currentStep === 2 && !creatingOrders && (
               <div className="flex gap-2">
-                <Button variant="outline" onClick={() => setCurrentStep(1)}>Back</Button>
-                <Button onClick={handleNextStep}>Next: Payment</Button>
+                <Button variant="outline" onClick={() => setCurrentStep(1)}>
+                  Back
+                </Button>
               </div>
             )}
             {currentStep === 3 && (
-              <Button variant="outline" onClick={() => setCurrentStep(2)}>Back</Button>
-            )}
-            {currentStep === 4 && (
-              <div className="flex gap-2">
-                <Button variant="outline" onClick={() => setCurrentStep(3)}>Back</Button>
-                <Button onClick={handleFinalizeOrders} disabled={creatingOrders}>
-                  {creatingOrders && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                  Confirm Orders
-                </Button>
-              </div>
+              <Button onClick={handleSaveAllContent} disabled={isSavingContent}>
+                {isSavingContent ? (
+                  <>
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    Saving...
+                  </>
+                ) : (
+                  "Done"
+                )}
+              </Button>
             )}
           </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>
-
   );
 }

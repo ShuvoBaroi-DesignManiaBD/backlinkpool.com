@@ -242,7 +242,7 @@ export default function ProjectDetailsClient({
   ); // Maps freelancer/company id to selected package
 
   const [publisherTab, setPublisherTab] = useState<"freelancer" | "companies">(
-    "freelancer",
+    "companies",
   );
   const [freelancePublishersList, setFreelancePublishersList] = useState<any[]>(
     [],
@@ -1838,23 +1838,17 @@ export default function ProjectDetailsClient({
                   const currentBudget = Number(planBudget) || 0;
                   const remainingBudget =
                     currentBudget -
-                    (publisherTab === "companies" &&
-                    selectedPublisherPrice !== null
-                      ? selectedPublisherPrice
-                      : 0) -
-                    (publisherTab === "freelancer"
-                      ? selectedFreelancers.reduce((total, f) => {
-                          const pkg = selectedPackages[f.id];
-                          if (pkg && pkg.price) {
-                            const p =
-                              typeof pkg.price === "string"
-                                ? parseFloat(pkg.price.replace(/[^0-9.]/g, ""))
-                                : pkg.price;
-                            return total + (isNaN(p) ? 0 : p);
-                          }
-                          return total + (f.starting_price || 0);
-                        }, 0)
-                      : 0);
+                    selectedCompanies.reduce((total, c) => {
+                      const pkg = selectedPackages[c.id];
+                      if (pkg && pkg.price) {
+                        const p =
+                          typeof pkg.price === "string"
+                            ? parseFloat(pkg.price.replace(/[^0-9.]/g, ""))
+                            : pkg.price;
+                        return total + (isNaN(p) ? 0 : p);
+                      }
+                      return total + (c?.post_price || c.starting_price || 0);
+                    }, 0);
 
                   return (
                     <div className="flex justify-between items-center bg-muted/50 p-4 rounded-lg border mb-2">
@@ -2241,7 +2235,7 @@ export default function ProjectDetailsClient({
                                   }}
                                 >
                                   {isSelected && selectedPackages[pub.id]
-                                    ? "Package Selected"
+                                    ? "Selected"
                                     : "View packages"}
                                 </Button>
                               )}
@@ -2291,20 +2285,6 @@ export default function ProjectDetailsClient({
                                         prev.filter((c) => c.id !== pub.id),
                                       );
                                     } else {
-                                      // Check if another domain from the same publisher has a package selected
-                                      const hasPackageFromSamePublisher =
-                                        selectedCompanies.some(
-                                          (c) =>
-                                            c.owner_id === pub.owner_id &&
-                                            selectedPackages[c.id],
-                                        );
-                                      if (hasPackageFromSamePublisher) {
-                                        toast.error(
-                                          "You cannot select this domain because a package is already selected for this publisher.",
-                                        );
-                                        return;
-                                      }
-
                                       // Select
                                       setSelectedCompanyIds((prev) => [
                                         ...prev,
@@ -2550,13 +2530,25 @@ export default function ProjectDetailsClient({
                   ? viewingFreelancer.pricing_tiers
                   : []
                 ).map((pkg: any, idx: number) => {
+                  const selPkg = selectedPackages[viewingFreelancer.id];
                   const isSelected =
                     publisherTab === "companies"
                       ? selectedCompanyIds.includes(viewingFreelancer.id) &&
-                        selectedPackages[viewingFreelancer.id]?.tier_name ===
-                          pkg.tier_name
-                      : selectedPackages[viewingFreelancer.id]?.name ===
-                        pkg.tier_name;
+                        !!selPkg &&
+                        ((selPkg.tier_name &&
+                          selPkg.tier_name === pkg.tier_name) ||
+                          (selPkg.name && selPkg.name === pkg.name) ||
+                          (selPkg.tier_name && selPkg.tier_name === pkg.name) ||
+                          (selPkg.name && selPkg.name === pkg.tier_name) ||
+                          // If no name/tier_name exists, compare by stringified object or index
+                          JSON.stringify(selPkg) === JSON.stringify(pkg))
+                      : !!selPkg &&
+                        ((selPkg.tier_name &&
+                          selPkg.tier_name === pkg.tier_name) ||
+                          (selPkg.name && selPkg.name === pkg.name) ||
+                          (selPkg.tier_name && selPkg.tier_name === pkg.name) ||
+                          (selPkg.name && selPkg.name === pkg.tier_name) ||
+                          JSON.stringify(selPkg) === JSON.stringify(pkg));
 
                   // Safely render price and extract numeric value for budget checking
                   let displayPrice = "N/A";
@@ -2673,22 +2665,6 @@ export default function ProjectDetailsClient({
                                     ),
                                   );
                                 } else {
-                                  // Check if another domain from the same publisher has a package selected
-                                  const hasPackageFromSamePublisher =
-                                    selectedCompanies.some(
-                                      (c) =>
-                                        c.owner_id ===
-                                          viewingFreelancer.owner_id &&
-                                        c.id !== viewingFreelancer.id &&
-                                        selectedPackages[c.id],
-                                    );
-                                  if (hasPackageFromSamePublisher) {
-                                    toast.error(
-                                      "You cannot select this package because a package is already selected for this publisher on another domain.",
-                                    );
-                                    return;
-                                  }
-
                                   setSelectedPackages({
                                     ...selectedPackages,
                                     [viewingFreelancer.id]: pkg,
@@ -2707,6 +2683,11 @@ export default function ProjectDetailsClient({
                                       viewingFreelancer,
                                     ]);
                                   }
+
+                                  setTimeout(
+                                    () => setViewingFreelancer(null),
+                                    300,
+                                  );
                                 }
                               } else {
                                 if (isSelected) {
@@ -2747,6 +2728,11 @@ export default function ProjectDetailsClient({
                                       viewingFreelancer,
                                     ]);
                                   }
+
+                                  setTimeout(
+                                    () => setViewingFreelancer(null),
+                                    300,
+                                  );
                                 }
                               }
                             }}

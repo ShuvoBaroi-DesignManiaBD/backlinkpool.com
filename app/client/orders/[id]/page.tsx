@@ -82,7 +82,11 @@ export default async function ClientOrderDetailPage({
       publishedUrl: data.publisher_url
     };
 
-    return <OrderDetailsClient initialOrderDetails={orderDetails} />;
+    return (
+      <div className="flex min-h-screen flex-col">
+        <OrderDetailsClient initialOrderDetails={orderDetails} />
+      </div>
+    );
 
   } catch (error) {
     console.error("Error fetching order details:", error);

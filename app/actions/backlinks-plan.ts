@@ -233,7 +233,7 @@ export async function generateLinkPlan(formOrObj: FormData | any) {
       ${i + 1}. Publisher: ${pub.publisher_name || pub.name || pub.seller_name || "Unknown"}
          - Package: ${pub.selected_package?.tier_name || pub.selected_package?.name || "None (Standard Guest Post)"}
          - Included Guest Posts in Package: ${pub.selected_package?.guest_posts || (pub.selected_package ? 1 : 1)}
-         - Post Price: ${pub.post_price || pub.starting_price || costPerPost} EUR
+         - Post Price: ${pub.selected_package?.price || pub.post_price || costPerPost} EUR
          - Details: ${pub.selected_package?.features?.join(", ") || "N/A"}`,
         )
         .join("\n")}
@@ -264,8 +264,7 @@ export async function generateLinkPlan(formOrObj: FormData | any) {
       **Campaign Constraints:**
       - Total Budget: ${budget} EUR
       - Campaign Duration: ${months} months
-      - Base Cost per guest post (fallback): ${costPerPost} EUR
-      ${publishersBlock}
+      - Base Cost per guest post (fallback): ${publishersBlock}
       
       **Objectives:**
       1. Bridge the gap in Referring Domains and DA between the client and competitors.

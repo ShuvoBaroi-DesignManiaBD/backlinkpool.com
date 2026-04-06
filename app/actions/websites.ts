@@ -42,7 +42,7 @@ export async function createWebsite(data: {
       backlinks: data.backlinks || 0,
       orders_completed: data.ordersCompleted || 0,
       spam_score: data.spamScore,
-      pricing_tiers: data.pricingTiers || [],
+      packages: data.pricingTiers || [],
       status: "Active",
     });
 
