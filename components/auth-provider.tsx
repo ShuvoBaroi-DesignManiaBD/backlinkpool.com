@@ -59,6 +59,9 @@ type AuthContextType = {
   login: (email: string, password: string) => Promise<void>;
   register: (data: RegisterData) => Promise<void>;
   logout: () => Promise<void>;
+  resetPasswordForEmail: (email: string) => Promise<void>;
+  resetPassword: (newPassword: string) => Promise<void>;
+  isLoggingOut: boolean;
   supabase: SupabaseClient;
   refreshUser: () => Promise<void>;
 };
@@ -77,6 +80,7 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
   const router = useRouter();
   const [supabase] = useState(() => supabaseClient());
 
@@ -351,6 +355,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
    */
   const logout = async () => {
     try {
+      setIsLoggingOut(true);
       // Perform server-side logout first to clear cookies
       await supabase.auth.signOut();
       
@@ -362,6 +367,51 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       window.location.href = "/login";
     } catch (error) {
       console.error("Logout failed:", error);
+      setIsLoggingOut(false);
+    }
+  };
+
+  /**
+   * Request a password reset email
+   * @param {string} email - User's email address
+   */
+  const resetPasswordForEmail = async (email: string) => {
+    setIsLoading(true);
+    try {
+      const baseUrl =
+        process.env.NEXT_PUBLIC_BASE_URL?.replace(/\/$/, "") ||
+        window.location.origin;
+
+      const { error } = await supabase.auth.resetPasswordForEmail(email, {
+        redirectTo: `${baseUrl}/auth/callback?next=/reset-password`,
+      });
+
+      if (error) throw error;
+    } catch (error) {
+      console.error("Reset password request failed:", error);
+      throw error;
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  /**
+   * Reset user password
+   * @param {string} newPassword - New password
+   */
+  const resetPassword = async (newPassword: string) => {
+    setIsLoading(true);
+    try {
+      const { error } = await supabase.auth.updateUser({
+        password: newPassword,
+      });
+
+      if (error) throw error;
+    } catch (error) {
+      console.error("Password reset failed:", error);
+      throw error;
+    } finally {
+      setIsLoading(false);
     }
   };
 
@@ -378,6 +428,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         login,
         register,
         logout,
+        resetPasswordForEmail,
+        resetPassword,
+        isLoggingOut,
         supabase,
         refreshUser,
       }}

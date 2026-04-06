@@ -11,14 +11,14 @@ export default function ProtectedRoute({
 }: {
   children: React.ReactNode;
 }) {
-  const { user, isLoading } = useAuth();
+  const { user, isLoading, isLoggingOut } = useAuth();
   const router = useRouter();
 
   useEffect(() => {
-    if (!isLoading && !user) {
+    if (!isLoading && !user && !isLoggingOut) {
       router.push("/login");
     }
-  }, [user, isLoading, router]);
+  }, [user, isLoading, isLoggingOut, router]);
 
   if (isLoading) {
     return (

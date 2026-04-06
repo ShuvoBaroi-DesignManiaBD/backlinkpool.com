@@ -42,7 +42,8 @@ export async function updateSession(request: NextRequest) {
   // Protected routes logic
   const isAuthPage =
     request.nextUrl.pathname === "/login" ||
-    request.nextUrl.pathname === "/register";
+    request.nextUrl.pathname === "/register" ||
+    request.nextUrl.pathname === "/forget-password";
 
   const isPublicPage =
     request.nextUrl.pathname === "/" ||

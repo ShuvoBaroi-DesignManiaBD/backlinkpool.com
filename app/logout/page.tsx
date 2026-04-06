@@ -7,16 +7,14 @@ import { useAuth } from "@/components/auth-provider"
 
 export default function LogoutPage() {
   const { logout } = useAuth()
-  const router = useRouter()
 
   useEffect(() => {
     const performLogout = async () => {
       await logout()
-      // router.push("/") // Handled by logout
     }
 
     performLogout()
-  }, [logout, router])
+  }, [logout])
 
   return (
     <div className="flex h-screen w-screen items-center justify-center">

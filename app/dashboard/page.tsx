@@ -56,7 +56,6 @@ export default function DashboardPage() {
   const handleLogout = async () => {
     setIsLoading(true);
     await logout();
-    // router.push("/login"); // Handled by logout or we can redirect
   };
 
   /**
