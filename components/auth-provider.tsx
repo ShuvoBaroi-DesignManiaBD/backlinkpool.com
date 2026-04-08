@@ -2,9 +2,11 @@
 
 import type React from "react";
 import { createContext, useContext, useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, usePathname } from "next/navigation";
 import supabaseClient from "@/lib/supabase/client";
 import { User as SupabaseUser, SupabaseClient } from "@supabase/supabase-js";
+import { LoadingScreen } from "@/components/loading-screen";
+import { AnimatePresence } from "framer-motion";
 
 /**
  * User type definition
@@ -82,7 +84,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [isLoading, setIsLoading] = useState(true);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const router = useRouter();
+  const pathname = usePathname();
   const [supabase] = useState(() => supabaseClient());
+
+  // Reset logging out state when navigating to login page
+  useEffect(() => {
+    if (isLoggingOut && pathname === "/login") {
+      setIsLoggingOut(false);
+    }
+  }, [pathname, isLoggingOut]);
 
   // Check for existing user session on component mount
   useEffect(() => {
@@ -366,6 +376,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       // Followed by router.refresh() to clear the Next.js client-side router cache
       router.push("/login");
       router.refresh();
+      
+      // Safety timeout to ensure the loading screen eventually disappears 
+      // if the router navigation gets stuck or delayed.
+      setTimeout(() => {
+        setIsLoggingOut(false);
+      }, 5000);
     } catch (error) {
       console.error("Logout failed:", error);
       setIsLoggingOut(false);
@@ -437,6 +453,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }}
     >
       {children}
+      <AnimatePresence>
+        {isLoggingOut && <LoadingScreen message="Logging out..." fullScreen={true} />}
+      </AnimatePresence>
     </AuthContext.Provider>
   );
 }

@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation"
 import { Loader2 } from "lucide-react"
 import { useAuth } from "@/components/auth-provider"
 
+import { LoadingScreen } from "@/components/loading-screen"
+
 export default function LogoutPage() {
   const { logout } = useAuth()
 
@@ -16,13 +18,6 @@ export default function LogoutPage() {
     performLogout()
   }, [logout])
 
-  return (
-    <div className="flex h-screen w-screen items-center justify-center">
-      <div className="flex flex-col items-center gap-2">
-        <Loader2 className="h-8 w-8 animate-spin text-primary" />
-        <p className="text-lg">Logging out...</p>
-      </div>
-    </div>
-  )
+  return <LoadingScreen message="Logging out..." fullScreen={true} />
 }
 

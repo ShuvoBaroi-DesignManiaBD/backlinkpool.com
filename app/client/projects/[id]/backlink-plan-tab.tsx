@@ -59,6 +59,7 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Textarea } from "@/components/ui/textarea";
 import { ShoppingCart } from "lucide-react";
 import { useRouter } from "next/navigation";
+import { useAuth } from "@/components/auth-provider";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog,
@@ -98,6 +99,7 @@ export default function BacklinkPlanTab({
   initialPlan = null,
 }: BacklinkPlanTabProps) {
   const router = useRouter();
+  const { user } = useAuth();
   const [activeTab, setActiveTab] = useState("gap-analysis");
   const [budget, setBudget] = useState<string>("500");
   const [months, setMonths] = useState<string>("3");
@@ -852,23 +854,76 @@ export default function BacklinkPlanTab({
             )}
 
             {/* Step 2: Payment */}
-            {currentStep === 2 && clientSecret && stripePromise && (
-              <div className="space-y-4">
-                <Elements
-                  stripe={stripePromise}
-                  options={{
-                    clientSecret,
-                    appearance: { theme: "stripe" },
-                  }}
-                >
-                  <CheckoutForm
-                    amount={orderDetails.reduce(
-                      (sum, item) => sum + (item.cost || 0),
-                      0,
-                    )}
-                    onSuccess={onPaymentSuccess}
-                  />
-                </Elements>
+            {currentStep === 2 && (
+              <div className="space-y-6">
+                {(() => {
+                  const total = orderDetails.reduce(
+                    (sum, item) => sum + (item.cost || 0),
+                    0,
+                  );
+                  const balance = user ? (user as any).balance || 0 : 0;
+                  const hasEnoughBalance = balance >= total;
+
+                  return (
+                    <>
+                      <div className="bg-muted/50 p-4 rounded-lg space-y-2 border">
+                        <div className="flex justify-between text-lg font-bold">
+                          <span>Total Amount:</span>
+                          <span>${total.toFixed(2)}</span>
+                        </div>
+                        <div className="flex justify-between text-sm">
+                          <span>Your Balance:</span>
+                          <span
+                            className={
+                              hasEnoughBalance
+                                ? "text-green-600 font-bold"
+                                : "text-red-600 font-bold"
+                            }
+                          >
+                            ${balance.toFixed(2)}
+                          </span>
+                        </div>
+                        {!hasEnoughBalance && (
+                          <div className="text-xs text-red-600 flex items-center gap-1">
+                            <AlertTriangle className="h-3 w-3" />
+                            Insufficient funds to pay fully with balance.
+                          </div>
+                        )}
+                        {hasEnoughBalance && (
+                          <Button
+                            className="w-full mt-4"
+                            size="lg"
+                            onClick={handleFinalizeOrders}
+                            disabled={creatingOrders}
+                          >
+                            {creatingOrders
+                              ? "Processing..."
+                              : `Pay $${total.toFixed(2)} from Balance`}
+                          </Button>
+                        )}
+                      </div>
+
+                      {!hasEnoughBalance && clientSecret && stripePromise && (
+                        <div className="space-y-4">
+                          <h3 className="font-medium text-sm">Pay with Card</h3>
+                          <Elements
+                            stripe={stripePromise}
+                            options={{
+                              clientSecret,
+                              appearance: { theme: "stripe" },
+                            }}
+                          >
+                            <CheckoutForm
+                              amount={total}
+                              onSuccess={onPaymentSuccess}
+                            />
+                          </Elements>
+                        </div>
+                      )}
+                    </>
+                  );
+                })()}
+
                 {creatingOrders && (
                   <div className="flex items-center justify-center py-8 flex-col gap-4">
                     <Loader2 className="h-8 w-8 animate-spin text-primary" />
