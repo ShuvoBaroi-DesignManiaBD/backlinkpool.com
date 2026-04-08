@@ -87,7 +87,7 @@ export async function updateWebsitePackages(
 
     const { error: updateError } = await supabase
       .from("websites")
-      .update({ pricing_tiers: pricingTiers })
+      .update({ packages: pricingTiers })
       .eq("id", websiteId);
 
     if (updateError) {
@@ -141,7 +141,7 @@ export async function getPublisherWebsites() {
       ordersCompleted: website.orders_completed || 0,
       status: website.status,
       description: website.description,
-      pricing_tiers: website.pricing_tiers || [],
+      pricing_tiers: website.packages || [],
       owner_id: website.owner_id,
     }));
 
