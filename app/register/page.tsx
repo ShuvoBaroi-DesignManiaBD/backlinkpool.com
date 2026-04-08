@@ -21,7 +21,7 @@ import type React from "react";
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Eye, EyeOff, Loader2 } from "lucide-react";
+import { Eye, EyeOff, Loader2, Check, ChevronsUpDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -40,6 +40,21 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import {
+  Command,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+} from "@/components/ui/command";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+import { cn } from "@/lib/utils";
+import { COUNTRIES } from "@/lib/countries";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/components/auth-provider";
 import MainNav from "@/components/main-nav";
@@ -60,6 +75,7 @@ export default function RegisterPage() {
   const { register } = useAuth();
   const [isLoading, setIsLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  const [countryOpen, setCountryOpen] = useState(false);
   const [step, setStep] = useState(1);
   const [formData, setFormData] = useState({
     name: "",
@@ -469,15 +485,68 @@ export default function RegisterPage() {
                               </>
                             )}
 
-                            <div className="space-y-2">
+                            <div className="space-y-2 flex flex-col">
                               <Label htmlFor="country">Country</Label>
-                              <Input
-                                id="country"
-                                name="country"
-                                placeholder="United States"
-                                value={formData.country}
-                                onChange={handleChange}
-                              />
+                              <Popover
+                                open={countryOpen}
+                                onOpenChange={setCountryOpen}
+                              >
+                                <PopoverTrigger asChild>
+                                  <Button
+                                    variant="outline"
+                                    role="combobox"
+                                    aria-expanded={countryOpen}
+                                    className={cn(
+                                      "w-full justify-between",
+                                      !formData.country &&
+                                        "text-muted-foreground",
+                                    )}
+                                  >
+                                    {formData.country
+                                      ? COUNTRIES.find(
+                                          (country) =>
+                                            country === formData.country,
+                                        )
+                                      : "Select country"}
+                                    <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                                  </Button>
+                                </PopoverTrigger>
+                                <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                                  <Command>
+                                    <CommandInput placeholder="Search country..." />
+                                    <CommandList>
+                                      <CommandEmpty>
+                                        No country found.
+                                      </CommandEmpty>
+                                      <CommandGroup>
+                                        {COUNTRIES.map((country) => (
+                                          <CommandItem
+                                            key={country}
+                                            value={country}
+                                            onSelect={(currentValue) => {
+                                              setFormData((prev) => ({
+                                                ...prev,
+                                                country: country,
+                                              }));
+                                              setCountryOpen(false);
+                                            }}
+                                          >
+                                            <Check
+                                              className={cn(
+                                                "mr-2 h-4 w-4",
+                                                formData.country === country
+                                                  ? "opacity-100"
+                                                  : "opacity-0",
+                                              )}
+                                            />
+                                            {country}
+                                          </CommandItem>
+                                        ))}
+                                      </CommandGroup>
+                                    </CommandList>
+                                  </Command>
+                                </PopoverContent>
+                              </Popover>
                             </div>
                             <div className="space-y-2">
                               <Label htmlFor="language">Primary Language</Label>
