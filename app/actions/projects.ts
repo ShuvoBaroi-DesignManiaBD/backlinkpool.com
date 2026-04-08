@@ -76,6 +76,7 @@ export async function createProject(formData: FormData) {
         target: domain,
         include_subdomains: true,
         backlinks_status_type: "live",
+        rank_scale: "one_hundred",
       },
     ];
 
@@ -150,6 +151,7 @@ export async function createProject(formData: FormData) {
             {
               url: domain,
               enable_javascript: true,
+              rank_scale: "one_hundred",
             },
           ]),
         });

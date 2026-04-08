@@ -10,16 +10,22 @@ interface LoadingScreenProps {
   fullScreen?: boolean;
 }
 
-export function LoadingScreen({ message = "Loading...", className, fullScreen = false }: LoadingScreenProps) {
+export function LoadingScreen({
+  message = "Loading...",
+  className,
+  fullScreen = false,
+}: LoadingScreenProps) {
   return (
-    <motion.div 
+    <motion.div
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
       className={cn(
         "flex flex-col items-center justify-center bg-background/80 backdrop-blur-sm",
-        fullScreen ? "fixed inset-0 z-[9999]" : "h-full w-full min-h-[400px] rounded-xl",
-        className
+        fullScreen
+          ? "fixed inset-0 z-[9999]"
+          : "h-full w-full min-h-[400px] rounded-xl",
+        className,
       )}
     >
       <motion.div
@@ -30,7 +36,9 @@ export function LoadingScreen({ message = "Loading...", className, fullScreen = 
         className="flex flex-col items-center gap-4 p-8 rounded-2xl bg-card shadow-lg border border-border/50"
       >
         <Loader2 className="h-10 w-10 animate-spin text-primary" />
-        <p className="text-lg font-medium text-foreground animate-pulse">{message}</p>
+        <p className="text-lg font-medium text-foreground animate-pulse">
+          {message}
+        </p>
       </motion.div>
     </motion.div>
   );
