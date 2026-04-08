@@ -8,7 +8,7 @@ export const getOrders = async ({
   type = null,
 }: {
   id: string;
-  type?: "dashboard" | null|undefined;
+  type?: "dashboard" | null | undefined;
 }) => {
   console.log("id", id);
   console.log("type", type);

@@ -384,19 +384,19 @@ const DEFAULT_PACKAGES = {
     price: "",
     guestPosts: "1",
     deliveryTime: "2",
-    feature: "Write 500+ Words and Publish 1 Guest Post",
+    feature: "Publish 1 Guest Post",
   },
   standard: {
     price: "",
     guestPosts: "10",
     deliveryTime: "4",
-    feature: "Write 700+ Words and Publish 10 Guest Posts",
+    feature: "Publish 10 Guest Posts",
   },
   premium: {
     price: "",
     guestPosts: "40",
     deliveryTime: "7",
-    feature: "Write 800+ Words and Publish 40 Guest Posts",
+    feature: "Publish 40 Guest Posts",
   },
 };
 
@@ -436,7 +436,7 @@ export default function AddWebsitePage() {
     const { name, value } = e.target;
     setFormData((prev) => ({
       ...prev,
-      [name]: value,
+      [name]: value || "Unknown",
     }));
   };
 
@@ -506,13 +506,7 @@ export default function AddWebsitePage() {
     e.preventDefault();
 
     // Validate required fields
-    if (
-      !formData.name ||
-      !formData.niche ||
-      !formData.country ||
-      !formData.language ||
-      !formData.pricePerLink
-    ) {
+    if (!formData.name || !formData.niche || !formData.language) {
       toast({
         title: "Missing Information",
         description: "Please fill in all required fields.",
@@ -570,7 +564,7 @@ export default function AddWebsitePage() {
     const pricingTiers = [
       {
         price: Number(packages.basic.price) || 0,
-        currency: "USD",
+        currency: "EUR",
         guest_posts: Number(packages.basic.guestPosts) || 0,
         features: [{ value: packages.basic.feature }],
         tier_name: "Basic",
@@ -578,7 +572,7 @@ export default function AddWebsitePage() {
       },
       {
         price: Number(packages.standard.price) || 0,
-        currency: "USD",
+        currency: "EUR",
         guest_posts: Number(packages.standard.guestPosts) || 0,
         features: [{ value: packages.standard.feature }],
         tier_name: "Standard",
@@ -586,7 +580,7 @@ export default function AddWebsitePage() {
       },
       {
         price: Number(packages.premium.price) || 0,
-        currency: "USD",
+        currency: "EUR",
         guest_posts: Number(packages.premium.guestPosts) || 0,
         features: [{ value: packages.premium.feature }],
         tier_name: "Premium",
@@ -854,7 +848,7 @@ export default function AddWebsitePage() {
                 className="space-y-4"
                 onSubmit={handleDetailsSubmit}
               >
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="grid grid-cols-2 gap-4">
                   <div className="space-y-2">
                     <Label htmlFor="name">Website/Section Name</Label>
                     <Input
@@ -866,7 +860,7 @@ export default function AddWebsitePage() {
                       required
                     />
                   </div>
-                  <div className="space-y-2">
+                  {/* <div className="space-y-2">
                     <Label htmlFor="pricePerLink">Price per Link (€)</Label>
                     <Input
                       id="pricePerLink"
@@ -877,31 +871,30 @@ export default function AddWebsitePage() {
                       onChange={handleChange}
                       required
                     />
+                  </div> */}
+                  <div className="space-y-2">
+                    <Label htmlFor="niche">Niche</Label>
+                    <select
+                      id="niche"
+                      name="niche"
+                      className="w-full rounded-md border border-input bg-background px-3 py-2"
+                      value={formData.niche}
+                      onChange={handleChange}
+                      required
+                    >
+                      <option value="">Select a niche</option>
+                      {niches.map((niche) => (
+                        <option key={niche} value={niche}>
+                          {niche}
+                        </option>
+                      ))}
+                    </select>
                   </div>
-                </div>
-
-                <div className="space-y-2">
-                  <Label htmlFor="niche">Niche</Label>
-                  <select
-                    id="niche"
-                    name="niche"
-                    className="w-full rounded-md border border-input bg-background px-3 py-2"
-                    value={formData.niche}
-                    onChange={handleChange}
-                    required
-                  >
-                    <option value="">Select a niche</option>
-                    {niches.map((niche) => (
-                      <option key={niche} value={niche}>
-                        {niche}
-                      </option>
-                    ))}
-                  </select>
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="space-y-2">
-                    <Label htmlFor="country">Country</Label>
+                    <Label htmlFor="country">Country (Optional)</Label>
                     <div className="relative">
                       <div className="flex items-center">
                         <Search className="absolute left-2 h-4 w-4 shrink-0 opacity-50" />
@@ -911,9 +904,9 @@ export default function AddWebsitePage() {
                           className="pl-8"
                           placeholder="Search countries..."
                           value={formData.country}
+                          defaultValue={"Unknown"}
                           onChange={handleChange}
                           list="country-options"
-                          required
                         />
                       </div>
                       <datalist id="country-options">
@@ -924,7 +917,7 @@ export default function AddWebsitePage() {
                     </div>
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="language">Language</Label>
+                    <Label htmlFor="language">Language (Optional)</Label>
                     <div className="relative">
                       <div className="flex items-center">
                         <Search className="absolute left-2 h-4 w-4 shrink-0 opacity-50" />
@@ -936,7 +929,6 @@ export default function AddWebsitePage() {
                           value={formData.language}
                           onChange={handleChange}
                           list="language-options"
-                          required
                         />
                       </div>
                       <datalist id="language-options">
@@ -989,8 +981,8 @@ export default function AddWebsitePage() {
                   <thead className="text-xs text-muted-foreground uppercase bg-muted/50 border-b">
                     <tr>
                       <th className="px-4 py-3 font-medium">Tier Name</th>
-                      <th className="px-4 py-3 font-medium">Price (USD)</th>
                       <th className="px-4 py-3 font-medium">Guest Posts</th>
+                      <th className="px-4 py-3 font-medium">Price (EUR)</th>
                       <th className="px-4 py-3 font-medium">Delivery (Days)</th>
                       <th className="px-4 py-3 font-medium">Features</th>
                     </tr>
@@ -1000,18 +992,6 @@ export default function AddWebsitePage() {
                       <tr key={tier} className="bg-white dark:bg-zinc-950">
                         <td className="px-4 py-3 font-medium capitalize whitespace-nowrap">
                           {tier}
-                        </td>
-                        <td className="px-4 py-3">
-                          <Input
-                            type="number"
-                            placeholder="Price"
-                            className="w-24"
-                            min="1"
-                            value={packages[tier].price}
-                            onChange={(e) =>
-                              handlePackageChange(tier, "price", e.target.value)
-                            }
-                          />
                         </td>
                         <td className="px-4 py-3">
                           <Input
@@ -1029,6 +1009,19 @@ export default function AddWebsitePage() {
                             }
                           />
                         </td>
+                        <td className="px-4 py-3">
+                          <Input
+                            type="number"
+                            placeholder="Price"
+                            className="w-24"
+                            min="1"
+                            value={packages[tier].price}
+                            onChange={(e) =>
+                              handlePackageChange(tier, "price", e.target.value)
+                            }
+                          />
+                        </td>
+
                         <td className="px-4 py-3">
                           <Input
                             type="number"

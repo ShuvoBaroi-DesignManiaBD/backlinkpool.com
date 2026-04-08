@@ -937,7 +937,7 @@ export default function ProjectDetailsClient({
             <div className="text-sm font-medium text-muted-foreground">
               Spam Score
             </div>
-            <div className="text-2xl font-bold">{project.spamScore}/10</div>
+            <div className="text-2xl font-bold">{project.spamScore}/100</div>
             <div className="text-xs text-muted-foreground">
               Lower scores are better
             </div>
@@ -1444,7 +1444,7 @@ export default function ProjectDetailsClient({
                           {comp.seo_metrics?.backlinks || 0}
                         </TableCell>
                         <TableCell>
-                          {comp.seo_metrics?.backlinks_spam_score || 0}/10
+                          {comp.seo_metrics?.backlinks_spam_score || 0}/100
                         </TableCell>
                         <TableCell>
                           {comp.seo_metrics?.referring_domains || 0}
@@ -1857,7 +1857,7 @@ export default function ProjectDetailsClient({
                           Total Budget
                         </span>
                         <span className="text-xl font-semibold">
-                          {currentBudget} USD
+                          {currentBudget} EUR
                         </span>
                       </div>
                       <div className="text-right">
@@ -1871,7 +1871,7 @@ export default function ProjectDetailsClient({
                               : "text-red-600"
                           }`}
                         >
-                          {remainingBudget.toFixed(2)} USD
+                          {remainingBudget.toFixed(2)} EUR
                         </span>
                       </div>
                     </div>
@@ -2501,7 +2501,7 @@ export default function ProjectDetailsClient({
                       Total Budget
                     </span>
                     <span className="text-xl font-semibold">
-                      {currentBudget} USD
+                      {currentBudget} EUR
                     </span>
                   </div>
                   <div className="text-right">
@@ -2513,7 +2513,7 @@ export default function ProjectDetailsClient({
                         remainingBudget >= 0 ? "text-green-600" : "text-red-600"
                       }`}
                     >
-                      {remainingBudget.toFixed(2)} USD
+                      {remainingBudget.toFixed(2)} EUR
                     </span>
                   </div>
                 </div>
@@ -2620,7 +2620,7 @@ export default function ProjectDetailsClient({
                             <div className="flex flex-col gap-2 mt-2">
                               <div className="flex items-center gap-1.5 text-base font-medium text-[#10b981]">
                                 <CreditCard className="w-4 h-4" />
-                                <span>{displayPrice} USD</span>
+                                <span>{displayPrice} EUR</span>
                               </div>
                               <div className="flex gap-3">
                                 {pkg?.delivery_time && (

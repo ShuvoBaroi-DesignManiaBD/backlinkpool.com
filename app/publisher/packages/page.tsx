@@ -192,7 +192,7 @@ export default function PackagesPage() {
       const pricingTiers = [
         {
           price: Number(packages.basic.price) || 0,
-          currency: "USD",
+          currency: "EUR",
           guest_posts: Number(packages.basic.guestPosts) || 0,
           features: [{ value: packages.basic.feature }],
           tier_name: "Basic",
@@ -200,7 +200,7 @@ export default function PackagesPage() {
         },
         {
           price: Number(packages.standard.price) || 0,
-          currency: "USD",
+          currency: "EUR",
           guest_posts: Number(packages.standard.guestPosts) || 0,
           features: [{ value: packages.standard.feature }],
           tier_name: "Standard",
@@ -208,7 +208,7 @@ export default function PackagesPage() {
         },
         {
           price: Number(packages.premium.price) || 0,
-          currency: "USD",
+          currency: "EUR",
           guest_posts: Number(packages.premium.guestPosts) || 0,
           features: [{ value: packages.premium.feature }],
           tier_name: "Premium",
@@ -407,7 +407,7 @@ export default function PackagesPage() {
                 <thead className="text-xs text-muted-foreground uppercase bg-muted/50 border-b">
                   <tr>
                     <th className="px-4 py-3 font-medium">Tier Name</th>
-                    <th className="px-4 py-3 font-medium">Price (USD)</th>
+                    <th className="px-4 py-3 font-medium">Price (EUR)</th>
                     <th className="px-4 py-3 font-medium">Guest Posts</th>
                     <th className="px-4 py-3 font-medium">Delivery (Days)</th>
                     <th className="px-4 py-3 font-medium">Features</th>

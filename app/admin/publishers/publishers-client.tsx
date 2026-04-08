@@ -68,7 +68,7 @@ export default function AdminPublishersClient({ publishers }: AdminPublishersCli
   const getStartingPrice = (publisher: Publisher) => {
     if (!publisher.pricing_tiers || publisher.pricing_tiers.length === 0) return "N/A";
     const minPrice = Math.min(...publisher.pricing_tiers.map(t => t.price || 0));
-    const currency = publisher.pricing_tiers[0]?.currency || "USD";
+    const currency = publisher.pricing_tiers[0]?.currency || "EUR";
     return `${minPrice} ${currency}`;
   };
 
