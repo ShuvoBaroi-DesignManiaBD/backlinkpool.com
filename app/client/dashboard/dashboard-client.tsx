@@ -235,7 +235,7 @@ export default function DashboardClient({
                   </div>
                   <div className="flex justify-between text-sm">
                     <div className="text-muted-foreground">Spam Score</div>
-                    <div className="font-medium">{project.spamScore}/10</div>
+                    <div className="font-medium">{project.spamScore}/100</div>
                   </div>
                 </div>
               </CardContent>

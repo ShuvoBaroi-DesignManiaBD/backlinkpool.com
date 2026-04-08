@@ -142,6 +142,7 @@ export async function getPublisherWebsites() {
       status: website.status,
       description: website.description,
       pricing_tiers: website.pricing_tiers || [],
+      owner_id: website.owner_id,
     }));
 
     return { websites };

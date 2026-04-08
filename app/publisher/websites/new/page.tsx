@@ -767,7 +767,7 @@ export default function AddWebsitePage() {
                     Spam Score
                   </p>
                   <p className="text-2xl font-bold">
-                    {websiteData.spamScore}/10
+                    {websiteData.spamScore}/100
                   </p>
                   <p className="text-xs text-muted-foreground">
                     Lower scores are better

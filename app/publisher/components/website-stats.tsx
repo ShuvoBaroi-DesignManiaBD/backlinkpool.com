@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import {
   Card,
   CardContent,
@@ -22,18 +23,84 @@ import {
   Bar,
   Legend,
 } from "recharts";
-import { generateChartData } from "@/lib/chart-utils";
 import { formatCompactNumber } from "@/lib/utils";
+import supabaseClient from "@/lib/supabase/client";
 
 interface WebsiteStatsProps {
   website: any; // Replace with proper type from your mock data
 }
 
 export function WebsiteStats({ website }: WebsiteStatsProps) {
-  const earningsData = generateChartData(12, 100, 1000);
-  const ordersData = generateChartData(12, 5, 30);
+  const [earningsData, setEarningsData] = useState<
+    { name: string; value: number }[]
+  >([]);
+  const [ordersData, setOrdersData] = useState<
+    { name: string; value: number }[]
+  >([]);
 
-  console.log("website", website);
+  useEffect(() => {
+    async function fetchStats() {
+      if (!website?.id) return;
+
+      const supabase = supabaseClient();
+
+      const { data: orders, error } = await supabase
+        .from("orders")
+        .select("price, created_at, status")
+        .eq("website_id", website.id)
+        .eq("status", "Completed");
+
+      console.log("orders", orders);
+      if (error) {
+        console.error("Error fetching orders:", error);
+        return;
+      }
+
+      // Initialize arrays for 12 months
+      const months = [
+        "Jan",
+        "Feb",
+        "Mar",
+        "Apr",
+        "May",
+        "Jun",
+        "Jul",
+        "Aug",
+        "Sep",
+        "Oct",
+        "Nov",
+        "Dec",
+      ];
+      const earningsByMonth = new Array(12).fill(0);
+      const ordersByMonth = new Array(12).fill(0);
+
+      orders?.forEach((order) => {
+        const date = new Date(order.created_at);
+        const monthIndex = date.getMonth(); // 0-11
+        console.log("Date & month", date, monthIndex);
+
+        earningsByMonth[monthIndex] += Number(order.price) || 0;
+        ordersByMonth[monthIndex] += 1;
+      });
+
+      const newEarningsData = months.map((month, index) => ({
+        name: month,
+        value: earningsByMonth[index],
+      }));
+
+      const newOrdersData = months.map((month, index) => ({
+        name: month,
+        value: ordersByMonth[index],
+      }));
+
+      setEarningsData(newEarningsData);
+      setOrdersData(newOrdersData);
+    }
+
+    fetchStats();
+  }, [website?.id]);
+
+  console.log("website", website, earningsData, ordersData);
 
   if (!website) {
     return (
@@ -63,7 +130,7 @@ export function WebsiteStats({ website }: WebsiteStatsProps) {
         />
         <MetricCard
           title="Spam Score"
-          value={`${website.spamScore}/10`}
+          value={`${website.spamScore}/100`}
           description="Lower scores are better"
         />
         <MetricCard

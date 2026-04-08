@@ -47,7 +47,6 @@ import {
   Bar,
   Legend,
 } from "recharts";
-import { generateChartData } from "@/lib/chart-utils";
 import { getPublisherWebsites } from "@/app/actions/websites";
 import { getOrders } from "@/app/actions/publisher/getOrders";
 
@@ -79,22 +78,72 @@ export default function PublisherDashboard() {
   const [isLoading, setIsLoading] = useState(true);
   const [websites, setWebsites] = useState<any[]>([]);
   const [orders, setOrders] = useState<any[]>([]);
+  const [earningsData, setEarningsData] = useState<
+    { name: string; value: number }[]
+  >([]);
+  const [ordersData, setOrdersData] = useState<
+    { name: string; value: number }[]
+  >([]);
 
   useEffect(() => {
     async function loadData() {
       if (user && user.role === "publisher") {
         setHasAccess(true);
         try {
-          const [websitesRes, ordersData] = await Promise.all([
+          const [websitesRes, ordersDataRes] = await Promise.all([
             getPublisherWebsites(),
-            getOrders(user.id),
+            getOrders({ id: user.id, type: "dashboard" }),
           ]);
 
           if (websitesRes.websites) {
             setWebsites(websitesRes.websites);
           }
-          if (ordersData) {
-            setOrders(ordersData);
+          if (ordersDataRes) {
+            setOrders(ordersDataRes);
+
+            // Initialize arrays for 12 months
+            const months = [
+              "Jan",
+              "Feb",
+              "Mar",
+              "Apr",
+              "May",
+              "Jun",
+              "Jul",
+              "Aug",
+              "Sep",
+              "Oct",
+              "Nov",
+              "Dec",
+            ];
+            const earningsByMonth = new Array(12).fill(0);
+            const ordersByMonth = new Array(12).fill(0);
+
+            ordersDataRes.forEach((order: any) => {
+              if (
+                order.status?.toLowerCase() === "completed" ||
+                order.status?.toLowerCase() === "published"
+              ) {
+                const date = new Date(order.created_at);
+                const monthIndex = date.getMonth(); // 0-11
+
+                earningsByMonth[monthIndex] += Number(order.price) || 0;
+                ordersByMonth[monthIndex] += 1;
+              }
+            });
+
+            const newEarningsData = months.map((month, index) => ({
+              name: month,
+              value: earningsByMonth[index],
+            }));
+
+            const newOrdersData = months.map((month, index) => ({
+              name: month,
+              value: ordersByMonth[index],
+            }));
+
+            setEarningsData(newEarningsData);
+            setOrdersData(newOrdersData);
           }
         } catch (error) {
           console.error("Error fetching dashboard data:", error);
@@ -110,8 +159,10 @@ export default function PublisherDashboard() {
     if (user !== undefined) {
       loadData();
     }
-  }, [user]);
+  }, [user?.id]);
 
+  console.log("orders", orders);
+  console.log("websites", websites);
   // Calculate stats
   const completedOrders = orders.filter(
     (o) =>
@@ -315,9 +366,3 @@ export default function PublisherDashboard() {
     </motion.div>
   );
 }
-
-/**
- * Generate chart data for earnings and orders
- */
-const earningsData = generateChartData(12, 100, 1000);
-const ordersData = generateChartData(12, 5, 30);
