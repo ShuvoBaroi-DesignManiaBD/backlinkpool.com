@@ -417,7 +417,9 @@ export default function ProjectDetailsClient({
     avgCompetitorBacklinks - (project.backlinksCount || 0);
 
   const DANeeded = avgCompetitorDA - (project.domain_authority || 0);
-  let project_referring_domains = 0;
+  const project_referring_domains =
+    competitors.find((c) => c.domain === project.domain)?.seo_metrics
+      ?.referring_main_domains || 0;
 
   const landingPageRows = useMemo(() => {
     const normalizeUrl = (raw: any) => {
@@ -509,6 +511,159 @@ export default function ProjectDetailsClient({
         ...(languageCode && { language_code: languageCode }),
       });
       setPublishersList(pubs);
+
+      // Auto-selection logic
+      if (selectedCompanies.length === 0 && pubs.length > 0) {
+        let remainingBudget = Number(planBudget) || 0;
+        const autoSelectedPubs: any[] = [];
+        const autoSelectedPackages: Record<string, any> = {};
+
+        const userDA = project.domain_authority || 0;
+        const compDA = avgCompetitorDA || 0;
+        const userBacklinks = project.backlinksCount || 0;
+        const compBacklinks = avgCompetitorBacklinks || 0;
+        const userRD = project_referring_domains || 0;
+        const compRD = avgCompetitorReferringDomains || 0;
+
+        const gapDA = compDA - userDA;
+        const gapRD = compRD - userRD;
+
+        // We want to pick publishers that are beneficial to close the gap
+        // If competitor DA is higher, we prefer higher DA publishers.
+        const targetDA = compDA > userDA ? compDA : userDA + 5;
+
+        // Sort publishers: prefer those with DA >= targetDA, lower spam score, and fit the budget.
+        const sortedPubs = [...pubs].sort((a, b) => {
+          const aDA = a.rank || 0;
+          const bDA = b.rank || 0;
+          const aSpam = a.spam_score || 0;
+          const bSpam = b.spam_score || 0;
+
+          // If we have a big referring domain gap, we might want to prioritize value (more domains)
+          // For now, let's prioritize high DA first, but if they are equal, lower spam
+          if (bDA !== aDA) return bDA - aDA;
+          return aSpam - bSpam;
+        });
+
+        for (const pub of sortedPubs) {
+          if ((pub.spam_score || 0) > 30) continue; // Skip high spam score domains
+          if ((pub.rank || 0) < targetDA - 10) continue; // Skip domains that are too weak compared to competitors
+
+          const hasPackages =
+            pub.pricing_tiers &&
+            Array.isArray(pub.pricing_tiers) &&
+            pub.pricing_tiers.length > 0;
+          let bestPackage = null;
+          let price = 0;
+
+          if (hasPackages) {
+            const affordablePackages = pub.pricing_tiers.filter((pkg: any) => {
+              const p =
+                typeof pkg.price === "string"
+                  ? parseFloat(pkg.price.replace(/[^0-9.]/g, ""))
+                  : pkg.price;
+              return !isNaN(p) && p <= remainingBudget;
+            });
+
+            if (affordablePackages.length > 0) {
+              affordablePackages.sort((a: any, b: any) => {
+                const pA =
+                  typeof a.price === "string"
+                    ? parseFloat(a.price.replace(/[^0-9.]/g, ""))
+                    : a.price;
+                const pB =
+                  typeof b.price === "string"
+                    ? parseFloat(b.price.replace(/[^0-9.]/g, ""))
+                    : b.price;
+                return pA - pB; // Cheapest package to maximize links
+              });
+              bestPackage = affordablePackages[0];
+              price =
+                typeof bestPackage.price === "string"
+                  ? parseFloat(bestPackage.price.replace(/[^0-9.]/g, ""))
+                  : bestPackage.price;
+            }
+          } else {
+            price = pub?.post_price || pub?.starting_price || 0;
+          }
+
+          if (price > 0 && price <= remainingBudget) {
+            autoSelectedPubs.push(pub);
+            if (bestPackage) {
+              autoSelectedPackages[pub.id] = bestPackage;
+            }
+            remainingBudget -= price;
+          }
+
+          if (remainingBudget <= 0) break;
+          if (autoSelectedPubs.length >= 10) break; // Don't auto-select too many domains to avoid overwhelming the user
+        }
+
+        // Fallback: If strict filtering resulted in no selections, just select the best ones we can afford
+        if (autoSelectedPubs.length === 0) {
+          let fallbackBudget = Number(planBudget) || 0;
+          for (const pub of sortedPubs) {
+            if ((pub.spam_score || 0) > 50) continue;
+
+            const hasPackages =
+              pub.pricing_tiers &&
+              Array.isArray(pub.pricing_tiers) &&
+              pub.pricing_tiers.length > 0;
+            let bestPackage = null;
+            let price = 0;
+
+            if (hasPackages) {
+              const affordablePackages = pub.pricing_tiers.filter(
+                (pkg: any) => {
+                  const p =
+                    typeof pkg.price === "string"
+                      ? parseFloat(pkg.price.replace(/[^0-9.]/g, ""))
+                      : pkg.price;
+                  return !isNaN(p) && p <= fallbackBudget;
+                },
+              );
+
+              if (affordablePackages.length > 0) {
+                affordablePackages.sort((a: any, b: any) => {
+                  const pA =
+                    typeof a.price === "string"
+                      ? parseFloat(a.price.replace(/[^0-9.]/g, ""))
+                      : a.price;
+                  const pB =
+                    typeof b.price === "string"
+                      ? parseFloat(b.price.replace(/[^0-9.]/g, ""))
+                      : b.price;
+                  return pA - pB;
+                });
+                bestPackage = affordablePackages[0];
+                price =
+                  typeof bestPackage.price === "string"
+                    ? parseFloat(bestPackage.price.replace(/[^0-9.]/g, ""))
+                    : bestPackage.price;
+              }
+            } else {
+              price = pub?.post_price || pub?.starting_price || 0;
+            }
+
+            if (price > 0 && price <= fallbackBudget) {
+              autoSelectedPubs.push(pub);
+              if (bestPackage) {
+                autoSelectedPackages[pub.id] = bestPackage;
+              }
+              fallbackBudget -= price;
+            }
+
+            if (fallbackBudget <= 0) break;
+            if (autoSelectedPubs.length >= 10) break;
+          }
+        }
+
+        if (autoSelectedPubs.length > 0) {
+          setSelectedCompanies(autoSelectedPubs);
+          setSelectedCompanyIds(autoSelectedPubs.map((p) => p.id));
+          setSelectedPackages(autoSelectedPackages);
+        }
+      }
     } catch (error) {
       console.error("Error fetching publishers:", error);
     } finally {
@@ -561,7 +716,9 @@ export default function ProjectDetailsClient({
         avgCompetitorReferringDomains.toString(),
       );
       formData.append("client_prompt", clientPrompt);
-
+      console.log("selected companies==>", selectedCompanies);
+      console.log("selected packages==>", selectedPackages);
+      
       if (selectedCompanies.length > 0) {
         const publishersData = selectedCompanies.map((c) => {
           const pkg = selectedPackages[c.id] || null;
@@ -573,6 +730,8 @@ export default function ProjectDetailsClient({
             if (!isNaN(num)) price = num;
           }
           return {
+            domain: c.domain,
+            website_id: c.id,
             publisher_id: c.id,
             publisher_name:
               c.name || c.seller_name || c.website_url || c.domain,
@@ -847,12 +1006,6 @@ export default function ProjectDetailsClient({
     const improvement = ((current - initial) / initial) * 100;
     return improvement.toFixed(1);
   };
-
-  if (competitors.length > 0) {
-    project_referring_domains =
-      competitors.find((c) => c.domain === project.domain)?.seo_metrics
-        ?.referring_domains || 0;
-  }
 
   console.log("Landing pages", landingPages, paginatedPublishers);
 
@@ -1746,7 +1899,7 @@ export default function ProjectDetailsClient({
           }
         }}
       >
-        <DialogContent className="sm:max-w-[800px] max-h-[95vh] overflow-auto">
+        <DialogContent className="sm:max-w-[800px] max-h-[95vh] overflow-auto bg-white">
           <DialogHeader>
             <DialogTitle>Generate Backlink Plan</DialogTitle>
             <DialogDescription>

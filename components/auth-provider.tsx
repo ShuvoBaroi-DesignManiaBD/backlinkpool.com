@@ -7,6 +7,14 @@ import supabaseClient from "@/lib/supabase/client";
 import { User as SupabaseUser, SupabaseClient } from "@supabase/supabase-js";
 import { LoadingScreen } from "@/components/loading-screen";
 import { AnimatePresence } from "framer-motion";
+import {
+  loginAction,
+  registerAction,
+  logoutAction,
+  resetPasswordForEmailAction,
+  resetPasswordAction,
+  type RegisterData,
+} from "@/app/actions/auth";
 
 /**
  * User type definition
@@ -27,21 +35,6 @@ export type User = {
   subscription_plan?: string;
   subscription_status?: string;
   publisher_type?: string;
-};
-
-export type RegisterData = {
-  name: string;
-  email: string;
-  password: string;
-  role: string;
-  publisherType?: string;
-  website?: string;
-  niche?: string;
-  country?: string;
-  language?: string;
-  company?: string;
-  specialties?: string;
-  experience?: string;
 };
 
 /**
@@ -242,39 +235,31 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const login = async (email: string, password: string) => {
     setIsLoading(true);
     try {
-      const { data, error } = await supabase.auth.signInWithPassword({
-        email,
-        password,
-      });
+      const result = await loginAction(email, password);
 
-      if (error) throw error;
+      if (!result.success) throw new Error(result.error);
 
-      if (data.user) {
-        // fetchUserProfile will be triggered by onAuthStateChange, but we can also do it here to be sure before redirect
-        const userProfile = await fetchUserProfile(data.user);
+      // fetchUserProfile will be triggered by onAuthStateChange after client syncs cookies
+      // We can also trigger a refresh explicitly
+      await refreshUser();
 
-        // Redirect based on role (need to get it from profile or metadata)
-        // We can access user state but it might not be updated yet due to closure
-        // So we use the fetched data or metadata
-        const role =
-          userProfile?.role || data.user.user_metadata?.role || "client";
+      const role = result.role || "client";
 
-        switch (role) {
-          case "publisher":
-            router.push("/publisher/dashboard");
-            break;
-          case "client":
-            router.push("/client/dashboard");
-            break;
-          case "writer":
-            router.push("/writer/dashboard");
-            break;
-          case "admin":
-            router.push("/admin/dashboard");
-            break;
-          default:
-            router.push("/dashboard");
-        }
+      switch (role) {
+        case "publisher":
+          router.push("/publisher/dashboard");
+          break;
+        case "client":
+          router.push("/client/dashboard");
+          break;
+        case "writer":
+          router.push("/writer/dashboard");
+          break;
+        case "admin":
+          router.push("/admin/dashboard");
+          break;
+        default:
+          router.push("/dashboard");
       }
     } catch (error) {
       console.error("Login failed:", error);
@@ -291,46 +276,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
    */
   const register = async (data: RegisterData) => {
     setIsLoading(true);
-    const { name, email, password, role, ...otherData } = data;
+    const { email } = data;
 
     try {
-      console.log("Registering user:", email, role);
+      console.log("Registering user via server action:", email);
+      const result = await registerAction(data);
 
-      // Get the base URL from environment variable or fallback to window.location.origin
-      const baseUrl =
-        process.env.NEXT_PUBLIC_BASE_URL?.replace(/\/$/, "") ||
-        window.location.origin;
-
-      const { data: authData, error } = await supabase.auth.signUp({
-        email,
-        password,
-        options: {
-          emailRedirectTo: `${baseUrl}/auth/callback`,
-          data: {
-            full_name: name,
-            username: name.toLowerCase().replace(/\s+/g, "_"),
-            role,
-            ...otherData,
-          },
-        },
-      });
-
-      if (error) {
-        console.error("Supabase signUp error:", error);
-        throw error;
+      if (!result.success) {
+        throw new Error(result.error);
       }
 
-      console.log("Supabase signUp success:", authData);
-
-      // Note: If email confirmation is enabled, data.user might be returned but session null
-      // In that case, we should probably tell the user to check their email.
-      // For now, we assume auto-confirm or we handle the session if it exists.
-
-      if (authData.session) {
+      if (!result.requireVerification) {
         console.log("Session exists, auto-logging in");
-        // Auto-login happened
-        await fetchUserProfile(authData.user!);
+        await refreshUser();
 
+        const role = result.role || "client";
         switch (role) {
           case "publisher":
             router.push("/publisher/dashboard");
@@ -349,8 +309,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         }
       } else {
         console.log("No session, email confirmation likely required");
-        // Email confirmation required
-        // Redirect to verification page
         router.push(`/verify-email?email=${encodeURIComponent(email)}`);
       }
     } catch (error) {
@@ -368,16 +326,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const logout = async () => {
     try {
       setIsLoggingOut(true);
-      // Perform server-side logout first to clear cookies
-      await supabase.auth.signOut();
+
+      // Wrap sign out in a timeout to prevent it from hanging forever
+      await Promise.race([
+        logoutAction(),
+        new Promise((resolve) => setTimeout(resolve, 2000)),
+      ]);
 
       // Optimistic update - clear user immediately
       setUser(null);
 
       // Use Next.js router for client-side navigation
-      // Followed by router.refresh() to clear the Next.js client-side router cache
       router.push("/login");
-      router.refresh();
+
+      // Delay router.refresh() to prevent it from cancelling the push
+      setTimeout(() => {
+        router.refresh();
+      }, 100);
 
       // Safety timeout to ensure the loading screen eventually disappears
       // if the router navigation gets stuck or delayed.
@@ -397,15 +362,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const resetPasswordForEmail = async (email: string) => {
     setIsLoading(true);
     try {
-      const baseUrl =
-        process.env.NEXT_PUBLIC_BASE_URL?.replace(/\/$/, "") ||
-        window.location.origin;
-
-      const { error } = await supabase.auth.resetPasswordForEmail(email, {
-        redirectTo: `${baseUrl}/auth/callback?next=/reset-password`,
-      });
-
-      if (error) throw error;
+      const result = await resetPasswordForEmailAction(email);
+      if (!result.success) throw new Error(result.error);
     } catch (error) {
       console.error("Reset password request failed:", error);
       throw error;
@@ -423,10 +381,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     const executeUpdate = async () => {
       try {
-        const { data, error } = await supabase.auth.updateUser({
-          password: newPassword,
-        });
-        if (error) throw error;
+        const result = await resetPasswordAction(newPassword);
+        if (!result.success) throw new Error(result.error);
         return { success: true, error: null };
       } catch (err: any) {
         console.error("Supabase updateUser error:", err);

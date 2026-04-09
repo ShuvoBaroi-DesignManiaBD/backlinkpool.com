@@ -29,7 +29,13 @@ export default function ProtectedRoute({
   }
 
   if (!user) {
-    return null;
+    // Return a loading state instead of null to prevent blank screens
+    // while the redirect to /login is being processed
+    return (
+      <div className="flex h-screen w-screen flex-col items-center justify-center bg-background">
+        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+      </div>
+    );
   }
 
   return <>{children}</>;
