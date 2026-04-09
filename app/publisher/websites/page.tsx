@@ -25,6 +25,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
+import { EditWebsiteDialog } from "./edit-website-dialog";
 
 // Default items per page
 const DEFAULT_ITEMS_PER_PAGE = 10;
@@ -49,6 +50,9 @@ export default function PublisherWebsitesPage() {
     sortBy: "none",
   });
 
+  const [editingWebsite, setEditingWebsite] = useState<Website | null>(null);
+  const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
+
   // Fetch real data
   useEffect(() => {
     async function loadWebsites() {
@@ -68,7 +72,7 @@ export default function PublisherWebsitesPage() {
 
   // Get unique niches from websites
   const getUniqueNiches = () => {
-    const niches = allWebsites.map(website => website.niche);
+    const niches = allWebsites.map((website) => website.niche);
     return [...new Set(niches)];
   };
 
@@ -79,7 +83,7 @@ export default function PublisherWebsitesPage() {
     let minPrice = Infinity;
     let maxPrice = 0;
 
-    allWebsites.forEach(website => {
+    allWebsites.forEach((website) => {
       minDA = Math.min(minDA, website.domainAuthority);
       maxDA = Math.max(maxDA, website.domainAuthority);
       minPrice = Math.min(minPrice, website.pricePerLink);
@@ -100,10 +104,16 @@ export default function PublisherWebsitesPage() {
         website.url.toLowerCase().includes(searchLower);
 
       // Status filter
-      const matchesStatus = !filters.status || filters.status === "all" || website.status === filters.status;
+      const matchesStatus =
+        !filters.status ||
+        filters.status === "all" ||
+        website.status === filters.status;
 
       // Niche filter
-      const matchesNiche = !filters.niche || filters.niche === "all" || website.niche === filters.niche;
+      const matchesNiche =
+        !filters.niche ||
+        filters.niche === "all" ||
+        website.niche === filters.niche;
 
       // Domain Authority range filter
       const matchesDA =
@@ -112,10 +122,17 @@ export default function PublisherWebsitesPage() {
 
       // Price range filter
       const matchesPrice =
-        (!filters.minPrice || website.pricePerLink >= Number(filters.minPrice)) &&
+        (!filters.minPrice ||
+          website.pricePerLink >= Number(filters.minPrice)) &&
         (!filters.maxPrice || website.pricePerLink <= Number(filters.maxPrice));
 
-      return matchesSearch && matchesStatus && matchesNiche && matchesDA && matchesPrice;
+      return (
+        matchesSearch &&
+        matchesStatus &&
+        matchesNiche &&
+        matchesDA &&
+        matchesPrice
+      );
     });
 
     // Apply sorting
@@ -184,6 +201,20 @@ export default function PublisherWebsitesPage() {
     setCurrentPage(1); // Reset to first page when changing page size
   };
 
+  const handleEditClick = (website: Website) => {
+    setEditingWebsite(website);
+    setIsEditDialogOpen(true);
+  };
+
+  const handleWebsiteUpdated = (updatedWebsite: Website) => {
+    setAllWebsites((prev) =>
+      prev.map((w) => (w.id === updatedWebsite.id ? updatedWebsite : w)),
+    );
+    setFilteredWebsites((prev) =>
+      prev.map((w) => (w.id === updatedWebsite.id ? updatedWebsite : w)),
+    );
+  };
+
   if (!user || user.role !== "publisher") {
     return (
       <div className="flex flex-col items-center justify-center min-h-screen p-4">
@@ -239,7 +270,9 @@ export default function PublisherWebsitesPage() {
                   <Label htmlFor="status">Status</Label>
                   <Select
                     value={filters.status}
-                    onValueChange={(value) => handleFilterChange("status", value)}
+                    onValueChange={(value) =>
+                      handleFilterChange("status", value)
+                    }
                   >
                     <SelectTrigger id="status" className="w-full">
                       <SelectValue placeholder="All Statuses" />
@@ -257,7 +290,9 @@ export default function PublisherWebsitesPage() {
                   <Label htmlFor="niche">Niche</Label>
                   <Select
                     value={filters.niche}
-                    onValueChange={(value) => handleFilterChange("niche", value)}
+                    onValueChange={(value) =>
+                      handleFilterChange("niche", value)
+                    }
                   >
                     <SelectTrigger id="niche" className="w-full">
                       <SelectValue placeholder="All Niches" />
@@ -325,15 +360,21 @@ export default function PublisherWebsitesPage() {
                   <Label htmlFor="sort">Sort By</Label>
                   <Select
                     value={filters.sortBy}
-                    onValueChange={(value) => handleFilterChange("sortBy", value)}
+                    onValueChange={(value) =>
+                      handleFilterChange("sortBy", value)
+                    }
                   >
                     <SelectTrigger id="sort" className="w-full">
                       <SelectValue placeholder="Sort By" />
                     </SelectTrigger>
                     <SelectContent>
                       <SelectItem value="none">No Sorting</SelectItem>
-                      <SelectItem value="orders-high-to-low">Orders: High to Low</SelectItem>
-                      <SelectItem value="orders-low-to-high">Orders: Low to High</SelectItem>
+                      <SelectItem value="orders-high-to-low">
+                        Orders: High to Low
+                      </SelectItem>
+                      <SelectItem value="orders-low-to-high">
+                        Orders: Low to High
+                      </SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
@@ -356,7 +397,12 @@ export default function PublisherWebsitesPage() {
               </div>
 
               <div className="mt-4 flex justify-end">
-                <Button variant="outline" onClick={resetFilters} size="sm" className="ml-2">
+                <Button
+                  variant="outline"
+                  onClick={resetFilters}
+                  size="sm"
+                  className="ml-2"
+                >
                   Reset Filters
                 </Button>
               </div>
@@ -399,16 +445,16 @@ export default function PublisherWebsitesPage() {
                     </div>
                     <div className="flex space-x-3">
                       <button
-                        onClick={() =>
-                          router.push(`/publisher/websites/${website.id}`)
-                        }
+                        onClick={() => handleEditClick(website)}
                         className="text-sm font-medium text-foreground hover:underline"
                       >
                         Edit
                       </button>
                       <button
                         onClick={() =>
-                          router.push(`/publisher/website-stats?websiteId=${website.id}`)
+                          router.push(
+                            `/publisher/website-stats?websiteId=${website.id}`,
+                          )
                         }
                         className="text-sm font-medium text-blue-600 hover:underline"
                       >
@@ -440,8 +486,8 @@ export default function PublisherWebsitesPage() {
                 </div>
                 <div className="text-sm text-muted-foreground">
                   Showing {startIndex + 1} to{" "}
-                  {Math.min(endIndex, filteredWebsites.length)} of {filteredWebsites.length}{" "}
-                  websites
+                  {Math.min(endIndex, filteredWebsites.length)} of{" "}
+                  {filteredWebsites.length} websites
                 </div>
                 <div className="flex items-center space-x-2">
                   <Button
@@ -471,6 +517,13 @@ export default function PublisherWebsitesPage() {
           </CardContent>
         </Card>
       </div>
+
+      <EditWebsiteDialog
+        website={editingWebsite}
+        isOpen={isEditDialogOpen}
+        onClose={() => setIsEditDialogOpen(false)}
+        onUpdated={handleWebsiteUpdated}
+      />
     </PageLayout>
   );
 }

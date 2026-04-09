@@ -353,9 +353,12 @@ export async function generateLinkPlan(formOrObj: FormData | any) {
       aiContent = aiContent.replace(/^```\s*/, "").replace(/\s*```$/, "");
     }
 
-    let planData;
+    let planData: any;
     try {
       planData = JSON.parse(aiContent);
+      if (selectedPublishers && selectedPublishers.length > 0) {
+        planData.publishers = selectedPublishers;
+      }
     } catch (parseError) {
       console.error("JSON Parse Error:", parseError, "Content:", aiContent);
       throw new Error("Failed to parse AI response");

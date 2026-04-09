@@ -80,7 +80,7 @@ export default async function ProjectDetailsPage({
   if (!ordersError && ordersData) {
     totalExpense = ordersData.reduce(
       (sum, order) => sum + (Number(order.price) || 0),
-      0
+      0,
     );
   }
 
@@ -101,31 +101,40 @@ export default async function ProjectDetailsPage({
     .order("domain_authority", { ascending: false })
     .limit(30);
 
-  let competitors = compError ? [] : (compData || []);
+  let competitors = compError ? [] : compData || [];
 
   // If no competitors found, fetch them (Server-side replacement for client-side useEffect)
   if (competitors.length === 0 && projectData.domain) {
-      console.log("No competitors found in DB, fetching...");
-      // We call the server action directly to populate the DB and get the data
-      // Pass skipRevalidate = true since we are currently rendering a server component
-      const result = await refreshCompetitors(projectId, true);
-      if (result && result.success && result.data) {
-          competitors = result.data.sort((a: any, b: any) => b.domain_authority - a.domain_authority);
-      }
+    console.log("No competitors found in DB, fetching...");
+    // We call the server action directly to populate the DB and get the data
+    // Pass skipRevalidate = true since we are currently rendering a server component
+    const result = await refreshCompetitors(projectId, true);
+    if (result && result.success && result.data) {
+      competitors = result.data.sort(
+        (a: any, b: any) => b.domain_authority - a.domain_authority,
+      );
+    }
   }
 
-  console.log("project id ===>",projectId);
-  
+  console.log("project id ===>", projectId);
+
   // Fetch latest backlink plan
   const { data: latestPlan } = await supabase
     .from("backlink_plans")
-    .select("id, plan_data, landing_pages")
+    .select("id, plan_data, landing_pages, publishers")
     .eq("project_id", projectId)
     .order("created_at", { ascending: false })
     .limit(1)
     .single();
 
-  const initialPlan = latestPlan ? { ...latestPlan.plan_data, id: latestPlan.id, landing_pages: latestPlan.landing_pages } : null;
+  const initialPlan = latestPlan
+    ? {
+        ...latestPlan.plan_data,
+        id: latestPlan.id,
+        landing_pages: latestPlan.landing_pages,
+        publishers: latestPlan.publishers,
+      }
+    : null;
 
   // Get Mock Backlinks Data
   const backlinks = getBacklinksForProject(projectId);

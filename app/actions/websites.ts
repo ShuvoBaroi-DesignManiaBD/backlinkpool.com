@@ -3,6 +3,8 @@
 import { createClient } from "@/lib/supabase/server";
 import { revalidatePath } from "next/cache";
 
+import { analyzeDomainDAandSpam } from "@/app/actions/analyze-domain";
+
 export async function createWebsite(data: {
   url: string;
   name: string;
@@ -97,6 +99,124 @@ export async function updateWebsitePackages(
 
     revalidatePath("/publisher/packages");
     return { success: true };
+  } catch (error) {
+    console.error("Server action error:", error);
+    return { error: "Internal server error" };
+  }
+}
+
+export async function updateWebsite(
+  websiteId: string,
+  data: {
+    url?: string;
+    name?: string;
+    niche?: string;
+    country?: string;
+    language?: string;
+    pricePerLink?: number;
+    description?: string;
+    status?: string;
+  },
+) {
+  try {
+    const supabase = await createClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+
+    if (!user) {
+      return { error: "Unauthorized" };
+    }
+
+    // Verify ownership
+    const { data: website, error: verifyError } = await supabase
+      .from("websites")
+      .select("id")
+      .eq("id", websiteId)
+      .eq("owner_id", user.id)
+      .single();
+
+    if (verifyError || !website) {
+      return { error: "Website not found or unauthorized" };
+    }
+
+    const updateData: any = {};
+    if (data.url !== undefined) updateData.url = data.url;
+    if (data.name !== undefined) updateData.name = data.name;
+    if (data.niche !== undefined) updateData.niche = data.niche;
+    if (data.country !== undefined) updateData.country = data.country;
+    if (data.language !== undefined) updateData.language = data.language;
+    if (data.pricePerLink !== undefined)
+      updateData.price_per_link = data.pricePerLink;
+    if (data.description !== undefined)
+      updateData.description = data.description;
+    if (data.status !== undefined) updateData.status = data.status;
+
+    const { error: updateError } = await supabase
+      .from("websites")
+      .update(updateData)
+      .eq("id", websiteId);
+
+    if (updateError) {
+      console.error("Error updating website:", updateError);
+      return { error: "Failed to update website" };
+    }
+
+    revalidatePath("/publisher/websites");
+    return { success: true };
+  } catch (error) {
+    console.error("Server action error:", error);
+    return { error: "Internal server error" };
+  }
+}
+
+export async function reanalyzeWebsite(websiteId: string) {
+  try {
+    const supabase = await createClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+
+    if (!user) {
+      return { error: "Unauthorized" };
+    }
+
+    // Verify ownership and get URL
+    const { data: website, error: verifyError } = await supabase
+      .from("websites")
+      .select("id, url")
+      .eq("id", websiteId)
+      .eq("owner_id", user.id)
+      .single();
+
+    if (verifyError || !website) {
+      return { error: "Website not found or unauthorized" };
+    }
+
+    // Call DataForSEO to get new DA and Spam score
+    const metrics = await analyzeDomainDAandSpam(website.url);
+
+    if (metrics) {
+      const { error: updateError } = await supabase
+        .from("websites")
+        .update({
+          domain_authority: metrics.domainAuthority,
+          spam_score: metrics.spamScore,
+          backlinks: metrics.backlinksCount,
+          monthly_visitors: metrics.monthlyVisitors,
+        })
+        .eq("id", websiteId);
+
+      if (updateError) {
+        console.error("Error updating website metrics:", updateError);
+        return { error: "Failed to update website metrics" };
+      }
+
+      revalidatePath("/publisher/websites");
+      return { success: true, data: metrics };
+    } else {
+      return { error: "Failed to analyze website" };
+    }
   } catch (error) {
     console.error("Server action error:", error);
     return { error: "Internal server error" };

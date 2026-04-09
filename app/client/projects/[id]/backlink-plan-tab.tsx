@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import React, { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -41,6 +41,8 @@ import {
   PenTool,
   Eye,
   Maximize2,
+  ChevronDown,
+  ChevronUp,
 } from "lucide-react";
 import {
   generateLinkPlan,
@@ -111,6 +113,7 @@ export default function BacklinkPlanTab({
 
   // Order All Flow States
   const [selectedMonths, setSelectedMonths] = useState<number[]>([]);
+  const [expandedRows, setExpandedRows] = useState<number[]>([]);
   const [isOrderAllOpen, setIsOrderAllOpen] = useState(false);
   const [currentStep, setCurrentStep] = useState(1);
   const [orderDetails, setOrderDetails] = useState<any[]>([]);
@@ -169,6 +172,12 @@ export default function BacklinkPlanTab({
         return [...prev, index];
       }
     });
+  };
+
+  const toggleExpandRow = (index: number) => {
+    setExpandedRows((prev) =>
+      prev.includes(index) ? prev.filter((i) => i !== index) : [...prev, index],
+    );
   };
 
   const handleSelectAll = (checked: boolean) => {
@@ -585,39 +594,263 @@ export default function BacklinkPlanTab({
                   </TableHeader>
                   <TableBody>
                     {gapPlan.monthly_plan?.map((m: any, i: number) => (
-                      <TableRow key={i}>
-                        <TableCell>
-                          <Checkbox
-                            checked={selectedMonths.includes(i)}
-                            onCheckedChange={() => handleSelectMonth(i)}
-                          />
-                        </TableCell>
-                        <TableCell className="font-bold">
-                          Month {m.month}
-                        </TableCell>
-                        <TableCell>{m.links_count}</TableCell>
-                        <TableCell>{m.guest_posts_count}</TableCell>
-                        <TableCell>${m.cost}</TableCell>
-                        <TableCell>{m.focus_strategy}</TableCell>
-                        <TableCell className="text-muted-foreground text-sm">
-                          {m.expected_outcome}
-                        </TableCell>
-                        <TableCell className="text-right">
-                          <Button
-                            size="sm"
-                            onClick={() => handleConfirmOrder(m, i)}
-                            disabled={addingToCart === i}
-                            className="gap-2"
+                      <React.Fragment key={i}>
+                        <TableRow
+                          className="cursor-pointer hover:bg-muted/50"
+                          onClick={() => toggleExpandRow(i)}
+                        >
+                          <TableCell onClick={(e) => e.stopPropagation()}>
+                            <Checkbox
+                              checked={selectedMonths.includes(i)}
+                              onCheckedChange={() => handleSelectMonth(i)}
+                            />
+                          </TableCell>
+                          <TableCell>
+                            <div className="font-bold flex items-center gap-2">
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                className="p-0 h-6 w-6"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  toggleExpandRow(i);
+                                }}
+                              >
+                                {expandedRows.includes(i) ? (
+                                  <ChevronUp className="h-4 w-4" />
+                                ) : (
+                                  <ChevronDown className="h-4 w-4" />
+                                )}
+                              </Button>
+                              Month {m.month}
+                            </div>
+                          </TableCell>
+                          <TableCell>{m.links_count}</TableCell>
+                          <TableCell>{m.guest_posts_count}</TableCell>
+                          <TableCell>${m.cost}</TableCell>
+                          <TableCell>{m.focus_strategy}</TableCell>
+                          <TableCell className="text-muted-foreground text-sm">
+                            {m.expected_outcome}
+                          </TableCell>
+                          <TableCell
+                            className="text-right"
+                            onClick={(e) => e.stopPropagation()}
                           >
-                            {addingToCart === i ? (
-                              <Loader2 className="h-4 w-4 animate-spin" />
-                            ) : (
-                              <ShoppingCart className="h-4 w-4" />
-                            )}
-                            {addingToCart === i ? "Processing..." : "Order now"}
-                          </Button>
-                        </TableCell>
-                      </TableRow>
+                            <Button
+                              size="sm"
+                              onClick={() => handleConfirmOrder(m, i)}
+                              disabled={addingToCart === i}
+                              className="gap-2"
+                            >
+                              {addingToCart === i ? (
+                                <Loader2 className="h-4 w-4 animate-spin" />
+                              ) : (
+                                <ShoppingCart className="h-4 w-4" />
+                              )}
+                              {addingToCart === i
+                                ? "Processing..."
+                                : "Order now"}
+                            </Button>
+                          </TableCell>
+                        </TableRow>
+                        {expandedRows.includes(i) && (
+                          <TableRow>
+                            <TableCell colSpan={8} className="p-0 border-b-0">
+                              <div className="bg-muted/20 p-4 space-y-4">
+                                {/* Publisher Info from Plan */}
+                                {gapPlan.publishers && (
+                                  <div>
+                                    <h4 className="font-semibold text-sm mb-3">
+                                      Selected Publishers
+                                    </h4>
+                                    <div className="border rounded-md bg-background overflow-hidden">
+                                      <Table size="sm">
+                                        <TableHeader>
+                                          <TableRow className="bg-muted/50">
+                                            <TableHead>Domain</TableHead>
+                                            <TableHead>
+                                              Metrics (DA / ETV / SS)
+                                            </TableHead>
+                                            <TableHead>Package</TableHead>
+                                            <TableHead className="text-right">
+                                              Price
+                                            </TableHead>
+                                          </TableRow>
+                                        </TableHeader>
+                                        <TableBody>
+                                          {(Array.isArray(gapPlan.publishers)
+                                            ? gapPlan.publishers
+                                            : [gapPlan.publishers]
+                                          ).map((pub: any, pubIdx: number) => (
+                                            <TableRow key={pubIdx}>
+                                              <TableCell className="font-medium text-blue-600">
+                                                <a
+                                                  href={`https://${pub.domain || pub.profile_url || ""}`}
+                                                  target="_blank"
+                                                  rel="noopener noreferrer"
+                                                  className="hover:underline"
+                                                >
+                                                  {pub.domain ||
+                                                    pub.profile_url ||
+                                                    pub.seller_name ||
+                                                    pub.name ||
+                                                    "Unknown"}
+                                                </a>
+                                              </TableCell>
+                                              <TableCell>
+                                                <span className="text-xs">
+                                                  DA:{" "}
+                                                  <span className="font-medium">
+                                                    {pub.rank ||
+                                                      pub.domainAuthority ||
+                                                      0}
+                                                  </span>{" "}
+                                                  | ETV:{" "}
+                                                  <span className="font-medium">
+                                                    {pub.organic_etv ||
+                                                      pub.organicEtv ||
+                                                      0}
+                                                  </span>{" "}
+                                                  | SS:{" "}
+                                                  <span className="font-medium">
+                                                    {pub.spam_score ||
+                                                      pub.spamScore ||
+                                                      0}
+                                                  </span>
+                                                </span>
+                                              </TableCell>
+                                              <TableCell>
+                                                {pub.selected_package ? (
+                                                  <div className="flex flex-col gap-1">
+                                                    <span className="font-medium">
+                                                      {pub.selected_package
+                                                        .tier_name ||
+                                                        pub.selected_package
+                                                          .name}
+                                                    </span>
+                                                    {pub.selected_package
+                                                      .guest_posts && (
+                                                      <span className="text-xs text-muted-foreground">
+                                                        {
+                                                          pub.selected_package
+                                                            .guest_posts
+                                                        }{" "}
+                                                        Posts Included
+                                                      </span>
+                                                    )}
+                                                  </div>
+                                                ) : (
+                                                  <span className="text-muted-foreground">
+                                                    Standard Guest Post
+                                                  </span>
+                                                )}
+                                              </TableCell>
+                                              <TableCell className="text-right">
+                                                $
+                                                {pub.post_price ||
+                                                  pub.selected_package?.price ||
+                                                  0}
+                                              </TableCell>
+                                            </TableRow>
+                                          ))}
+                                        </TableBody>
+                                      </Table>
+                                    </div>
+                                  </div>
+                                )}
+
+                                {/* Recommended Domains if available */}
+                                {m.landing_allocations &&
+                                  m.landing_allocations.length > 0 &&
+                                  m.landing_allocations.some(
+                                    (la: any) => la.recommended?.length > 0,
+                                  ) && (
+                                    <div>
+                                      <h4 className="font-semibold text-sm mb-3">
+                                        AI Recommended Domains
+                                      </h4>
+                                      <div className="space-y-4">
+                                        {m.landing_allocations.map(
+                                          (la: any, laIdx: number) => {
+                                            if (
+                                              !la.recommended ||
+                                              la.recommended.length === 0
+                                            )
+                                              return null;
+                                            return (
+                                              <div
+                                                key={laIdx}
+                                                className="space-y-2"
+                                              >
+                                                <div className="text-xs font-medium text-muted-foreground">
+                                                  Target:{" "}
+                                                  <span className="text-foreground">
+                                                    {la.landing_url}
+                                                  </span>
+                                                </div>
+                                                <div className="border rounded-md bg-background overflow-hidden">
+                                                  <Table size="sm">
+                                                    <TableHeader>
+                                                      <TableRow className="bg-muted/50">
+                                                        <TableHead>
+                                                          Domain
+                                                        </TableHead>
+                                                        <TableHead>
+                                                          DA
+                                                        </TableHead>
+                                                        <TableHead>
+                                                          Expected Price
+                                                        </TableHead>
+                                                      </TableRow>
+                                                    </TableHeader>
+                                                    <TableBody>
+                                                      {la.recommended.map(
+                                                        (
+                                                          rec: any,
+                                                          recIdx: number,
+                                                        ) => (
+                                                          <TableRow
+                                                            key={recIdx}
+                                                          >
+                                                            <TableCell className="font-medium text-blue-600">
+                                                              <a
+                                                                href={
+                                                                  rec.url_from ||
+                                                                  `https://${rec.domain_from}`
+                                                                }
+                                                                target="_blank"
+                                                                rel="noopener noreferrer"
+                                                                className="hover:underline"
+                                                              >
+                                                                {rec.domain_from ||
+                                                                  "Unknown"}
+                                                              </a>
+                                                            </TableCell>
+                                                            <TableCell>
+                                                              {rec.domain_from_rank ||
+                                                                "N/A"}
+                                                            </TableCell>
+                                                            <TableCell>
+                                                              ${rec.price || 0}
+                                                            </TableCell>
+                                                          </TableRow>
+                                                        ),
+                                                      )}
+                                                    </TableBody>
+                                                  </Table>
+                                                </div>
+                                              </div>
+                                            );
+                                          },
+                                        )}
+                                      </div>
+                                    </div>
+                                  )}
+                              </div>
+                            </TableCell>
+                          </TableRow>
+                        )}
+                      </React.Fragment>
                     ))}
                   </TableBody>
                 </Table>

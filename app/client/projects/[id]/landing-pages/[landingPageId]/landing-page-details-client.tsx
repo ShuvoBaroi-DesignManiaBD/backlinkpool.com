@@ -384,9 +384,9 @@ export default function LandingPageDetailsClient({
         </Card>
       </div>
 
-      <Tabs defaultValue="suggestions" className="w-full">
-        <TabsList className="grid w-full grid-cols-3">
-          <TabsTrigger value="suggestions">Backlink Suggestions</TabsTrigger>
+      <Tabs defaultValue="seo" className="w-full">
+        <TabsList className="grid w-full grid-cols-2">
+          {/* <TabsTrigger value="suggestions">Backlink Suggestions</TabsTrigger> */}
           <TabsTrigger value="seo">SEO Details</TabsTrigger>
           <TabsTrigger value="health">Health</TabsTrigger>
         </TabsList>
