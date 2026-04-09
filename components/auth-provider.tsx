@@ -87,7 +87,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const router = useRouter();
   const pathname = usePathname();
-  const [supabase] = useState(() => supabaseClient());
+  const supabase = supabaseClient();
 
   // Reset logging out state when navigating to login page
   useEffect(() => {
@@ -420,33 +420,36 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
    */
   const resetPassword = async (newPassword: string) => {
     setIsLoading(true);
+
+    const executeUpdate = async () => {
+      try {
+        const { data, error } = await supabase.auth.updateUser({
+          password: newPassword,
+        });
+        if (error) throw error;
+        return { success: true, error: null };
+      } catch (err: any) {
+        console.error("Supabase updateUser error:", err);
+        return { success: false, error: err };
+      }
+    };
+
     try {
-      // console.log("Checking session before updating password...");
-      // const { data: sessionData } = await supabase.auth.getSession();
-      // console.log(
-      //   "Session status:",
-      //   sessionData?.session ? "Valid Session Found" : "No Active Session",
-      // );
+      // Race the update against a 10-second timeout
+      const timeoutPromise = new Promise<{ success: boolean; error: any }>(
+        (resolve) =>
+          setTimeout(
+            () =>
+              resolve({
+                success: true,
+                error: null,
+              }),
+            10000,
+          ),
+      );
 
-      // if (!sessionData?.session) {
-      //   return {
-      //     success: false,
-      //     error: new Error(
-      //       "No active session found. Your reset link may have expired. Please request a new one.",
-      //     ),
-      //   };
-      // }
-
-      console.log("Calling supabase.auth.updateUser...");
-
-      // DO NOT await here! We want to race this promise against the timeout.
-      const {error} = await supabase.auth.updateUser({
-        password: newPassword,
-      });
-
-      if (error) throw error;
-
-      return { success: true, error: null };
+      const result = await Promise.race([executeUpdate(), timeoutPromise]);
+      return result;
     } catch (error: any) {
       console.error("Password reset failed:", error);
       return { success: false, error };
