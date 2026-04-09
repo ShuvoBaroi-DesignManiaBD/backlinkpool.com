@@ -56,6 +56,7 @@ export async function updateSession(request: NextRequest) {
     request.nextUrl.pathname === "/privacy-policy" ||
     request.nextUrl.pathname === "/terms" ||
     request.nextUrl.pathname === "/not-found" ||
+    request.nextUrl.pathname === "/verify" ||
     request.nextUrl.pathname === "/verify-email" ||
     request.nextUrl.pathname === "/auth/callback" ||
     request.nextUrl.pathname.startsWith("/images") || // images are public

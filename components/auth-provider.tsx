@@ -62,7 +62,9 @@ type AuthContextType = {
   register: (data: RegisterData) => Promise<void>;
   logout: () => Promise<void>;
   resetPasswordForEmail: (email: string) => Promise<void>;
-  resetPassword: (newPassword: string) => Promise<void>;
+  resetPassword: (
+    newPassword: string,
+  ) => Promise<{ success: boolean; error?: any }>;
   isLoggingOut: boolean;
   supabase: SupabaseClient;
   refreshUser: () => Promise<void>;
@@ -368,16 +370,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setIsLoggingOut(true);
       // Perform server-side logout first to clear cookies
       await supabase.auth.signOut();
-      
+
       // Optimistic update - clear user immediately
       setUser(null);
-      
+
       // Use Next.js router for client-side navigation
       // Followed by router.refresh() to clear the Next.js client-side router cache
       router.push("/login");
       router.refresh();
-      
-      // Safety timeout to ensure the loading screen eventually disappears 
+
+      // Safety timeout to ensure the loading screen eventually disappears
       // if the router navigation gets stuck or delayed.
       setTimeout(() => {
         setIsLoggingOut(false);
@@ -419,14 +421,35 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const resetPassword = async (newPassword: string) => {
     setIsLoading(true);
     try {
-      const { error } = await supabase.auth.updateUser({
+      // console.log("Checking session before updating password...");
+      // const { data: sessionData } = await supabase.auth.getSession();
+      // console.log(
+      //   "Session status:",
+      //   sessionData?.session ? "Valid Session Found" : "No Active Session",
+      // );
+
+      // if (!sessionData?.session) {
+      //   return {
+      //     success: false,
+      //     error: new Error(
+      //       "No active session found. Your reset link may have expired. Please request a new one.",
+      //     ),
+      //   };
+      // }
+
+      console.log("Calling supabase.auth.updateUser...");
+
+      // DO NOT await here! We want to race this promise against the timeout.
+      const {error} = await supabase.auth.updateUser({
         password: newPassword,
       });
 
       if (error) throw error;
-    } catch (error) {
+
+      return { success: true, error: null };
+    } catch (error: any) {
       console.error("Password reset failed:", error);
-      throw error;
+      return { success: false, error };
     } finally {
       setIsLoading(false);
     }
@@ -454,7 +477,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     >
       {children}
       <AnimatePresence>
-        {isLoggingOut && <LoadingScreen message="Logging out..." fullScreen={true} />}
+        {isLoggingOut && (
+          <LoadingScreen message="Logging out..." fullScreen={true} />
+        )}
       </AnimatePresence>
     </AuthContext.Provider>
   );

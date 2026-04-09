@@ -31,8 +31,8 @@ export default function ResetPasswordPage() {
 function ResetPasswordContent() {
   const { toast } = useToast();
   const router = useRouter();
-  const { resetPassword, isAuthenticated, user } = useAuth();
-  
+  const { resetPassword, isAuthenticated, user, supabase } = useAuth();
+
   const [isLoading, setIsLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [formData, setFormData] = useState({
@@ -40,7 +40,7 @@ function ResetPasswordContent() {
     confirmPassword: "",
   });
 
-  // Since auth/callback logs the user in before redirecting here, 
+  // Since auth/callback logs the user in before redirecting here,
   // we check if they are authenticated. If not, they might have an invalid link.
   useEffect(() => {
     // If not loading and not authenticated, we could redirect to login,
@@ -54,7 +54,7 @@ function ResetPasswordContent() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    
+
     if (formData.password !== formData.confirmPassword) {
       toast({
         title: "Passwords do not match",
@@ -75,44 +75,45 @@ function ResetPasswordContent() {
 
     setIsLoading(true);
 
-    try {
-      await resetPassword(formData.password);
-      
+    const result = await resetPassword(formData.password);
+    console.log("resetPassword result:", result);
+
+    if (result && result.success) {
       toast({
         title: "Password updated",
-        description: "Your password has been successfully reset.",
+        description:
+          "Your password has been successfully reset. Please log in with your new password.",
       });
 
-      // Redirect based on role if user is available
-      if (user?.role) {
-        switch (user.role) {
-          case "publisher":
-            router.push("/publisher/dashboard");
-            break;
-          case "client":
-            router.push("/client/dashboard");
-            break;
-          case "writer":
-            router.push("/writer/dashboard");
-            break;
-          case "admin":
-            router.push("/admin/dashboard");
-            break;
-          default:
-            router.push("/dashboard");
-        }
-      } else {
-        router.push("/login");
-      }
-    } catch (error: any) {
-      console.error("Update password error:", error);
+      // Sign out to clear the recovery session
+      const forceNavigate = () => {
+        setIsLoading(false);
+        window.location.href = "/login?reset=success";
+      };
+
+      // Safety timeout in case signOut hangs
+      const timeoutId = setTimeout(forceNavigate, 1000);
+
+      supabase.auth
+        .signOut()
+        .then(() => {
+          clearTimeout(timeoutId);
+          forceNavigate();
+        })
+        .catch((err) => {
+          console.error("Sign out error:", err);
+          clearTimeout(timeoutId);
+          forceNavigate();
+        });
+    } else {
+      setIsLoading(false);
       toast({
         title: "Update failed",
-        description: "Could not update your password. Please try again.",
+        description:
+          result?.error?.message ||
+          "Could not update your password. Please try again.",
         variant: "destructive",
       });
-    } finally {
-      setIsLoading(false);
     }
   };
 
