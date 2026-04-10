@@ -70,6 +70,12 @@ export function PublisherSidebar() {
       show: true,
     },
     {
+      title: "Payouts",
+      href: "/publisher/payout",
+      icon: Wallet,
+      show: true,
+    },
+    {
       title: "Settings",
       href: "/publisher/settings",
       icon: Settings,

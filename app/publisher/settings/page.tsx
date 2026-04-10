@@ -1,209 +1,383 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { useSearchParams } from "next/navigation";
+import { useEffect, useState } from "react";
 import {
   Card,
   CardContent,
+  CardDescription,
   CardHeader,
   CardTitle,
-  CardDescription,
 } from "@/components/ui/card";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { Textarea } from "@/components/ui/textarea";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { motion } from "framer-motion";
-import { mockWebsites } from "@/lib/mock-data";
-import type { Website } from "@/lib/mock-data";
+import { Switch } from "@/components/ui/switch";
+import { toast } from "sonner";
 import { useAuth } from "@/components/auth-provider";
 import { PageLayout } from "@/components/page-layout";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { motion } from "framer-motion";
+import supabaseClient from "@/lib/supabase/client";
+import { resetPasswordAction } from "@/app/actions/auth";
 
-export default function Settings() {
+export default function AccountSettingsPage() {
   const { user } = useAuth();
-  const router = useRouter();
-  const searchParams = useSearchParams();
-  const [selectedWebsite, setSelectedWebsite] = useState<string | null>(null);
-  const [websiteData, setWebsiteData] = useState<Website | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
+  const [isPasswordUpdating, setIsPasswordUpdating] = useState(false);
+  const [profileData, setProfileData] = useState({
+    name: "",
+    email: "",
+    phone: "",
+    country: "",
+  });
 
-  // Load selected website from URL query parameter or localStorage
+  const [passwordData, setPasswordData] = useState({
+    currentPassword: "",
+    newPassword: "",
+    confirmPassword: "",
+  });
+
+  // Load user data when available
   useEffect(() => {
-    // Get the websiteId from URL query parameter
-    const websiteIdParam = searchParams.get('websiteId');
-    
-    // Use the websiteId from URL or fallback to localStorage
-    const websiteId = websiteIdParam || localStorage.getItem("selectedWebsite");
-    
-    if (websiteId) {
-      setSelectedWebsite(websiteId);
-      const website = mockWebsites.find((w: Website) => w.id === websiteId);
-      if (website) {
-        setWebsiteData(website);
+    async function fetchProfile() {
+      if (!user) return;
+
+      try {
+        const { data, error } = await supabaseClient()
+          .from("profiles")
+          .select("full_name, country, phone")
+          .eq("id", user.id)
+          .maybeSingle();
+
+        if (error) throw error;
+
+        setProfileData({
+          name: data?.full_name || user.name || "",
+          email: user.email || "",
+          phone: data?.phone || "",
+          country: data?.country || "",
+        });
+      } catch (error) {
+        console.error("Error fetching profile:", error);
       }
     }
-  }, [searchParams]);
 
-  // Handle website selection change
-  const handleWebsiteChange = (websiteId: string) => {
-    setSelectedWebsite(websiteId);
-    localStorage.setItem("selectedWebsite", websiteId);
-    
-    // Update URL with the selected websiteId
-    const params = new URLSearchParams(searchParams.toString());
-    params.set('websiteId', websiteId);
-    router.push(`/publisher/settings?${params.toString()}`);
-    
-    const website = mockWebsites.find((w: Website) => w.id === websiteId);
-    if (website) {
-      setWebsiteData(website);
+    fetchProfile();
+  }, [user?.id]);
+
+  console.log("profileData", profileData);
+  
+  const handleSaveProfile = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!user) return;
+
+    setIsLoading(true);
+    try {
+      const { error } = await supabaseClient()
+        .from("profiles")
+        .update({
+          full_name: profileData.name,
+          country: profileData.country,
+          phone: profileData.phone,
+        })
+        .eq("id", user.id);
+
+      if (error) throw error;
+
+      toast.success("Profile updated successfully");
+    } catch (error) {
+      console.error("Error updating profile:", error);
+      toast.error("Failed to update profile");
+    } finally {
+      setIsLoading(false);
     }
   };
 
-  const handleSave = async () => {
-    setLoading(true);
-    // Simulate API call
-    await new Promise((resolve) => setTimeout(resolve, 1000));
-    setLoading(false);
+  const handleUpdatePassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+
+    if (passwordData.newPassword !== passwordData.confirmPassword) {
+      toast.error("New passwords do not match");
+      return;
+    }
+
+    if (passwordData.newPassword.length < 6) {
+      toast.error("Password must be at least 6 characters");
+      return;
+    }
+
+    setIsPasswordUpdating(true);
+    try {
+      const result = await resetPasswordAction(passwordData.newPassword);
+
+      if (result.success) {
+        toast.success("Password updated successfully");
+        setPasswordData({
+          currentPassword: "",
+          newPassword: "",
+          confirmPassword: "",
+        });
+      } else {
+        toast.error(result.error || "Failed to update password");
+      }
+    } catch (error) {
+      console.error("Error updating password:", error);
+      toast.error("An error occurred while updating password");
+    } finally {
+      setIsPasswordUpdating(false);
+    }
   };
 
-  if (!selectedWebsite) {
-    return (
+  return (
+    <PageLayout isHeader={false} className="-mt-4">
       <motion.div
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
-        className="container mx-auto py-6"
+        className="space-y-6"
       >
-        <Card>
-          <CardHeader>
-            <CardTitle>Website Settings</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <p>
-              Please select a website from the dashboard to manage its settings.
-            </p>
-          </CardContent>
-        </Card>
-      </motion.div>
-    );
-  }
-
-  return (
-    <PageLayout isHeader={false} className="-mt-4">
-      <div className="space-y-6">
         <div>
           <h3 className="text-lg font-medium">Settings</h3>
           <p className="text-sm text-muted-foreground">
-            Manage your website settings and preferences
+            Manage your account settings and preferences
           </p>
         </div>
 
-        <Tabs defaultValue="website" className="space-y-4">
+        <Tabs defaultValue="profile" className="space-y-4">
           <TabsList>
-            <TabsTrigger value="website">Website Settings</TabsTrigger>
-            <TabsTrigger value="account" asChild>
-              <Link href="/publisher/account-settings">Account Settings</Link>
-            </TabsTrigger>
+            {/* <TabsTrigger value="account" asChild>
+              <Link href="/publisher/settings">Website Settings</Link>
+            </TabsTrigger> */}
+            <TabsTrigger value="profile">Profile</TabsTrigger>
+            {/* <TabsTrigger value="notifications">Notifications</TabsTrigger> */}
+            <TabsTrigger value="security">Account</TabsTrigger>
           </TabsList>
 
-          <TabsContent value="website">
+          <TabsContent value="profile">
             <Card>
               <CardHeader>
-                <CardTitle>Website Settings</CardTitle>
+                <CardTitle>Profile Information</CardTitle>
+                <CardDescription>
+                  Update your profile information and how others see you on the
+                  platform
+                </CardDescription>
               </CardHeader>
               <CardContent>
-                <div className="space-y-6">
-                  <div>
-                    <Label>Select Website</Label>
-                    <Select
-                      value={selectedWebsite}
-                      onValueChange={handleWebsiteChange}
-                    >
-                      <SelectTrigger>
-                        <SelectValue placeholder="Select a website" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {mockWebsites.map((website: Website) => (
-                          <SelectItem key={website.id} value={website.id}>
-                            {website.name} - {website.url}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
+                <form onSubmit={handleSaveProfile} className="space-y-4">
+                  <div className="grid gap-4 md:grid-cols-2">
+                    <div className="space-y-2">
+                      <Label htmlFor="name">Full Name</Label>
+                      <Input
+                        id="name"
+                        placeholder="Enter your full name"
+                        value={profileData.name}
+                        onChange={(e) =>
+                          setProfileData({
+                            ...profileData,
+                            name: e.target.value,
+                          })
+                        }
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="email">Email</Label>
+                      <Input
+                        id="email"
+                        type="email"
+                        placeholder="Enter your email"
+                        value={profileData.email}
+                        readOnly
+                        className="bg-muted"
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="phone">Phone Number</Label>
+                      <Input
+                        id="phone"
+                        placeholder="Enter your phone number"
+                        value={profileData.phone}
+                        onChange={(e) =>
+                          setProfileData({
+                            ...profileData,
+                            phone: e.target.value,
+                          })
+                        }
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="country">Country</Label>
+                      <Input
+                        id="country"
+                        placeholder="Enter your country"
+                        value={profileData.country}
+                        onChange={(e) =>
+                          setProfileData({
+                            ...profileData,
+                            country: e.target.value,
+                          })
+                        }
+                      />
+                    </div>
                   </div>
+                  <Button type="submit" disabled={isLoading}>
+                    {isLoading ? "Saving..." : "Save Changes"}
+                  </Button>
+                </form>
+              </CardContent>
+            </Card>
+          </TabsContent>
 
-                  {websiteData && (
-                    <>
-                      <div>
-                        <Label>Website URL</Label>
-                        <Input value={websiteData.url} readOnly />
-                      </div>
-
-                      <div>
-                        <Label>Niche</Label>
-                        <Input value={websiteData.niche} readOnly />
-                      </div>
-
-                      <div className="grid grid-cols-2 gap-4">
-                        <div>
-                          <Label>Country</Label>
-                          <Input value={websiteData.country} readOnly />
-                        </div>
-                        <div>
-                          <Label>Language</Label>
-                          <Input value={websiteData.language} readOnly />
-                        </div>
-                      </div>
-
-                      <div className="grid grid-cols-2 gap-4">
-                        <div>
-                          <Label>Domain Authority</Label>
-                          <Input value={websiteData.domainAuthority} readOnly />
-                        </div>
-                        <div>
-                          <Label>Spam Score</Label>
-                          <Input value={`${websiteData.spamScore}%`} readOnly />
-                        </div>
-                      </div>
-
-                      <div>
-                        <Label>Price per Link</Label>
-                        <Input value={`€${websiteData.pricePerLink}`} readOnly />
-                      </div>
-
-                      <div>
-                        <Label>Description</Label>
-                        <Textarea
-                          placeholder="Add a description of your website..."
-                          className="h-32"
-                          defaultValue={websiteData.description}
-                        />
-                      </div>
-
-                      <div className="flex justify-end">
-                        <Button onClick={handleSave} disabled={loading}>
-                          {loading ? "Saving..." : "Save Changes"}
-                        </Button>
-                      </div>
-                    </>
-                  )}
+          <TabsContent value="notifications">
+            <Card>
+              <CardHeader>
+                <CardTitle>Notification Preferences</CardTitle>
+                <CardDescription>
+                  Configure how you receive notifications
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <div className="space-y-0.5">
+                    <Label>Email Notifications</Label>
+                    <p className="text-sm text-muted-foreground">
+                      Receive email notifications for order updates
+                    </p>
+                  </div>
+                  <Switch defaultChecked />
                 </div>
+                <div className="flex items-center justify-between">
+                  <div className="space-y-0.5">
+                    <Label>Order Status Updates</Label>
+                    <p className="text-sm text-muted-foreground">
+                      Get notified when your order status changes
+                    </p>
+                  </div>
+                  <Switch defaultChecked />
+                </div>
+                <div className="flex items-center justify-between">
+                  <div className="space-y-0.5">
+                    <Label>Payment Notifications</Label>
+                    <p className="text-sm text-muted-foreground">
+                      Receive notifications about payments and invoices
+                    </p>
+                  </div>
+                  <Switch defaultChecked />
+                </div>
+                <div className="flex items-center justify-between">
+                  <div className="space-y-0.5">
+                    <Label>Marketing Emails</Label>
+                    <p className="text-sm text-muted-foreground">
+                      Receive updates about new features and promotions
+                    </p>
+                  </div>
+                  <Switch />
+                </div>
+                <Button className="mt-4">Save Preferences</Button>
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          <TabsContent value="security">
+            <Card>
+              <CardHeader>
+                <CardTitle>Security Settings</CardTitle>
+                <CardDescription>Manage your account password</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <form onSubmit={handleUpdatePassword} className="space-y-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="current-password">Current Password</Label>
+                    <Input
+                      id="current-password"
+                      type="password"
+                      value={passwordData.currentPassword}
+                      onChange={(e) =>
+                        setPasswordData({
+                          ...passwordData,
+                          currentPassword: e.target.value,
+                        })
+                      }
+                    />
+                  </div>
+                  <div className="grid gap-4 md:grid-cols-2">
+                    <div className="space-y-2">
+                      <Label htmlFor="new-password">New Password</Label>
+                      <Input
+                        id="new-password"
+                        type="password"
+                        value={passwordData.newPassword}
+                        onChange={(e) =>
+                          setPasswordData({
+                            ...passwordData,
+                            newPassword: e.target.value,
+                          })
+                        }
+                        required
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="confirm-password">
+                        Confirm New Password
+                      </Label>
+                      <Input
+                        id="confirm-password"
+                        type="password"
+                        value={passwordData.confirmPassword}
+                        onChange={(e) =>
+                          setPasswordData({
+                            ...passwordData,
+                            confirmPassword: e.target.value,
+                          })
+                        }
+                        required
+                      />
+                    </div>
+                  </div>
+                  <Button type="submit" disabled={isPasswordUpdating}>
+                    {isPasswordUpdating ? "Updating..." : "Update Password"}
+                  </Button>
+                </form>
+
+                {/* <div className="mt-8 pt-6 border-t">
+                  <h4 className="text-sm font-medium mb-4">
+                    Two-Factor Authentication
+                  </h4>
+                  <div className="flex items-center justify-between">
+                    <div className="space-y-0.5">
+                      <Label>Enable 2FA</Label>
+                      <p className="text-sm text-muted-foreground">
+                        Add an extra layer of security to your account
+                      </p>
+                    </div>
+                    <Switch />
+                  </div>
+                </div> */}
+
+                {/* <div className="mt-8 pt-6 border-t">
+                  <h4 className="text-sm font-medium mb-4">Sessions</h4>
+                  <div className="space-y-4">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <p className="font-medium">Current Session</p>
+                        <p className="text-sm text-muted-foreground">
+                          Windows • Chrome • Last active now
+                        </p>
+                      </div>
+                      <Button variant="outline" size="sm">
+                        This Device
+                      </Button>
+                    </div>
+                    <Button variant="destructive" size="sm">
+                      Log Out of All Devices
+                    </Button>
+                  </div>
+                </div> */}
               </CardContent>
             </Card>
           </TabsContent>
         </Tabs>
-      </div>
+      </motion.div>
     </PageLayout>
   );
 }

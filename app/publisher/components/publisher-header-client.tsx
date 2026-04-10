@@ -32,7 +32,7 @@ export function PublisherHeaderClient({ websites = [] }: { websites: any[] }) {
 
   // Initialize with websiteId from URL or first website if none is selected
   const [selectedWebsiteId, setSelectedWebsiteId] = useState<string | null>(
-    websiteId || (websites.length > 0 ? websites[0].id : null)
+    websiteId || (websites.length > 0 ? websites[0].id : null),
   );
 
   // Update selected website when URL param changes or set first website if none is selected
@@ -44,7 +44,7 @@ export function PublisherHeaderClient({ websites = [] }: { websites: any[] }) {
     } else if (websites.length > 0) {
       // Auto-select first website and update URL if no website is selected in URL
       const firstWebsiteId = websites[0].id;
-      
+
       if (selectedWebsiteId !== firstWebsiteId) {
         setSelectedWebsiteId(firstWebsiteId);
       }
@@ -95,7 +95,11 @@ export function PublisherHeaderClient({ websites = [] }: { websites: any[] }) {
         )}
         {showWebsiteSelector && websites.length === 0 && (
           <div className="w-64">
-            <Button variant="outline" className="w-full justify-start text-muted-foreground" asChild>
+            <Button
+              variant="outline"
+              className="w-full justify-start text-muted-foreground"
+              asChild
+            >
               <Link href="/publisher/websites/new">
                 <Plus className="mr-2 h-4 w-4" /> Add your first website
               </Link>
@@ -110,8 +114,18 @@ export function PublisherHeaderClient({ websites = [] }: { websites: any[] }) {
           </Button>
         )}
       </div>
-      
+
       <div className="flex items-center gap-4">
+        <Link
+          href="/publisher/payout"
+          className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-100 dark:bg-slate-800 text-sm font-medium hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors"
+        >
+          <span className="text-muted-foreground">Balance:</span>
+          <span className="text-green-600 dark:text-green-400">
+            €{Number(user?.balance || 0).toFixed(2)}
+          </span>
+        </Link>
+
         <Button variant="ghost" size="icon" className="relative">
           <Bell className="h-5 w-5 text-muted-foreground" />
           <span className="absolute top-2 right-2 h-2 w-2 rounded-full bg-red-600" />
@@ -137,8 +151,14 @@ export function PublisherHeaderClient({ websites = [] }: { websites: any[] }) {
             <DropdownMenuItem asChild>
               <Link href="/publisher/payments">Billing</Link>
             </DropdownMenuItem>
+            <DropdownMenuItem asChild>
+              <Link href="/publisher/payout">Payouts</Link>
+            </DropdownMenuItem>
             <DropdownMenuSeparator />
-            <DropdownMenuItem onSelect={() => logout()} className="text-red-600 cursor-pointer">
+            <DropdownMenuItem
+              onSelect={() => logout()}
+              className="text-red-600 cursor-pointer"
+            >
               <LogOut className="mr-2 h-4 w-4" />
               Logout
             </DropdownMenuItem>

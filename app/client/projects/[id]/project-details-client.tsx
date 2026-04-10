@@ -732,6 +732,9 @@ export default function ProjectDetailsClient({
           return {
             domain: c.domain,
             website_id: c.id,
+            rank: c.domain_authority || c?.rank,
+            backlinks: c.backlinks,
+            spam_score: c.spam_score,
             publisher_id: c.id,
             publisher_name:
               c.name || c.seller_name || c.website_url || c.domain,
