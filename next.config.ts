@@ -79,7 +79,7 @@ const nextConfig: NextConfig = {
     remotePatterns: [
       {
         protocol: "https",
-        hostname: "**", // Allow images from any HTTPS source
+        hostname: "*", // Allow images from any HTTPS source
       },
     ],
   },

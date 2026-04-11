@@ -35,10 +35,11 @@ import {
   createStripeConnectAccount, 
   createStripeLoginLink, 
   getStripeOAuthUrl,
-  saveManualStripeAccountId
+  saveManualStripeAccountId,
+  removeStripeAccount
 } from "@/app/actions/stripe-connect";
 import { formatDistanceToNow } from "date-fns";
-import { ExternalLink, CheckCircle2, AlertCircle, Key, User } from "lucide-react";
+import { ExternalLink, CheckCircle2, AlertCircle, Key, User, Trash2 } from "lucide-react";
 import Image from "next/image";
 
 export default function PayoutClient({
@@ -56,6 +57,7 @@ export default function PayoutClient({
   const [amount, setAmount] = useState<string>("");
   const [manualAccountId, setManualAccountId] = useState("");
   const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [isRemoveLoading, setIsRemoveLoading] = useState(false);
   const router = useRouter();
   const { user } = useAuth();
 
@@ -111,6 +113,27 @@ export default function PayoutClient({
       }
     } catch (error: any) {
       toast.error(error.message || "Failed to open Stripe dashboard.");
+    }
+  };
+
+  const handleRemoveAccount = async () => {
+    if (!confirm("Are you sure you want to remove your connected Stripe account?")) {
+      return;
+    }
+
+    setIsRemoveLoading(true);
+    try {
+      const result = await removeStripeAccount();
+      if (result.error) {
+        toast.error(result.error);
+      } else {
+        toast.success("Stripe account removed successfully.");
+        router.refresh();
+      }
+    } catch (error: any) {
+      toast.error(error.message || "Failed to remove Stripe account.");
+    } finally {
+      setIsRemoveLoading(false);
     }
   };
 
@@ -327,11 +350,12 @@ export default function PayoutClient({
                 </div>
                 <Button 
                   variant="outline" 
-                  className="w-full justify-between"
-                  onClick={handleStripeDashboard}
+                  className="w-full justify-center text-red-600 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-950/50"
+                  onClick={handleRemoveAccount}
+                  disabled={isRemoveLoading}
                 >
-                  View Stripe Dashboard
-                  <ExternalLink className="h-4 w-4 ml-2" />
+                  {isRemoveLoading ? "Removing..." : "Remove Account"}
+                  {!isRemoveLoading && <Trash2 className="h-4 w-4 ml-2" />}
                 </Button>
               </div>
             )}

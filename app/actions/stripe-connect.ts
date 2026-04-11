@@ -20,6 +20,32 @@ const getAppUrl = async () => {
   return `${protocol}://${host}`;
 };
 
+export async function removeStripeAccount() {
+  try {
+    const supabase = await createClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+
+    if (!user) {
+      return { error: "Unauthorized" };
+    }
+
+    const { error: updateError } = await supabase
+      .from("profiles")
+      .update({ stripe_account_id: null })
+      .eq("id", user.id);
+
+    if (updateError) {
+      return { error: "Failed to remove Stripe account connection" };
+    }
+
+    return { success: true };
+  } catch (error: any) {
+    console.error("Remove Stripe Account Error:", error);
+    return { error: error.message || "An unexpected error occurred" };
+  }
+}
 export async function getStripeOAuthUrl() {
   try {
     const clientId = process.env.NEXT_PUBLIC_STRIPE_CLIENT_ID;
