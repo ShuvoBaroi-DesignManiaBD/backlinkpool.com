@@ -8,6 +8,14 @@ import locations_languages from "@/public/data/location_and_languages.json";
 import { Buffer } from "buffer";
 import { analyzeDomain, getDomainKeywords } from "@/app/actions/analyze-domain";
 
+function extractCoreDomain(url: string): string {
+  if (!url) return "";
+  let domain = url.trim().toLowerCase();
+  domain = domain.replace(/^(https?:\/\/)?(www\.)?/, "");
+  domain = domain.split("/")[0].split("?")[0].split("#")[0];
+  return domain;
+}
+
 export async function createProject(formData: FormData) {
   const name = formData.get("name") as string;
   const rawDomain = formData.get("domain") as string;
@@ -39,32 +47,31 @@ export async function createProject(formData: FormData) {
     const plan = (profile?.subscription_plan || "starter") as PlanType;
     const limit = PLAN_LIMITS[plan]?.projects ?? 3;
 
-    // Count existing projects
-    const { count, error: countError } = await supabase
+    // Fetch existing projects
+    const { data: userProjects, error: fetchError } = await supabase
       .from("projects")
-      .select("*", { count: "exact", head: true })
+      .select("id, domain")
       .eq("owner_id", user.id);
 
-    if (countError) {
-      console.error("Error counting projects:", countError);
-      return { error: "Failed to check project limits" };
+    if (fetchError) {
+      console.error("Error fetching projects:", fetchError);
+      return { error: "Failed to check existing projects" };
     }
 
-    if ((count || 0) >= limit) {
+    const count = userProjects?.length || 0;
+    if (count >= limit) {
       return {
         error: `Project limit reached for ${plan} plan. Please upgrade to add more projects.`,
       };
     }
 
     // Check for duplicate project
-    const { data: existingProject } = await supabase
-      .from("projects")
-      .select("id")
-      .eq("owner_id", user.id)
-      .eq("domain", domain)
-      .single();
+    const newCoreDomain = extractCoreDomain(rawDomain);
+    const isDuplicate = userProjects?.some(
+      (p) => extractCoreDomain(p.domain) === newCoreDomain,
+    );
 
-    if (existingProject) {
+    if (isDuplicate) {
       return { error: "A project with this domain already exists." };
     }
 

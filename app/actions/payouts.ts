@@ -75,9 +75,14 @@ export async function requestPayout(amount: number) {
 
     // 5. Attempt Stripe Transfer
     try {
+      // Fetch platform balance to determine the correct settlement currency
+      // (If your Stripe account is US-based, your balance is in USD even if you charge in EUR)
+      const platformBalance = await stripe.balance.retrieve();
+      const platformCurrency = platformBalance.available[0]?.currency || "eur";
+
       const transfer = await stripe.transfers.create({
         amount: Math.round(amount * 100), // Convert to cents
-        currency: "eur",
+        currency: platformCurrency,
         destination: stripeAccountId,
         metadata: {
           payout_id: payoutRecord.id,

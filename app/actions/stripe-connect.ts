@@ -10,50 +10,65 @@ const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, {
 
 const getAppUrl = async () => {
   const headersList = await headers();
-  const host = headersList.get("x-forwarded-host") || headersList.get("host") || "localhost:3000";
-  const protocol = headersList.get("x-forwarded-proto") || (host.includes("localhost") ? "http" : "https");
+  const host =
+    headersList.get("x-forwarded-host") ||
+    headersList.get("host") ||
+    "localhost:3000";
+  const protocol =
+    headersList.get("x-forwarded-proto") ||
+    (host.includes("localhost") ? "http" : "https");
   return `${protocol}://${host}`;
 };
 
 export async function getStripeOAuthUrl() {
   try {
     const clientId = process.env.NEXT_PUBLIC_STRIPE_CLIENT_ID;
-    
+
     if (!clientId) {
-      return { 
-        error: "Stripe Client ID is missing. To use automatic login, please enable Stripe Connect in your dashboard and add NEXT_PUBLIC_STRIPE_CLIENT_ID to your environment variables." 
+      return {
+        error:
+          "Stripe Client ID is missing. To use automatic login, please enable Stripe Connect in your dashboard and add NEXT_PUBLIC_STRIPE_CLIENT_ID to your environment variables.",
       };
     }
-    
+
     const appUrl = await getAppUrl();
     const redirectUri = `${appUrl}/api/stripe/callback`;
-    
+
     // Standard Connect OAuth URL
     const url = `https://connect.stripe.com/oauth/authorize?response_type=code&client_id=${clientId}&scope=read_write&redirect_uri=${encodeURIComponent(redirectUri)}`;
-    
+
     return { url };
   } catch (error: any) {
     console.error("Stripe OAuth URL Error:", error);
-    return { error: error.message || "Failed to generate Stripe connection link" };
+    return {
+      error: error.message || "Failed to generate Stripe connection link",
+    };
   }
 }
 
 export async function saveManualStripeAccountId(accountId: string) {
   try {
     const supabase = await createClient();
-    const { data: { user } } = await supabase.auth.getUser();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
 
     if (!user) return { error: "Unauthorized" };
 
     if (!accountId || !accountId.startsWith("acct_")) {
-      return { error: "Invalid Stripe Account ID. It should start with 'acct_'" };
+      return {
+        error: "Invalid Stripe Account ID. It should start with 'acct_'",
+      };
     }
 
     // Verify the account exists on Stripe
     try {
       await stripe.accounts.retrieve(accountId);
     } catch (e: any) {
-      return { error: "Could not verify this Stripe account ID. Please check and try again." };
+      return {
+        error:
+          "Could not verify this Stripe account ID. Please check and try again.",
+      };
     }
 
     const { error: updateError } = await supabase
@@ -73,7 +88,9 @@ export async function saveManualStripeAccountId(accountId: string) {
 export async function createStripeConnectAccount() {
   try {
     const supabase = await createClient();
-    const { data: { user } } = await supabase.auth.getUser();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
 
     if (!user) {
       return { error: "Unauthorized" };
@@ -123,14 +140,18 @@ export async function createStripeConnectAccount() {
     return { url: accountLink.url };
   } catch (error: any) {
     console.error("Stripe Connect Error:", error);
-    return { error: error.message || "Failed to create Stripe Connect account" };
+    return {
+      error: error.message || "Failed to create Stripe Connect account",
+    };
   }
 }
 
 export async function createStripeLoginLink() {
   try {
     const supabase = await createClient();
-    const { data: { user } } = await supabase.auth.getUser();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
 
     if (!user) {
       return { error: "Unauthorized" };
@@ -146,8 +167,10 @@ export async function createStripeLoginLink() {
       return { error: "No Stripe account connected" };
     }
 
-    const loginLink = await stripe.accounts.createLoginLink(profile.stripe_account_id);
-    
+    const loginLink = await stripe.accounts.createLoginLink(
+      profile.stripe_account_id,
+    );
+
     return { url: loginLink.url };
   } catch (error: any) {
     console.error("Stripe Login Link Error:", error);
@@ -158,7 +181,9 @@ export async function createStripeLoginLink() {
 export async function checkStripeAccountStatus() {
   try {
     const supabase = await createClient();
-    const { data: { user } } = await supabase.auth.getUser();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
 
     if (!user) {
       return { error: "Unauthorized" };
@@ -175,13 +200,33 @@ export async function checkStripeAccountStatus() {
     }
 
     const account = await stripe.accounts.retrieve(profile.stripe_account_id);
-    
-    return { 
-      isConnected: true, 
+
+    // Extract name and branding information from the Stripe account
+    const accountName =
+      account.business_profile?.name ||
+      account.settings?.dashboard?.display_name ||
+      account.email ||
+      "Stripe Account";
+    const accountIcon = account.settings?.branding?.icon;
+    let iconUrl = null;
+
+    if (accountIcon) {
+      try {
+        const file = await stripe.files.retrieve(accountIcon);
+        iconUrl = file.url;
+      } catch (e) {
+        console.error("Failed to retrieve Stripe icon URL", e);
+      }
+    }
+
+    return {
+      isConnected: true,
       detailsSubmitted: account.details_submitted,
       chargesEnabled: account.charges_enabled,
       payoutsEnabled: account.payouts_enabled,
-      accountId: account.id
+      accountId: account.id,
+      accountName,
+      iconUrl,
     };
   } catch (error: any) {
     console.error("Stripe Account Status Error:", error);

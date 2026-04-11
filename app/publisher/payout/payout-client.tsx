@@ -38,7 +38,8 @@ import {
   saveManualStripeAccountId
 } from "@/app/actions/stripe-connect";
 import { formatDistanceToNow } from "date-fns";
-import { ExternalLink, CheckCircle2, AlertCircle, Key } from "lucide-react";
+import { ExternalLink, CheckCircle2, AlertCircle, Key, User } from "lucide-react";
+import Image from "next/image";
 
 export default function PayoutClient({
   profile,
@@ -61,6 +62,8 @@ export default function PayoutClient({
   const balance = profile?.balance || 0;
   const isConnected = stripeStatus?.isConnected;
   const detailsSubmitted = stripeStatus?.detailsSubmitted;
+  const accountName = stripeStatus?.accountName;
+  const iconUrl = stripeStatus?.iconUrl;
 
   const handleConnectStripe = async () => {
     setIsConnectLoading(true);
@@ -298,13 +301,27 @@ export default function PayoutClient({
             ) : (
               <div className="rounded-lg border p-4 flex flex-col space-y-4">
                 <div className="flex items-center space-x-3">
-                  <div className="rounded-full bg-green-100 p-2 dark:bg-green-900/50">
-                    <CheckCircle2 className="h-5 w-5 text-green-600 dark:text-green-500" />
-                  </div>
+                  {iconUrl ? (
+                    <div className="relative h-10 w-10 overflow-hidden rounded-full border">
+                      <Image 
+                        src={iconUrl} 
+                        alt={accountName || "Stripe Account"} 
+                        fill
+                        className="object-cover"
+                      />
+                    </div>
+                  ) : (
+                    <div className="flex h-10 w-10 items-center justify-center rounded-full bg-slate-100 dark:bg-slate-800">
+                      <User className="h-5 w-5 text-slate-500" />
+                    </div>
+                  )}
                   <div>
-                    <h3 className="font-medium">Stripe Connected</h3>
-                    <p className="text-sm text-muted-foreground">
-                      Your account is ready to receive payouts.
+                    <h3 className="font-medium flex items-center gap-1.5">
+                      {accountName || "Stripe Account"}
+                      <CheckCircle2 className="h-4 w-4 text-green-600 dark:text-green-500" />
+                    </h3>
+                    <p className="text-xs text-muted-foreground">
+                      Connected and ready for payouts.
                     </p>
                   </div>
                 </div>
