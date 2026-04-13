@@ -18,6 +18,10 @@ export default async function CreateOrderPage(props: {
   const planId = searchParams['plan'];
   const month = searchParams['month'];
   const domainParam = searchParams['domain'];
+  const websiteIdParam = searchParams['website_id'];
+  const packageNameParam = searchParams['package_name'];
+  const postType = searchParams['post_type'];
+  const orderType = searchParams['order_type'];
   // Fetch projects server-side
   let projects: any[] = [];
   // let backlink_plan: any = null;
@@ -97,6 +101,87 @@ export default async function CreateOrderPage(props: {
       } catch (error) {
           console.error("Error fetching plan details:", error);
       }
+  } else if (!planId && (websiteIdParam || domainParam)) {
+    // Regular order (not from backlink plan)
+    try {
+        let websiteData = null;
+        
+        // If it's a valid UUID, search by ID. Otherwise search by domain (URL)
+        const isUUID = websiteIdParam && typeof websiteIdParam === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(websiteIdParam);
+        
+        if (isUUID) {
+            const { data } = await supabase
+                .from('websites')
+                .select('id, url, price_per_link, packages, owner_id')
+                .eq('id', websiteIdParam)
+                .single();
+            websiteData = data;
+        } else if (domainParam && typeof domainParam === 'string') {
+            const { data } = await supabase
+                .from('websites')
+                .select('id, url, price_per_link, packages, owner_id')
+                .ilike('url', `%${domainParam}%`)
+                .limit(1)
+                .maybeSingle();
+            websiteData = data;
+        }
+
+        if (websiteData) {
+            let websitePrice = websiteData.price_per_link || 0;
+            let selectedPackage = null;
+            let guestPostsCount = 1;
+            let deliveryTime = 1;
+
+            if (packageNameParam && typeof packageNameParam === 'string') {
+                let websitePackages = websiteData.packages;
+                if (typeof websitePackages === 'string') {
+                    try { websitePackages = JSON.parse(websitePackages); } catch(e){}
+                }
+
+                if (Array.isArray(websitePackages)) {
+                    selectedPackage = websitePackages.find((p: any) => p.tier_name === packageNameParam || p.name === packageNameParam);
+                }
+
+                // if (!selectedPackage && websiteData.owner_id) {
+                //     const { data: pubData } = await supabase
+                //         .from('publishers')
+                //         .select('pricing_tiers')
+                //         .eq('profile_id', websiteData.owner_id)
+                //         .single();
+
+                //     if (pubData && pubData.pricing_tiers) {
+                //         let pubPackages = pubData.pricing_tiers;
+                //         if (typeof pubPackages === 'string') {
+                //             try { pubPackages = JSON.parse(pubPackages); } catch(e){}
+                //         }
+                //         if (Array.isArray(pubPackages)) {
+                //             selectedPackage = pubPackages.find((p: any) => p.tier_name === packageNameParam || p.name === packageNameParam);
+                //         }
+                //     }
+                // }
+
+                if (selectedPackage) {
+                    let pPrice = selectedPackage.price;
+                    if (typeof pPrice === 'string') {
+                        pPrice = parseFloat(pPrice.replace(/[^0-9.]/g, "")) || 0;
+                    }
+                    websitePrice = pPrice;
+                    guestPostsCount = selectedPackage.guest_posts || 1;
+                    deliveryTime = selectedPackage.delivery_time || 1;
+                }
+            }
+
+            planDetails = {
+                plan_data: {
+                    price: websitePrice,
+                    guestPostsCount,
+                    deliveryTime,
+                }
+            };
+        }
+    } catch (err) {
+        console.error("Error fetching website/package details", err);
+    }
   }
 
   return <CreateOrderClient initialProjects={projects} planDetails={planDetails as PlanDetails} />;

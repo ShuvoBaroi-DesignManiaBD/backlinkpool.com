@@ -7,6 +7,7 @@ import { redirect } from "next/navigation";
 import locations_languages from "@/public/data/location_and_languages.json";
 import { Buffer } from "buffer";
 import { analyzeDomain, getDomainKeywords } from "@/app/actions/analyze-domain";
+import { formatReadableNumber } from "@/lib/utils";
 
 function extractCoreDomain(url: string): string {
   if (!url) return "";
@@ -95,6 +96,7 @@ export async function createProject(formData: FormData) {
     let domainAuthority = 0;
     let spamScore = 0;
     let backlinksCount = 0;
+    let monthlyVisitors = 0;
     let location_code = 0;
     let language_code = "";
     let onpage_score = 0;
@@ -185,6 +187,26 @@ export async function createProject(formData: FormData) {
         console.error("DataForSEO fetch failed", e);
         // We continue even if SEO fetch fails, with 0 values
       }
+
+      try {
+        const monthlyVisitorsResponse = await fetch(`${baseUrl}dataforseo_labs/google/domain_rank_overview/live`, {
+          method: "POST",
+          headers: {
+            Authorization: `Basic ${auth}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify([{target: domain}]),
+        });
+        if (monthlyVisitorsResponse.ok) {
+          const data = await monthlyVisitorsResponse.json();
+          const task = data.tasks?.[0];
+          const result = task?.result?.[0];
+          monthlyVisitors = result?.monthly_visitors || 0;
+        }
+      } catch (error) {
+        console.error("DataForSEO fetch failed", error);
+        // We continue even if SEO fetch fails, with 0 values
+      }
     }
 
     // 1. Get Domain Keywords
@@ -206,6 +228,7 @@ export async function createProject(formData: FormData) {
         domain_authority: domainAuthority,
         spam_score: spamScore,
         backlinks_count: backlinksCount,
+        monthly_visitors: monthlyVisitors,
         location_code,
         language_code,
         onpage_score,
@@ -370,6 +393,37 @@ export async function refreshProjectData(projectId: string) {
     } catch (e) {
       console.error("Full domain analysis failed:", e);
     }
+
+    try {
+        const monthlyVisitorsResponse = await fetch(`${baseUrl}dataforseo_labs/google/domain_rank_overview/live`, {
+          method: "POST",
+          headers: {
+            Authorization: `Basic ${auth}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify([{target: domain}]),
+        });
+        if (monthlyVisitorsResponse.ok) {
+          const data = await monthlyVisitorsResponse.json();
+          const task = data.tasks?.[0];
+          const result = task?.result?.[0];
+          console.log("monthly_visitors==>",result);
+          if (result?.items?.length > 0) {
+          const visitorsInLocations = result?.items;
+          let totalVisitors = 0;
+          visitorsInLocations.forEach((visitor: any,) => {
+            totalVisitors += Number(visitor?.metrics?.organic?.etv || 0) + Number(visitor?.metrics?.paid?.etv|| 0);
+          });
+
+          const formattedNumber = formatReadableNumber(totalVisitors);
+          console.log("totalVisitors==>",totalVisitors,formattedNumber,typeof formattedNumber);
+          updates.monthly_visitors = formattedNumber;
+        }
+        }
+      } catch (error) {
+        console.error("DataForSEO fetch failed", error);
+        // We continue even if SEO fetch fails, with 0 values
+      }
 
     if (Object.keys(updates).length > 0) {
       const { error: updateError } = await supabase

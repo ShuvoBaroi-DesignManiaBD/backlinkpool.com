@@ -49,6 +49,9 @@ export default async function ClientOrdersPage() {
     .eq('client_id', user.id)
     .order('created_at', { ascending: false });
 
+    console.log("order==>",data);
+    
+
   if (error) {
     console.error("Error fetching orders:", error);
   }

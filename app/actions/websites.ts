@@ -271,3 +271,42 @@ export async function getPublisherWebsites() {
     return { error: "Internal server error" };
   }
 }
+
+export async function getAllWebsites({
+  limit = 10,
+  page = 1,
+}: {
+  limit?: number;
+  page?: number;
+}) {
+  try {
+    const supabase = await createClient();
+
+    const safePage = Math.max(1, page);
+    const safeLimit = Math.max(1, Math.min(limit, 100));
+
+    const from = (safePage - 1) * safeLimit;
+    const to = from + safeLimit - 1;
+
+    const { data, error, count } = await supabase
+      .from("websites")
+      .select("*", { count: "exact" })
+      .order("created_at", { ascending: false })
+      .range(from, to);
+
+    if (error) {
+      console.error("Error fetching websites:", error);
+      return { error: error.message };
+    }
+
+    return {
+      data,
+      count,
+      totalPages: Math.ceil((count || 0) / safeLimit),
+      currentPage: safePage,
+    };
+  } catch (error) {
+    console.error("Server action error:", error);
+    return { error: "Internal server error" };
+  }
+}

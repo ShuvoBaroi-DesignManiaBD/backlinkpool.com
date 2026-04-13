@@ -33,6 +33,7 @@ export interface PlanDetails {
         guestPostsCount: number;
         strategy: string;
         expected_outcome: string;
+        deliveryTime: number;
     }
 }
 
@@ -48,11 +49,13 @@ function CreateOrderForm({ initialProjects, planDetails }: CreateOrderClientProp
 
     const domain = searchParams.get("domain");
     const typeParam = searchParams.get("type");
+    const orderType = searchParams.get("order_type");
+    const postType = searchParams.get("post_type");
     const projectIdParam = searchParams.get("projectId");
     const planId = searchParams.get("plan");
 
     const [projects] = useState<any[]>(initialProjects);
-    const [selectedProjectId, setSelectedProjectId] = useState<string>(projectIdParam || (initialProjects.length > 0 ? initialProjects[0].id : ""));
+    const [selectedProjectId, setSelectedProjectId] = useState<string>(projectIdParam || "");
 
     const [targetUrl, setTargetUrl] = useState("");
     const [anchorText, setAnchorText] = useState("");
@@ -60,7 +63,10 @@ function CreateOrderForm({ initialProjects, planDetails }: CreateOrderClientProp
     const guestPostsCountParam = plan?.guestPostsCount || 0;
     const backlinksCountParam = plan?.backlinksCount || 0;
     const strategyParam = plan?.strategy || "";
+    const deliveryTimeParam = plan?.deliveryTime || 0;
 
+    console.log("deliveryTimeParam:",deliveryTimeParam);
+    
     const [requirements, setRequirements] = useState(strategyParam || "");
 
     // Array of content states
@@ -87,7 +93,7 @@ function CreateOrderForm({ initialProjects, planDetails }: CreateOrderClientProp
     
     const [isSubmitting, setIsSubmitting] = useState(false);
 
-    const price = plan?.price || 6;
+    const price = plan?.price !== undefined ? plan.price : 0;
     const balance = user ? (user as any).balance || 0 : 0; // Assuming user object has balance attached or fetched via context
     const hasEnoughBalance = balance >= price;
 
@@ -187,6 +193,7 @@ function CreateOrderForm({ initialProjects, planDetails }: CreateOrderClientProp
                 aiPrompt: firstItem.aiPrompt,
                 backlinksCount: backlinksCountParam,
                 guestPostsCount: guestPostsCountParam,
+                deliveryTime: deliveryTimeParam,
                 guestPostDetails: guestPostDetails
             };
 
@@ -239,7 +246,7 @@ function CreateOrderForm({ initialProjects, planDetails }: CreateOrderClientProp
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
                 <div className="lg:col-span-2 space-y-8">
                     {/* Task Details Section */}
-                    <Card>
+                    {orderType === "plan" && <Card>
                         <CardHeader>
                             <CardTitle>Task details</CardTitle>
                             <CardDescription>Select project and provide link details</CardDescription>
@@ -286,7 +293,8 @@ function CreateOrderForm({ initialProjects, planDetails }: CreateOrderClientProp
                             </>}
                             
                         </CardContent>
-                    </Card>
+                    </Card>}
+                    
 
                     {/* Content Section - Only for Article Posting */}
                     {typeParam === 'article-posting' && guestPostContents.map((contentItem, index) => (
@@ -485,14 +493,14 @@ function CreateOrderForm({ initialProjects, planDetails }: CreateOrderClientProp
                                                 )}
                                             </div>
 
-                                            <div className={`flex items-center space-x-2 border p-4 rounded-lg cursor-pointer hover:bg-muted/50 transition-colors ${contentItem.contentType === 'copywriter' ? 'border-primary bg-primary/5' : ''}`}>
+                                            {/* <div className={`flex items-center space-x-2 border p-4 rounded-lg cursor-pointer hover:bg-muted/50 transition-colors ${contentItem.contentType === 'copywriter' ? 'border-primary bg-primary/5' : ''}`}>
                                                 <RadioGroupItem value="copywriter" id={`copywriter-${index}`} />
                                                 <Label htmlFor={`copywriter-${index}`} className="flex-1 cursor-pointer">
                                                     <span className="font-semibold block">Content will be written by a copywriter from BacklinkPool</span>
                                                     <span className="text-sm text-muted-foreground">Professional copywriting service.</span>
                                                 </Label>
                                                 <Badge>+$15.00</Badge>
-                                            </div>
+                                            </div> */}
                                         </RadioGroup>
                                     </TabsContent>
                                 </Tabs>
@@ -524,38 +532,39 @@ function CreateOrderForm({ initialProjects, planDetails }: CreateOrderClientProp
                         <CardContent className="space-y-4">
                             <div className="flex justify-between text-sm">
                                 <span className="text-muted-foreground">{typeParam === 'article-posting' ? 'Article Posting' : 'Link Insertion'}</span>
-                                <span className="font-medium">${price.toFixed(2)}</span>
+                                <span className="font-medium">€{price.toFixed(2)}</span>
                             </div>
-                            {backlinksCountParam > 0 && (
-                                <div className="flex justify-between text-sm">
-                                    <span className="text-muted-foreground">Backlinks</span>
-                                    <span>{backlinksCountParam}</span>
-                                </div>
-                            )}
                             {guestPostsCountParam > 0 && (
                                 <div className="flex justify-between text-sm">
                                     <span className="text-muted-foreground">Guest Posts</span>
                                     <span>{guestPostsCountParam}</span>
                                 </div>
                             )}
+                            {deliveryTimeParam && (
+                                <div className="flex justify-between text-sm">
+                                    <span className="text-muted-foreground">Delivery time</span>
+                                    <span>{deliveryTimeParam}</span>
+                                </div>
+                            )}
+                            
 
                             {guestPostContents.filter(item => item.contentType === 'copywriter').length > 0 && (
                                 <div className="flex justify-between text-sm">
                                     <span className="text-muted-foreground">Copywriting ({guestPostContents.filter(item => item.contentType === 'copywriter').length})</span>
-                                    <span className="font-medium">${(guestPostContents.filter(item => item.contentType === 'copywriter').length * 15).toFixed(2)}</span>
+                                    <span className="font-medium">€{(guestPostContents.filter(item => item.contentType === 'copywriter').length * 15).toFixed(2)}</span>
                                 </div>
                             )}
                             <Separator />
                             <div className="flex justify-between text-lg font-bold">
                                 <span>Total</span>
-                                <span>${(price + (guestPostContents.filter(item => item.contentType === 'copywriter').length * 15)).toFixed(2)}</span>
+                                <span>€{(price + (guestPostContents.filter(item => item.contentType === 'copywriter').length * 15)).toFixed(2)}</span>
                             </div>
 
                             <div className="bg-muted/50 p-4 rounded-lg space-y-2">
                                 <div className="flex justify-between text-sm">
                                     <span>Your Balance:</span>
                                     <span className={hasEnoughBalance ? "text-green-600 font-bold" : "text-red-600 font-bold"}>
-                                        ${balance.toFixed(2)}
+                                        €{balance.toFixed(2)}
                                     </span>
                                 </div>
                                 {!hasEnoughBalance && (
@@ -568,8 +577,8 @@ function CreateOrderForm({ initialProjects, planDetails }: CreateOrderClientProp
                         </CardContent>
                         <CardFooter className="flex-col gap-3">
                             {hasEnoughBalance ? (
-                                <Button className="w-full" size="lg" onClick={handleSubmit} disabled={isSubmitting}>
-                                    {isSubmitting ? "Processing..." : "Buy Post"}
+                                <Button className="w-full" size="lg" onClick={handleSubmit} disabled={isSubmitting || price <= 0}>
+                                    {isSubmitting ? "Processing..." : price <= 0 ? "Invalid Price" : "Buy Post"}
                                 </Button>
                             ) : (
                                 <Button className="w-full" size="lg" variant="destructive" asChild>

@@ -13,7 +13,15 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { ExternalLink, Loader2, CheckCircle, LucideWatch, LucideTimer, LucidePen, LucidePencil } from "lucide-react";
+import {
+  ExternalLink,
+  Loader2,
+  CheckCircle,
+  LucideWatch,
+  LucideTimer,
+  LucidePen,
+  LucidePencil,
+} from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { NicheSelector } from "./niche-selector";
 import {
@@ -101,9 +109,15 @@ export default function PublishersClient({
   const searchParams = useSearchParams();
   const [loading, setLoading] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
+  const [postType, setPostType] = useState("article-posting");
+  const [orderType, setOrderType] = useState("single");
+
   const [viewingPublisher, setViewingPublisher] = useState<Publisher | null>(
     null,
   );
+
+  console.log("websites==>",initialPublishers);
+
 
   // Local state for filters to avoid excessive URL updates
   const [filters, setFilters] = useState({
@@ -162,7 +176,7 @@ export default function PublishersClient({
       categories.find((c) => c.id.toString() === filters.niche)?.name ||
       "Various";
     return {
-      id: item.domain,
+      id: item.id || item.domain,
       name: item.domain,
       domain: item.domain,
       niche: categoryName,
@@ -540,12 +554,20 @@ export default function PublishersClient({
                                 View Packages
                               </Button>
                             ) : (
-                              <Button size="sm" asChild>
-                                <Link
-                                  href={`/client/orders/create?domain=${publisher.domain}&price=${publisher.pricePerLink}&type=article-posting`}
-                                >
-                                  Buy Post
-                                </Link>
+                              <Button
+                                size="sm"
+                                disabled={!publisher.post_price}
+                                asChild={!!publisher.post_price}
+                              >
+                                {publisher.post_price ? (
+                                  <Link
+                                    href={`/client/orders/create?website_id=${publisher.id}&domain=${publisher.domain}&type=article-posting`}
+                                  >
+                                    Buy Post
+                                  </Link>
+                                ) : (
+                                  <span>Buy Post</span>
+                                )}
                               </Button>
                             )}
                           </div>
@@ -686,19 +708,21 @@ export default function PublishersClient({
                                 `Package ${idx + 1}`}
                             </h4>
                             <div className="flex gap-5">
-                            <div className="flex items-center gap-1 font-normal text-md">
-                              <LucidePencil className="size-4"/> {`${pkg?.guest_posts} posts` || "N/A"}
-                            </div>
-                            <div className="flex items-center gap-1 font-normal text-md">
-                              <LucideTimer className="size-4"/> {pkg?.delivery_time || "N/A"}
-                            </div>
+                              <div className="flex items-center gap-1 font-normal text-md">
+                                <LucidePencil className="size-4" />{" "}
+                                {`${pkg?.guest_posts} posts` || "N/A"}
+                              </div>
+                              <div className="flex items-center gap-1 font-normal text-md">
+                                <LucideTimer className="size-4" />{" "}
+                                {pkg?.delivery_time || "N/A"}
+                              </div>
                             </div>
                           </div>
                           <div className="text-right">
                             <div className="font-bold text-xl">{pkg.price}</div>
                             <Button size="sm" className="mt-2" asChild>
                               <Link
-                                href={`/client/orders/create?domain=${viewingPublisher.domain}&price=${pkgPrice}&type=article-posting`}
+                                href={`/client/orders/create?website_id=${viewingPublisher.id}&domain=${viewingPublisher.domain}&package_name=${encodeURIComponent(pkg.tier_name || pkg.name || "")}&order_type=${orderType}&post_type=${postType}`}
                               >
                                 Select
                               </Link>

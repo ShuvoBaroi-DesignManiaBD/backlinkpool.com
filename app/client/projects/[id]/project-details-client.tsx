@@ -1131,6 +1131,22 @@ export default function ProjectDetailsClient({
           <CardContent className="p-4 flex flex-col justify-between h-full">
             <div>
               <div className="text-sm font-medium text-muted-foreground">
+                Monthly visitors 
+              </div>
+              <div className="text-2xl font-bold flex items-center">
+                <Globe2 className="h-5 w-5 text-muted-foreground mr-1" />
+                {project?.monthly_visitors || 0}
+              </div>
+              <div className="text-xs text-muted-foreground">
+                unique visitors
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="p-4 flex flex-col justify-between h-full">
+            <div>
+              <div className="text-sm font-medium text-muted-foreground">
                 Expense
               </div>
               <div className="text-2xl font-bold flex items-center">

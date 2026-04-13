@@ -27,6 +27,7 @@ export type OrderData = {
   aiPrompt?: string; // Keep for backward compatibility
   backlinksCount?: number;
   guestPostsCount?: number;
+  deliveryTime?: number;
   guestPostDetails?: GuestPostDetail[];
 };
 
