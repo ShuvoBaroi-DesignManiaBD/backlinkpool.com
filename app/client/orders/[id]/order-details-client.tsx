@@ -40,6 +40,7 @@ export default function OrderDetailsClient({
   const [aiPrompt, setAiPrompt] = useState("");
   const [isGenerating, setIsGenerating] = useState(false);
 
+  console.log("orderDetails==>", orderDetails);
   // Helper to format content type
   const formatContentType = (type: string) => {
     switch (type) {
@@ -228,7 +229,9 @@ export default function OrderDetailsClient({
                       Publisher
                     </dt>
                     <dd className="font-medium">
-                      {orderDetails.publisherName}
+                      {orderDetails.publisher?.seller_name ||
+                        orderDetails.publisherName ||
+                        "Unknown Publisher"}
                     </dd>
                   </div>
                   <div className="space-y-1">
@@ -265,9 +268,15 @@ export default function OrderDetailsClient({
                     </dt>
                     <dd
                       className="font-medium truncate max-w-[300px]"
-                      title={orderDetails.targetUrl}
+                      title={
+                        orderDetails.targetUrl ||
+                        orderDetails.website?.url ||
+                        "Unknown URL"
+                      }
                     >
-                      {orderDetails.targetUrl}
+                      {orderDetails.targetUrl ||
+                        orderDetails.website?.url ||
+                        "Unknown URL"}
                     </dd>
                   </div>
                   <div className="space-y-1">
@@ -276,19 +285,24 @@ export default function OrderDetailsClient({
                     </dt>
                     <dd className="font-medium">{orderDetails.anchorText}</dd>
                   </div>
-                  <div className="space-y-1">
-                    <dt className="text-muted-foreground font-medium">
-                      Writer Cost
-                    </dt>
-                    <dd className="font-medium">€{orderDetails.writerCost}</dd>
-                  </div>
+                  {orderDetails.writerCost > 0 && (
+                    <div className="space-y-1">
+                      <dt className="text-muted-foreground font-medium">
+                        Writer Cost
+                      </dt>
+                      <dd className="font-medium">
+                        €{orderDetails.writerCost}
+                      </dd>
+                    </div>
+                  )}
                 </dl>
               </CardContent>
             </Card>
           </TabsContent>
 
           <TabsContent value="content" className="space-y-6">
-            <Card>
+            {orderDetails?.posts_content.map((item) => (
+              <Card>
               <CardHeader className="flex flex-row items-start justify-between space-y-0 pb-2">
                 <div className="space-y-1">
                   <CardTitle>Article Content</CardTitle>
@@ -300,7 +314,7 @@ export default function OrderDetailsClient({
                   <div className="flex items-center gap-2">
                     <span className="text-sm text-muted-foreground">Type:</span>
                     <Badge variant="outline">
-                      {formatContentType(orderDetails.contentType)}
+                      {formatContentType(item.contentType)}
                     </Badge>
                   </div>
                   <div className="flex items-center gap-2">
@@ -370,7 +384,7 @@ export default function OrderDetailsClient({
                 <div className="rounded-lg border bg-card text-card-foreground shadow-sm overflow-hidden">
                   {isEditing ? (
                     <div className="p-4 space-y-6">
-                      {orderDetails.contentType !== 'copywriter' && (
+                      {item.contentType !== "copywriter" && (
                         <div className="flex items-end gap-2 border-b pb-4">
                           <div className="flex-1 space-y-2">
                             <Label htmlFor="ai-prompt">Generate with AI</Label>
@@ -401,7 +415,7 @@ export default function OrderDetailsClient({
                           </Button>
                         </div>
                       )}
-                      
+
                       <div className="space-y-4">
                         <div className="flex items-center justify-between">
                           <Label htmlFor="content-editor">
@@ -456,6 +470,9 @@ export default function OrderDetailsClient({
                       </div>
 
                       <div className="p-8 bg-white dark:bg-zinc-950 min-h-[300px]">
+                        <h2 className="text-2xl font-bold mb-4">
+                          {item.aiTitle}
+                        </h2>
                         {/* Content Rendering */}
                         <div
                           className="prose prose-stone dark:prose-invert max-w-none 
@@ -474,7 +491,7 @@ export default function OrderDetailsClient({
                           "
                           dangerouslySetInnerHTML={{
                             __html:
-                              orderDetails.content ||
+                              item.content ||
                               "<p class='text-muted-foreground italic'>No content available yet.</p>",
                           }}
                         />
@@ -539,6 +556,8 @@ export default function OrderDetailsClient({
                 )}
               </CardContent>
             </Card>
+            ))}
+            
           </TabsContent>
         </Tabs>
       </div>

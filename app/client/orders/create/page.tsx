@@ -110,20 +110,53 @@ export default async function CreateOrderPage(props: {
         const isUUID = websiteIdParam && typeof websiteIdParam === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(websiteIdParam);
         
         if (isUUID) {
-            const { data } = await supabase
+            const { data, error: websiteError } = await supabase
                 .from('websites')
                 .select('id, url, price_per_link, packages, owner_id')
                 .eq('id', websiteIdParam)
                 .single();
             websiteData = data;
+            if (websiteError) {
+                console.error("Error fetching website:", websiteError);
+                return null;
+            }
+
+            // pull website publisher data
+            if (websiteData.owner_id) {
+                const { data: pubData } = await supabase
+                    .from('publishers')
+                    .select('id')
+                    .eq('profile_id', websiteData.owner_id)
+                    .single();
+                if (pubData) {
+                    websiteData.publisher_id = pubData.id;
+                }
+            }
+            
         } else if (domainParam && typeof domainParam === 'string') {
-            const { data } = await supabase
+            const { data, error: websiteError } = await supabase
                 .from('websites')
                 .select('id, url, price_per_link, packages, owner_id')
                 .ilike('url', `%${domainParam}%`)
                 .limit(1)
                 .maybeSingle();
             websiteData = data;
+            if (websiteError) {
+                console.error("Error fetching website:", websiteError);
+                return null;
+            }
+
+            // pull website publisher data
+            if (websiteData.owner_id) {
+                const { data: pubData } = await supabase
+                    .from('publishers')
+                    .select('id')
+                    .eq('profile_id', websiteData.owner_id)
+                    .single();
+                if (pubData) {
+                    websiteData.publisher_id = pubData.id;
+                }
+            }
         }
 
         if (websiteData) {

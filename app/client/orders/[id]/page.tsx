@@ -24,17 +24,8 @@ export default async function ClientOrderDetailPage({
       .from('orders')
       .select(`
         *,
-        domains (
-          domain
-        ),
-        guest_posts (
-          prompt,
-          article_title,
-          keywords,
-          content,
-          ai_generated,
-          price
-        )
+        publisher: publisher_id(*),
+        website: website_id(*)
       `)
       .eq('id', orderId)
       .eq('client_id', user.id) // Ensure ownership
@@ -79,7 +70,8 @@ export default async function ClientOrderDetailPage({
       writerType: guestPost.ai_generated ? "ai" : "human",
       writerCost: guestPost.price || 0,
       content: guestPost.content || data.content || "",
-      publishedUrl: data.publisher_url
+      publishedUrl: data.publisher_url,
+      ...data
     };
 
     return (

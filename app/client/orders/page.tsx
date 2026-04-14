@@ -42,6 +42,8 @@ export default async function ClientOrdersPage() {
       price,
       content_status,
       target_url,
+      website: website_id(*),
+      publisher: publisher_id(*),
       domains (
         domain
       )
@@ -58,13 +60,13 @@ export default async function ClientOrdersPage() {
 
   const formattedOrders = (data || []).map((order: any) => ({
     id: order.id,
-    publisherName: order.domains?.domain || "Unknown Publisher",
+    publisherName: order.domains?.domain || order.publisher?.seller_name || "Unknown Publisher",
     status: order.status,
     date: format(new Date(order.created_at), "dd-MM-yyyy"),
     rawDate: new Date(order.created_at).getTime(),
     price: order.price,
     contentStatus: order.content_status || "Pending",
-    targetUrl: order.target_url
+    targetUrl: order.target_url || order.website?.url || "N/A",
   }));
 
   return <ClientOrdersList orders={formattedOrders} />;

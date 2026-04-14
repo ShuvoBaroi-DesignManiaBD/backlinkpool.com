@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 export type GuestPostDetail = {
+  id?: number;
   contentType: string;
   content: string;
   aiTitle?: string;
@@ -20,6 +21,7 @@ export type OrderData = {
   type: string;
   contentType: string; // Keep for backward compatibility or primary type
   content?: string; // Keep for backward compatibility
+  posts_content?: GuestPostDetail[]; // Keep for backward compatibility
   requirements?: string;
   domain?: string;
   aiTitle?: string; // Keep for backward compatibility
@@ -76,10 +78,12 @@ export async function createOrder(data: OrderData) {
   let domainId = null;
   if (domain) {
     const cleanDomain = domain.replace(/^(https?:\/\/)?(www\.)?/, '').split('/')[0].toLowerCase();
+    console.log("cleanDomain",cleanDomain);
+    
     const { data: domainData } = await supabase
-      .from('domains')
+      .from('websites')
       .select('id')
-      .eq('domain', cleanDomain)
+      .eq('url', cleanDomain)
       .maybeSingle();
     
     if (domainData) {
@@ -87,10 +91,12 @@ export async function createOrder(data: OrderData) {
     }
   }
 
+  console.log("client_id",user.id,"project_id",projectId, "domain_id", domainId);
+  
   // 2. Create Order
   const orderPayload = {
     client_id: user.id,
-    project_id: projectId,
+    project_id: projectId || null,
     price: price,
     target_url: targetUrl,
     anchor_text: anchorText,
@@ -98,8 +104,9 @@ export async function createOrder(data: OrderData) {
     type: type,
     content_type: contentType,
     content: contentType === 'ai-generated' ? `<h1>${aiTitle}</h1><p><strong>Keywords:</strong> ${aiKeywords}</p>${content}` : content,
+    posts_content: guestPostDetails || null,
     requirements: requirements,
-    domain_id: domainId,
+    website_id: domainId,
     keywords: aiKeywords || null,
     backlinks: backlinksCount || 0,
     guest_posts: guestPostsCount || 0
