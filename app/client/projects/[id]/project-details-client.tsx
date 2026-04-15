@@ -2322,13 +2322,14 @@ export default function ProjectDetailsClient({
                 )} */}
 
                 <div className="rounded-md border h-[300px] overflow-hidden flex flex-col mt-4">
-                  <div className="grid grid-cols-9 bg-muted p-2 text-xs font-medium border-b shrink-0">
-                    <div className="col-span-2">Domain</div>
-                    <div className="">Publisher</div>
+                  <div className="grid grid-cols-[40px_2fr_minmax(80px,1fr)_minmax(40px,1fr)_minmax(60px,1fr)_minmax(60px,1fr)_minmax(100px,2fr)] gap-2 bg-muted p-2 text-xs font-medium border-b shrink-0 items-center">
+                    <div className="flex items-center justify-center"></div>
+                    <div className="truncate">Domain</div>
+                    <div className="truncate">Publisher</div>
                     <div>DA</div>
                     <div>Spam</div>
                     <div className="text-right">Price</div>
-                    <div className="text-right col-span-3">Action</div>
+                    <div className="text-right">Action</div>
                   </div>
 
                   <div className="overflow-y-auto flex-1 p-0">
@@ -2352,19 +2353,91 @@ export default function ProjectDetailsClient({
                             : []
                           ).length > 0;
 
+                        const isOverBudget =
+                          !isSelected &&
+                          (Number(planBudget) || 0) -
+                            selectedCompanies.reduce((total, c) => {
+                              const pkg = selectedPackages[c.id];
+                              if (pkg && pkg.price) {
+                                const p =
+                                  typeof pkg.price === "string"
+                                    ? parseFloat(
+                                        pkg.price.replace(/[^0-9.]/g, ""),
+                                      )
+                                    : pkg.price;
+                                return total + (isNaN(p) ? 0 : p);
+                              }
+                              return (
+                                total + (c?.post_price || c.starting_price || 0)
+                              );
+                            }, 0) <
+                            pub?.post_price;
+
+                        const handleSelectToggle = () => {
+                          if (isSelected) {
+                            // Deselect
+                            const newPkgs = { ...selectedPackages };
+                            delete newPkgs[pub.id];
+                            setSelectedPackages(newPkgs);
+                            setSelectedCompanyIds((prev) =>
+                              prev.filter((id) => id !== pub.id),
+                            );
+                            setSelectedCompanies((prev) =>
+                              prev.filter((c) => c.id !== pub.id),
+                            );
+                          } else {
+                            // Select
+                            if (hasPackages) {
+                              setViewingFreelancer(pub);
+                            } else {
+                              if (
+                                pub?.post_price === null ||
+                                pub?.post_price === undefined
+                              ) {
+                                toast.error(
+                                  "Price not available for this domain.",
+                                );
+                                return;
+                              }
+                              if (isOverBudget) {
+                                toast.error(
+                                  "This domain exceeds your remaining budget.",
+                                );
+                                return;
+                              }
+                              setSelectedCompanyIds((prev) => [
+                                ...prev,
+                                pub.id,
+                              ]);
+                              setSelectedCompanies((prev) => [...prev, pub]);
+                            }
+                          }
+                        };
+
                         return (
                           <div
                             key={pub.domain}
-                            className={`grid grid-cols-9 p-2 text-sm border-b last:border-0 items-center transition-colors ${isSelected ? "bg-primary/10" : "hover:bg-muted/50"}`}
+                            className={`grid grid-cols-[40px_2fr_minmax(80px,1fr)_minmax(40px,1fr)_minmax(60px,1fr)_minmax(60px,1fr)_minmax(100px,2fr)] gap-2 p-2 text-sm border-b last:border-0 items-center transition-colors ${isSelected ? "bg-primary/10" : "hover:bg-muted/50"}`}
                           >
+                            <div className="flex items-center justify-center">
+                              <Checkbox
+                                checked={isSelected}
+                                onCheckedChange={handleSelectToggle}
+                                disabled={
+                                  !hasPackages &&
+                                  (!pub?.post_price ||
+                                    (isOverBudget && !isSelected))
+                                }
+                              />
+                            </div>
                             <div
-                              className="col-span-2 font-medium truncate pr-2"
+                              className="font-medium truncate pr-2"
                               title={pub.domain}
                             >
                               {pub.domain}
                             </div>
                             <div
-                              className="col-span-1 font-medium truncate pr-2"
+                              className="font-medium truncate pr-2"
                               title={pub.seller_name}
                             >
                               {pub.seller_name}
@@ -2391,146 +2464,18 @@ export default function ProjectDetailsClient({
                                   ? `${pub?.post_price} €`
                                   : "N/A"}
                             </div>
-                            <div className="col-span-3 text-right flex items-center justify-end gap-2">
+                            <div className="text-right flex items-center justify-end gap-2">
                               {hasPackages && (
                                 <Button
                                   size="sm"
-                                  variant={
-                                    isSelected && selectedPackages[pub.id]
-                                      ? "default"
-                                      : "outline"
-                                  }
+                                  variant="outline"
                                   className="h-7 text-xs"
                                   onClick={(e) => {
                                     e.stopPropagation();
                                     setViewingFreelancer(pub);
                                   }}
                                 >
-                                  {isSelected && selectedPackages[pub.id]
-                                    ? "Selected"
-                                    : "View packages"}
-                                </Button>
-                              )}
-
-                              {!hasPackages && (
-                                <Button
-                                  size="sm"
-                                  variant={isSelected ? "default" : "outline"}
-                                  className={
-                                    !isSelected &&
-                                    (Number(planBudget) || 0) -
-                                      selectedCompanies.reduce((total, c) => {
-                                        const pkg = selectedPackages[c.id];
-                                        if (pkg && pkg.price) {
-                                          const p =
-                                            typeof pkg.price === "string"
-                                              ? parseFloat(
-                                                  pkg.price.replace(
-                                                    /[^0-9.]/g,
-                                                    "",
-                                                  ),
-                                                )
-                                              : pkg.price;
-                                          return total + (isNaN(p) ? 0 : p);
-                                        }
-                                        return (
-                                          total +
-                                          (c?.post_price ||
-                                            c.starting_price ||
-                                            0)
-                                        );
-                                      }, 0) <
-                                      pub?.post_price
-                                      ? "h-7 text-xs opacity-50 cursor-not-allowed"
-                                      : "h-7 text-xs"
-                                  }
-                                  onClick={() => {
-                                    if (isSelected) {
-                                      // Deselect
-                                      const newPkgs = { ...selectedPackages };
-                                      delete newPkgs[pub.id];
-                                      setSelectedPackages(newPkgs);
-                                      setSelectedCompanyIds((prev) =>
-                                        prev.filter((id) => id !== pub.id),
-                                      );
-                                      setSelectedCompanies((prev) =>
-                                        prev.filter((c) => c.id !== pub.id),
-                                      );
-                                    } else {
-                                      // Select
-                                      setSelectedCompanyIds((prev) => [
-                                        ...prev,
-                                        pub.id,
-                                      ]);
-                                      setSelectedCompanies((prev) => [
-                                        ...prev,
-                                        pub,
-                                      ]);
-                                    }
-                                  }}
-                                  disabled={
-                                    pub?.post_price === null ||
-                                    pub?.post_price === undefined ||
-                                    (!isSelected &&
-                                      (Number(planBudget) || 0) -
-                                        selectedCompanies.reduce((total, c) => {
-                                          const pkg = selectedPackages[c.id];
-                                          if (pkg && pkg.price) {
-                                            const p =
-                                              typeof pkg.price === "string"
-                                                ? parseFloat(
-                                                    pkg.price.replace(
-                                                      /[^0-9.]/g,
-                                                      "",
-                                                    ),
-                                                  )
-                                                : pkg.price;
-                                            return total + (isNaN(p) ? 0 : p);
-                                          }
-                                          return (
-                                            total +
-                                            (c?.post_price ||
-                                              c.starting_price ||
-                                              0)
-                                          );
-                                        }, 0) <
-                                        pub?.post_price)
-                                  }
-                                >
-                                  {isSelected
-                                    ? "Selected"
-                                    : !isSelected &&
-                                        (Number(planBudget) || 0) -
-                                          selectedCompanies.reduce(
-                                            (total, c) => {
-                                              const pkg =
-                                                selectedPackages[c.id];
-                                              if (pkg && pkg.price) {
-                                                const p =
-                                                  typeof pkg.price === "string"
-                                                    ? parseFloat(
-                                                        pkg.price.replace(
-                                                          /[^0-9.]/g,
-                                                          "",
-                                                        ),
-                                                      )
-                                                    : pkg.price;
-                                                return (
-                                                  total + (isNaN(p) ? 0 : p)
-                                                );
-                                              }
-                                              return (
-                                                total +
-                                                (c?.post_price ||
-                                                  c.starting_price ||
-                                                  0)
-                                              );
-                                            },
-                                            0,
-                                          ) <
-                                          pub?.post_price
-                                      ? "Over Budget"
-                                      : "Select"}
+                                  View packages
                                 </Button>
                               )}
                             </div>
