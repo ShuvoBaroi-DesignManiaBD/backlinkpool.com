@@ -223,6 +223,47 @@ export async function reanalyzeWebsite(websiteId: string) {
   }
 }
 
+export async function deleteWebsite(websiteId: string) {
+  try {
+    const supabase = await createClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+
+    if (!user) {
+      return { error: "Unauthorized" };
+    }
+
+    // Verify ownership
+    const { data: website, error: verifyError } = await supabase
+      .from("websites")
+      .select("id")
+      .eq("id", websiteId)
+      .eq("owner_id", user.id)
+      .single();
+
+    if (verifyError || !website) {
+      return { error: "Website not found or unauthorized" };
+    }
+
+    const { error: deleteError } = await supabase
+      .from("websites")
+      .delete()
+      .eq("id", websiteId);
+
+    if (deleteError) {
+      console.error("Error deleting website:", deleteError);
+      return { error: "Failed to delete website" };
+    }
+
+    revalidatePath("/publisher/websites");
+    return { success: true };
+  } catch (error) {
+    console.error("Server action error:", error);
+    return { error: "Internal server error" };
+  }
+}
+
 export async function getPublisherWebsites() {
   try {
     const supabase = await createClient();

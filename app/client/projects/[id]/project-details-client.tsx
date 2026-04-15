@@ -718,7 +718,7 @@ export default function ProjectDetailsClient({
       formData.append("client_prompt", clientPrompt);
       console.log("selected companies==>", selectedCompanies);
       console.log("selected packages==>", selectedPackages);
-      
+
       if (selectedCompanies.length > 0) {
         const publishersData = selectedCompanies.map((c) => {
           const pkg = selectedPackages[c.id] || null;
@@ -1131,7 +1131,7 @@ export default function ProjectDetailsClient({
           <CardContent className="p-4 flex flex-col justify-between h-full">
             <div>
               <div className="text-sm font-medium text-muted-foreground">
-                Monthly visitors 
+                Monthly visitors
               </div>
               <div className="text-2xl font-bold flex items-center">
                 <Globe2 className="h-5 w-5 text-muted-foreground mr-1" />

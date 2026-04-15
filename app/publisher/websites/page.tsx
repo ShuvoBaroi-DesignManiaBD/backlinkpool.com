@@ -16,7 +16,18 @@ import { Website } from "@/lib/mock-data";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/components/auth-provider";
 import { Input } from "@/components/ui/input";
-import { getPublisherWebsites } from "@/app/actions/websites";
+import { getPublisherWebsites, deleteWebsite } from "@/app/actions/websites";
+import { useToast } from "@/components/ui/use-toast";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import {
   Select,
   SelectContent,
@@ -52,6 +63,10 @@ export default function PublisherWebsitesPage() {
 
   const [editingWebsite, setEditingWebsite] = useState<Website | null>(null);
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
+
+  const { toast } = useToast();
+  const [deletingWebsite, setDeletingWebsite] = useState<Website | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
 
   // Fetch real data
   useEffect(() => {
@@ -204,6 +219,37 @@ export default function PublisherWebsitesPage() {
   const handleEditClick = (website: Website) => {
     setEditingWebsite(website);
     setIsEditDialogOpen(true);
+  };
+
+  const handleDeleteClick = (website: Website) => {
+    setDeletingWebsite(website);
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!deletingWebsite) return;
+
+    setIsDeleting(true);
+    const { error } = await deleteWebsite(deletingWebsite.id);
+
+    if (error) {
+      toast({
+        title: "Error",
+        description: error,
+        variant: "destructive",
+      });
+    } else {
+      toast({
+        title: "Success",
+        description: "Website deleted successfully",
+      });
+      setAllWebsites((prev) => prev.filter((w) => w.id !== deletingWebsite.id));
+      setFilteredWebsites((prev) =>
+        prev.filter((w) => w.id !== deletingWebsite.id),
+      );
+    }
+
+    setIsDeleting(false);
+    setDeletingWebsite(null);
   };
 
   const handleWebsiteUpdated = (updatedWebsite: Website) => {
@@ -460,6 +506,12 @@ export default function PublisherWebsitesPage() {
                       >
                         View Stats
                       </button>
+                      <button
+                        onClick={() => handleDeleteClick(website)}
+                        className="text-sm font-medium text-red-600 hover:underline"
+                      >
+                        Delete
+                      </button>
                     </div>
                   </div>
                 ))}
@@ -524,6 +576,38 @@ export default function PublisherWebsitesPage() {
         onClose={() => setIsEditDialogOpen(false)}
         onUpdated={handleWebsiteUpdated}
       />
+
+      <AlertDialog
+        open={!!deletingWebsite}
+        onOpenChange={(open) => {
+          if (!open && !isDeleting) setDeletingWebsite(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              Are you sure you want to delete this website?
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              This action cannot be undone. This will permanently delete{" "}
+              <span className="font-medium text-foreground">
+                {deletingWebsite?.name}
+              </span>{" "}
+              and all of its associated data.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={isDeleting}>Cancel</AlertDialogCancel>
+            <Button
+              variant="destructive"
+              onClick={handleConfirmDelete}
+              disabled={isDeleting}
+            >
+              {isDeleting ? "Deleting..." : "Delete"}
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </PageLayout>
   );
 }

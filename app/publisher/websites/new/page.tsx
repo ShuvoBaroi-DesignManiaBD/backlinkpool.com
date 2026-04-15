@@ -38,6 +38,7 @@ import {
   StepperTitle,
 } from "@/components/ui/stepper";
 import { Progress } from "@/components/ui/progress";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { analyzeDomainDAandSpam } from "@/app/actions/analyze-domain";
 import { createWebsite } from "@/app/actions/websites";
 import { formatCompactNumber } from "@/lib/utils";
@@ -405,7 +406,7 @@ export default function AddWebsitePage() {
   const router = useRouter();
   const { toast } = useToast();
   const [isLoading, setIsLoading] = useState(false);
-  const [currentStep, setCurrentStep] = useState(1);
+  const [currentStep, setCurrentStep] = useState(4);
   const [websiteData, setWebsiteData] = useState<any>(null);
   const [formData, setFormData] = useState({
     url: "",
@@ -417,6 +418,9 @@ export default function AddWebsitePage() {
     description: "",
   });
   const [packages, setPackages] = useState(DEFAULT_PACKAGES);
+  const [pricingModel, setPricingModel] = useState<"packages" | "single">(
+    "single",
+  );
 
   console.log("website==>", websiteData);
 
@@ -521,72 +525,87 @@ export default function AddWebsitePage() {
   const handlePackagesSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    // Validate packages fields are filled
-    const isFilled = Object.entries(packages).every(([tier, pkg]) => {
-      return (
-        pkg.price.trim() !== "" &&
-        pkg.guestPosts.trim() !== "" &&
-        pkg.deliveryTime.trim() !== "" &&
-        pkg.feature.trim() !== ""
-      );
-    });
+    let pricingTiers: any[] = [];
 
-    if (!isFilled) {
-      toast({
-        title: "Validation Error",
-        description:
-          "Please fill in all fields (Price, Guest Posts, Delivery Time, and Features) for all packages.",
-        variant: "destructive",
+    if (pricingModel === "packages") {
+      // Validate packages fields are filled
+      const isFilled = Object.entries(packages).every(([tier, pkg]) => {
+        return (
+          pkg.price.trim() !== "" &&
+          pkg.guestPosts.trim() !== "" &&
+          pkg.deliveryTime.trim() !== "" &&
+          pkg.feature.trim() !== ""
+        );
       });
-      return;
-    }
 
-    // Validate packages numbers are greater than 0
-    const isValidNumbers = Object.entries(packages).every(([tier, pkg]) => {
-      const price = Number(pkg.price);
-      const guestPosts = Number(pkg.guestPosts);
-      const deliveryTime = Number(pkg.deliveryTime);
-      return price > 0 && guestPosts > 0 && deliveryTime > 0;
-    });
+      if (!isFilled) {
+        toast({
+          title: "Validation Error",
+          description:
+            "Please fill in all fields (Price, Guest Posts, Delivery Time, and Features) for all packages.",
+          variant: "destructive",
+        });
+        return;
+      }
 
-    if (!isValidNumbers) {
-      toast({
-        title: "Validation Error",
-        description:
-          "Price, Guest Posts, and Delivery Days must be greater than 0.",
-        variant: "destructive",
+      // Validate packages numbers are greater than 0
+      const isValidNumbers = Object.entries(packages).every(([tier, pkg]) => {
+        const price = Number(pkg.price);
+        const guestPosts = Number(pkg.guestPosts);
+        const deliveryTime = Number(pkg.deliveryTime);
+        return price > 0 && guestPosts > 0 && deliveryTime > 0;
       });
-      return;
+
+      if (!isValidNumbers) {
+        toast({
+          title: "Validation Error",
+          description:
+            "Price, Guest Posts, and Delivery Days must be greater than 0.",
+          variant: "destructive",
+        });
+        return;
+      }
+
+      pricingTiers = [
+        {
+          price: Number(packages.basic.price) || 0,
+          currency: "EUR",
+          guest_posts: Number(packages.basic.guestPosts) || 0,
+          features: [{ value: packages.basic.feature }],
+          tier_name: "Basic",
+          delivery_time: `${packages.basic.deliveryTime || 0} days`,
+        },
+        {
+          price: Number(packages.standard.price) || 0,
+          currency: "EUR",
+          guest_posts: Number(packages.standard.guestPosts) || 0,
+          features: [{ value: packages.standard.feature }],
+          tier_name: "Standard",
+          delivery_time: `${packages.standard.deliveryTime || 0} days`,
+        },
+        {
+          price: Number(packages.premium.price) || 0,
+          currency: "EUR",
+          guest_posts: Number(packages.premium.guestPosts) || 0,
+          features: [{ value: packages.premium.feature }],
+          tier_name: "Premium",
+          delivery_time: `${packages.premium.deliveryTime || 0} days`,
+        },
+      ];
+    } else {
+      // Validate single price
+      const price = Number(formData.pricePerLink);
+      if (!formData.pricePerLink || isNaN(price) || price <= 0) {
+        toast({
+          title: "Validation Error",
+          description: "Please enter a valid price greater than 0.",
+          variant: "destructive",
+        });
+        return;
+      }
     }
 
     setIsLoading(true);
-
-    const pricingTiers = [
-      {
-        price: Number(packages.basic.price) || 0,
-        currency: "EUR",
-        guest_posts: Number(packages.basic.guestPosts) || 0,
-        features: [{ value: packages.basic.feature }],
-        tier_name: "Basic",
-        delivery_time: `${packages.basic.deliveryTime || 0} days`,
-      },
-      {
-        price: Number(packages.standard.price) || 0,
-        currency: "EUR",
-        guest_posts: Number(packages.standard.guestPosts) || 0,
-        features: [{ value: packages.standard.feature }],
-        tier_name: "Standard",
-        delivery_time: `${packages.standard.deliveryTime || 0} days`,
-      },
-      {
-        price: Number(packages.premium.price) || 0,
-        currency: "EUR",
-        guest_posts: Number(packages.premium.guestPosts) || 0,
-        features: [{ value: packages.premium.feature }],
-        tier_name: "Premium",
-        delivery_time: `${packages.premium.deliveryTime || 0} days`,
-      },
-    ];
 
     const result = await createWebsite({
       url: websiteData?.url || formData.url,
@@ -594,7 +613,8 @@ export default function AddWebsitePage() {
       niche: formData.niche,
       country: formData.country,
       language: formData.language,
-      pricePerLink: parseFloat(formData.pricePerLink),
+      pricePerLink:
+        pricingModel === "single" ? parseFloat(formData.pricePerLink) : 0,
       description: formData.description,
       domainAuthority: websiteData?.domainAuthority || 0,
       monthlyVisitors: websiteData?.monthlyVisitors || 0,
@@ -917,13 +937,14 @@ export default function AddWebsitePage() {
                     </div>
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="language">Language (Optional)</Label>
+                    <Label htmlFor="language">Language</Label>
                     <div className="relative">
                       <div className="flex items-center">
                         <Search className="absolute left-2 h-4 w-4 shrink-0 opacity-50" />
                         <Input
                           id="language"
                           name="language"
+                          required
                           className="pl-8"
                           placeholder="Search languages..."
                           value={formData.language}
@@ -970,93 +991,153 @@ export default function AddWebsitePage() {
         {currentStep === 4 && (
           <Card>
             <CardHeader>
-              <CardTitle>Pricing Packages</CardTitle>
+              <CardTitle>Pricing Model</CardTitle>
               <CardDescription>
-                Configure the Basic, Standard, and Premium tiers.
+                Choose how you want to price your services.
               </CardDescription>
             </CardHeader>
-            <CardContent>
-              <div className="overflow-x-auto border rounded-lg">
-                <table className="w-full text-sm text-left">
-                  <thead className="text-xs text-muted-foreground uppercase bg-muted/50 border-b">
-                    <tr>
-                      <th className="px-4 py-3 font-medium">Tier Name</th>
-                      <th className="px-4 py-3 font-medium">Guest Posts</th>
-                      <th className="px-4 py-3 font-medium">Price (EUR)</th>
-                      <th className="px-4 py-3 font-medium">Delivery (Days)</th>
-                      <th className="px-4 py-3 font-medium">Features</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y">
-                    {(["basic", "standard", "premium"] as const).map((tier) => (
-                      <tr key={tier} className="bg-white dark:bg-zinc-950">
-                        <td className="px-4 py-3 font-medium capitalize whitespace-nowrap">
-                          {tier}
-                        </td>
-                        <td className="px-4 py-3">
-                          <Input
-                            type="number"
-                            placeholder="Posts"
-                            className="w-24"
-                            min="1"
-                            value={packages[tier].guestPosts}
-                            onChange={(e) =>
-                              handlePackageChange(
-                                tier,
-                                "guestPosts",
-                                e.target.value,
-                              )
-                            }
-                          />
-                        </td>
-                        <td className="px-4 py-3">
-                          <Input
-                            type="number"
-                            placeholder="Price"
-                            className="w-24"
-                            min="1"
-                            value={packages[tier].price}
-                            onChange={(e) =>
-                              handlePackageChange(tier, "price", e.target.value)
-                            }
-                          />
-                        </td>
+            <CardContent className="space-y-6">
+              <RadioGroup
+                value={pricingModel}
+                onValueChange={(value) =>
+                  setPricingModel(value as "packages" | "single")
+                }
+                className="flex flex-col space-y-3"
+              >
+                <div className="flex items-center space-x-2">
+                  <RadioGroupItem value="single" id="single" />
+                  <Label
+                    htmlFor="single"
+                    className="font-normal cursor-pointer"
+                  >
+                    Offer a single price per link
+                  </Label>
+                </div>
+                <div className="flex items-center space-x-2">
+                  <RadioGroupItem value="packages" id="packages" />
+                  <Label
+                    htmlFor="packages"
+                    className="font-normal cursor-pointer"
+                  >
+                    Offer multiple packages (Basic, Standard, Premium)
+                  </Label>
+                </div>                
+              </RadioGroup>
 
-                        <td className="px-4 py-3">
-                          <Input
-                            type="number"
-                            placeholder="Days"
-                            className="w-24"
-                            min="1"
-                            value={packages[tier].deliveryTime}
-                            onChange={(e) =>
-                              handlePackageChange(
-                                tier,
-                                "deliveryTime",
-                                e.target.value,
-                              )
-                            }
-                          />
-                        </td>
-                        <td className="px-4 py-3">
-                          <Textarea
-                            placeholder="Features description"
-                            className="min-h-[60px] text-sm resize-none min-w-[200px]"
-                            value={packages[tier].feature}
-                            onChange={(e) =>
-                              handlePackageChange(
-                                tier,
-                                "feature",
-                                e.target.value,
-                              )
-                            }
-                          />
-                        </td>
+              {pricingModel === "packages" ? (
+                <div className="overflow-x-auto border rounded-lg">
+                  <table className="w-full text-sm text-left">
+                    <thead className="text-xs text-muted-foreground uppercase bg-muted/50 border-b">
+                      <tr>
+                        <th className="px-4 py-3 font-medium">Tier Name</th>
+                        <th className="px-4 py-3 font-medium">Guest Posts</th>
+                        <th className="px-4 py-3 font-medium">Price (EUR)</th>
+                        <th className="px-4 py-3 font-medium">
+                          Delivery (Days)
+                        </th>
+                        <th className="px-4 py-3 font-medium">Features</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                    </thead>
+                    <tbody className="divide-y">
+                      {(["basic", "standard", "premium"] as const).map(
+                        (tier) => (
+                          <tr key={tier} className="bg-white dark:bg-zinc-950">
+                            <td className="px-4 py-3 font-medium capitalize whitespace-nowrap">
+                              {tier}
+                            </td>
+                            <td className="px-4 py-3">
+                              <Input
+                                type="number"
+                                placeholder="Posts"
+                                className="w-24"
+                                min="1"
+                                value={packages[tier].guestPosts}
+                                onChange={(e) =>
+                                  handlePackageChange(
+                                    tier,
+                                    "guestPosts",
+                                    e.target.value,
+                                  )
+                                }
+                              />
+                            </td>
+                            <td className="px-4 py-3">
+                              <Input
+                                type="number"
+                                placeholder="Price"
+                                className="w-24"
+                                min="1"
+                                value={packages[tier].price}
+                                onChange={(e) =>
+                                  handlePackageChange(
+                                    tier,
+                                    "price",
+                                    e.target.value,
+                                  )
+                                }
+                              />
+                            </td>
+
+                            <td className="px-4 py-3">
+                              <Input
+                                type="number"
+                                placeholder="Days"
+                                className="w-24"
+                                min="1"
+                                value={packages[tier].deliveryTime}
+                                onChange={(e) =>
+                                  handlePackageChange(
+                                    tier,
+                                    "deliveryTime",
+                                    e.target.value,
+                                  )
+                                }
+                              />
+                            </td>
+                            <td className="px-4 py-3">
+                              <Textarea
+                                placeholder="Features description"
+                                className="min-h-[60px] text-sm resize-none min-w-[200px]"
+                                value={packages[tier].feature}
+                                onChange={(e) =>
+                                  handlePackageChange(
+                                    tier,
+                                    "feature",
+                                    e.target.value,
+                                  )
+                                }
+                              />
+                            </td>
+                          </tr>
+                        ),
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  <Label htmlFor="pricePerLink">Price per Link (€)</Label>
+                  <Input
+                    id="pricePerLink"
+                    name="pricePerLink"
+                    type="number"
+                    min="1"
+                    placeholder="e.g. 50"
+                    value={formData.pricePerLink}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      // Only allow numbers
+                      if (val === "" || /^\d+$/.test(val)) {
+                        setFormData((prev) => ({ ...prev, pricePerLink: val }));
+                      }
+                    }}
+                    required
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    Enter the fixed price in EUR for a single guest post link.
+                  </p>
+                </div>
+              )}
             </CardContent>
             <CardFooter className="flex justify-between">
               <Button
