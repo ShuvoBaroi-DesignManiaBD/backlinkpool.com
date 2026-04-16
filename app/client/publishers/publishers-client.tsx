@@ -170,16 +170,22 @@ export default function PublishersClient({
     setLoading(false);
   }, [initialPublishers]);
 
+  console.log();
+  
   // Map initialPublishers to Publisher type (adding missing fields)
   const publishers: Publisher[] = initialPublishers.map((item: any) => {
+    
     const categoryName =
-      categories.find((c) => c.id.toString() === filters.niche)?.name ||
-      "Various";
+    categories.find((c) => c.id.toString() === filters.niche)?.name ||
+    "Various";
+    console.log("categories==>", categories,item,filters,categoryName);
+
+    
     return {
       id: item.id || item.domain,
       name: item.domain,
       domain: item.domain,
-      niche: categoryName,
+      niche: item.niche || "Various",
       country: filters.country || "USA",
       language: filters.language || "English",
       domainAuthority: item.rank
@@ -479,12 +485,13 @@ export default function PublishersClient({
 
             <div className="mt-6">
               <div className="rounded-md border">
-                <div className="grid grid-cols-6 bg-muted p-4 font-medium">
+                <div className="grid grid-cols-7 bg-muted p-4 font-medium">
                   <div className="col-span-1">Domain</div>
+                  <div className="col-span-1">Niche</div>
                   <div>Organic ETV</div>
                   <div>Spam Score</div>
                   <div>Rank</div>
-                  <div>Guest post price</div>
+                  <div>Guest post price(€)</div>
                   <div className="text-right">Actions</div>
                 </div>
                 <div className="divide-y">
@@ -508,7 +515,7 @@ export default function PublishersClient({
                       return (
                         <div
                           key={publisher.id}
-                          className="grid grid-cols-6 p-4 items-center"
+                          className="grid grid-cols-7 p-4 items-center"
                         >
                           <div className="col-span-1 font-medium">
                             <a
@@ -520,6 +527,9 @@ export default function PublishersClient({
                               {publisher.domain}{" "}
                               <ExternalLink className="h-3 w-3 ml-1" />
                             </a>
+                          </div>
+                          <div className="col-span-1">
+                            {publisher.niche || "N/A"}
                           </div>
                           <div>{formatEtv(publisher.organicEtv)}</div>
                           <div>

@@ -78,7 +78,7 @@ export async function getPublishers(filters: PublisherFilter) {
         const { data: websitesData, error: websitesError } = await supabase
           .from("websites")
           .select(
-            "id, url, owner_id, monthly_visitors, spam_score, domain_authority, price_per_link,packages",
+            "*",
           );
 
         if (!websitesError && websitesData && websitesData.length > 0) {
@@ -101,7 +101,7 @@ export async function getPublishers(filters: PublisherFilter) {
             }
           }
 
-          console.log(websitesData);
+          console.log("websitesData==>",websitesData);
 
           const mappedWebsites = websitesData?.map((w: any) => {
             const pub = w.owner_id ? publishersMap[w.owner_id] : null;
@@ -126,6 +126,7 @@ export async function getPublishers(filters: PublisherFilter) {
               domain: w.url
                 ? w.url.replace(/^https?:\/\//, "").replace(/\/$/, "")
                 : "Unknown",
+              niche: w.niche || "Various",
               organic_etv: w.monthly_visitors || 0,
               spam_score: w.spam_score || 0,
               rank: w.domain_authority || 0,

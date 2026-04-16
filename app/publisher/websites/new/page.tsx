@@ -406,7 +406,7 @@ export default function AddWebsitePage() {
   const router = useRouter();
   const { toast } = useToast();
   const [isLoading, setIsLoading] = useState(false);
-  const [currentStep, setCurrentStep] = useState(4);
+  const [currentStep, setCurrentStep] = useState(1);
   const [websiteData, setWebsiteData] = useState<any>(null);
   const [formData, setFormData] = useState({
     url: "",
