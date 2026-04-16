@@ -102,11 +102,11 @@ export async function getPublishers(filters: PublisherFilter) {
           }
 
           console.log(websitesData);
-          
+
           const mappedWebsites = websitesData?.map((w: any) => {
             const pub = w.owner_id ? publishersMap[w.owner_id] : null;
             let pricingTiers = null;
-            console.log("packages",pub.packages, pub);
+            console.log("packages", pub.packages, pub);
             if (pub && w.packages) {
               let parsedTiers = w.packages;
               if (typeof parsedTiers === "string") {
@@ -136,7 +136,7 @@ export async function getPublishers(filters: PublisherFilter) {
           });
 
           console.log(mappedWebsites?.pricing_tiers);
-          
+
           return mappedWebsites;
         } else {
           console.log(
@@ -155,6 +155,7 @@ export async function getPublishers(filters: PublisherFilter) {
     }
 
     // Call internal API for data fetching (which handles cache and DataForSEO)
+    /*
     try {
       const headerList = await headers();
       const host = headerList.get("host") || "localhost:3000";
@@ -198,6 +199,9 @@ export async function getPublishers(filters: PublisherFilter) {
       console.error("Failed to call internal API:", apiErr);
       return [];
     }
+    */
+
+    return [];
   } catch (err: any) {
     console.error("getPublishers error:", err);
     return [];

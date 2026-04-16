@@ -561,7 +561,7 @@ export default function PublishersClient({
                               >
                                 {publisher.post_price ? (
                                   <Link
-                                    href={`/client/orders/create?website_id=${publisher.id}&domain=${publisher.domain}&type=article-posting`}
+                                    href={`/client/orders/create?website_id=${publisher.id}&domain=${publisher.domain}&order_type=single&post_type=article-posting`}
                                   >
                                     Buy Post
                                   </Link>

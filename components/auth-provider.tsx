@@ -235,13 +235,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const login = async (email: string, password: string) => {
     setIsLoading(true);
     try {
-      const result = await loginAction(email, password);
+      // Race login against a 10s timeout to prevent eternal loading
+      const result = await Promise.race([
+        loginAction(email, password),
+        new Promise<any>((_, reject) =>
+          setTimeout(() => reject(new Error("Login request timed out")), 10000)
+        ),
+      ]);
 
       if (!result.success) throw new Error(result.error);
 
-      // fetchUserProfile will be triggered by onAuthStateChange after client syncs cookies
-      // We can also trigger a refresh explicitly
-      await refreshUser();
+      // Wrap refreshUser in a timeout to prevent it from hanging the process
+      await Promise.race([
+        refreshUser(),
+        new Promise((resolve) => setTimeout(resolve, 3000)),
+      ]);
 
       const role = result.role || "client";
 
@@ -280,7 +288,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     try {
       console.log("Registering user via server action:", email);
-      const result = await registerAction(data);
+      
+      // Race register against a 10s timeout to prevent eternal loading
+      const result = await Promise.race([
+        registerAction(data),
+        new Promise<any>((_, reject) =>
+          setTimeout(() => reject(new Error("Registration request timed out")), 10000)
+        ),
+      ]);
 
       if (!result.success) {
         throw new Error(result.error);
@@ -288,7 +303,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
       if (!result.requireVerification) {
         console.log("Session exists, auto-logging in");
-        await refreshUser();
+        // Wrap refreshUser in a timeout to prevent it from hanging the process
+        await Promise.race([
+          refreshUser(),
+          new Promise((resolve) => setTimeout(resolve, 3000)),
+        ]);
 
         const role = result.role || "client";
         switch (role) {
@@ -329,7 +348,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
       // Wrap sign out in a timeout to prevent it from hanging forever
       await Promise.race([
-        logoutAction(),
+        Promise.all([
+          logoutAction(),
+          supabase.auth.signOut()
+        ]),
         new Promise((resolve) => setTimeout(resolve, 2000)),
       ]);
 

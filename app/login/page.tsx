@@ -59,6 +59,7 @@ function LoginContent() {
   const { login } = useAuth();
   const searchParams = useSearchParams();
   const [isLoading, setIsLoading] = useState(false);
+  const [isSuccess, setIsSuccess] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [formData, setFormData] = useState({
     email: "",
@@ -103,6 +104,7 @@ function LoginContent() {
     try {
       await login(formData.email, formData.password);
 
+      setIsSuccess(true);
       toast({
         title: "Login successful",
         description: "You have been logged in successfully.",
@@ -118,6 +120,8 @@ function LoginContent() {
           "Email not confirmed. Please check your inbox and verify your email address.";
       } else if (error?.message?.includes("Invalid login credentials")) {
         errorMessage = "Invalid email or password. Please try again.";
+      } else if (error?.message) {
+        errorMessage = error.message;
       }
 
       toast({
@@ -125,7 +129,6 @@ function LoginContent() {
         description: errorMessage,
         variant: "destructive",
       });
-    } finally {
       setIsLoading(false);
     }
   };
@@ -189,14 +192,20 @@ function LoginContent() {
               </motion.div> */}
 
               {/* Login Form */}
-              <motion.form
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.5, delay: 0.4 }}
-                onSubmit={handleSubmit}
-                className="space-y-4"
-              >
-                {/* Email Input */}
+              {isSuccess ? (
+                <div className="flex flex-col items-center justify-center py-8 space-y-4">
+                  <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                  <p className="text-muted-foreground">Redirecting to your dashboard...</p>
+                </div>
+              ) : (
+                <motion.form
+                  initial={{ opacity: 0, y: 20 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.5, delay: 0.4 }}
+                  onSubmit={handleSubmit}
+                  className="space-y-4"
+                >
+                  {/* Email Input */}
                 <div className="space-y-2">
                   <Label htmlFor="email">Email</Label>
                   <Input
@@ -258,6 +267,7 @@ function LoginContent() {
                   {isLoading ? "Logging in..." : "Login"}
                 </Button>
               </motion.form>
+              )}
 
               {/* Registration Link */}
               <motion.div

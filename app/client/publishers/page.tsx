@@ -36,7 +36,9 @@ export default async function PublishersPage({
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 }) {
   const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
 
   if (!user) {
     redirect("/auth/login");
@@ -50,10 +52,15 @@ export default async function PublishersPage({
   const now = new Date();
   const oneMonthAgo = new Date();
   oneMonthAgo.setMonth(now.getMonth() - 1);
-  const formatDate = (date: Date) => date.toISOString().split('T')[0];
+  const formatDate = (date: Date) => date.toISOString().split("T")[0];
 
   // Load Categories from CSV
-  const csvPath = path.join(process.cwd(), "public", "data", "domain_categories.csv");
+  const csvPath = path.join(
+    process.cwd(),
+    "public",
+    "data",
+    "domain_categories.csv",
+  );
   const csvContent = fs.readFileSync(csvPath, "utf-8");
   const categories = csvContent
     .split("\n")
@@ -75,13 +82,15 @@ export default async function PublishersPage({
     if (!isNaN(Number(niche))) {
       categoryCode = Number(niche);
     } else {
-       // Try to match by name for backward compatibility
-       const found = categories.find(c => c.name === niche || c.name.endsWith("/" + niche));
-       if (found) {
-         categoryCode = found.id;
-       } else {
-         fetchAllFromDB = true;
-       }
+      // Try to match by name for backward compatibility
+      const found = categories.find(
+        (c) => c.name === niche || c.name.endsWith("/" + niche),
+      );
+      if (found) {
+        categoryCode = found.id;
+      } else {
+        fetchAllFromDB = true;
+      }
     }
   } else {
     fetchAllFromDB = true;
@@ -97,8 +106,8 @@ export default async function PublishersPage({
     languageCode = LANGUAGE_MAPPING[language];
   }
 
-  console.log(categoryCode,languageCode,locationCode);
-  
+  console.log(categoryCode, languageCode, locationCode);
+
   const publishers = await getPublishers({
     category_code: categoryCode,
     location_code: locationCode,
@@ -107,11 +116,12 @@ export default async function PublishersPage({
     // first_date: formatDate(oneMonthAgo),
     // second_date: formatDate(now),
     topN: 100,
-    fetchAllFromDB
+    fetchAllFromDB,
   });
 
   console.log(publishers);
-  
 
-  return <PublishersClient initialPublishers={publishers} categories={categories} />;
+  return (
+    <PublishersClient initialPublishers={publishers} categories={categories} />
+  );
 }

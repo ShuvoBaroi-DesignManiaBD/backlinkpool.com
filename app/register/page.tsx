@@ -77,6 +77,7 @@ export default function RegisterPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [countryOpen, setCountryOpen] = useState(false);
   const [step, setStep] = useState(1);
+  const [isSuccess, setIsSuccess] = useState(false);
   const [formData, setFormData] = useState({
     name: "",
     email: "",
@@ -171,6 +172,7 @@ export default function RegisterPage() {
       // Process registration
       await register(formData);
 
+      setIsSuccess(true);
       toast({
         title: "Registration successful",
         description:
@@ -196,7 +198,6 @@ export default function RegisterPage() {
         description: errorMessage,
         variant: "destructive",
       });
-    } finally {
       setIsLoading(false);
     }
   };
@@ -231,6 +232,12 @@ export default function RegisterPage() {
               </motion.div>
             </CardHeader>
             <CardContent>
+              {isSuccess ? (
+                <div className="flex flex-col items-center justify-center py-8 space-y-4">
+                  <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                  <p className="text-muted-foreground text-center">Registration successful. Please wait...</p>
+                </div>
+              ) : (
               <form onSubmit={handleSubmit} className="space-y-4">
                 <AnimatePresence mode="wait">
                   {step === 1 ? (
@@ -645,6 +652,7 @@ export default function RegisterPage() {
                   )}
                 </div>
               </form>
+              )}
 
               {/* Login Link */}
               <div className="mt-4 text-center text-sm">
