@@ -84,6 +84,7 @@ export async function updateOrderPublisherStatus(
   orderId: string,
   status: string,
   publishUrl?: string,
+  postsContent?: any[]
 ) {
   const supabase = await createClient();
   const {
@@ -97,6 +98,9 @@ export async function updateOrderPublisherStatus(
   const updateData: any = { status };
   if (publishUrl) {
     updateData.publisher_url = publishUrl;
+  }
+  if (postsContent) {
+    updateData.posts_content = postsContent;
   }
   if (status === "Rejected") {
     updateData.content_status = "Rejected by publisher";

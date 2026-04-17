@@ -22,6 +22,8 @@ export default async function CreateOrderPage(props: {
   const packageNameParam = searchParams['package_name'];
   const postType = searchParams['post_type'];
   const orderType = searchParams['order_type'];
+  const postsParam = searchParams['posts'];
+  const deliveryTimeParam = searchParams['delivery_time'];
   // Fetch projects server-side
   let projects: any[] = [];
   // let backlink_plan: any = null;
@@ -86,9 +88,10 @@ export default async function CreateOrderPage(props: {
                           plan_data:{
                             price: monthlyPlan.cost,
                             backlinksCount: monthlyPlan.links_count,
-                            guestPostsCount: monthlyPlan.guest_posts_count,
+                            guestPostsCount: postsParam ? parseInt(postsParam as string) : monthlyPlan.guest_posts_count,
                             strategy: monthlyPlan.focus_strategy,
-                            expected_outcome: monthlyPlan.expected_outcome
+                            expected_outcome: monthlyPlan.expected_outcome,
+                            deliveryTime: deliveryTimeParam ? parseInt(deliveryTimeParam as string) : 30
                           }
         
                       };
@@ -200,7 +203,12 @@ export default async function CreateOrderPage(props: {
                     }
                     websitePrice = pPrice;
                     guestPostsCount = selectedPackage.guest_posts || 1;
-                    deliveryTime = selectedPackage.delivery_time || 1;
+                    
+                    let pDeliveryTime = selectedPackage.delivery_time || 1;
+                    if (typeof pDeliveryTime === 'string') {
+                        pDeliveryTime = parseInt(pDeliveryTime.replace(/[^0-9]/g, "")) || 1;
+                    }
+                    deliveryTime = pDeliveryTime;
                 }
             }
 

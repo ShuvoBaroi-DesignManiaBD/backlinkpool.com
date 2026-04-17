@@ -431,15 +431,35 @@ export default function BacklinkPlanTab({
   const handleConfirmOrder = async (monthData: any, index: number) => {
     setAddingToCart(index);
     try {
+      let totalPostsCount = 0;
+      if (gapPlan?.publishers) {
+        const pubs = Array.isArray(gapPlan.publishers)
+          ? gapPlan.publishers
+          : [gapPlan.publishers];
+        pubs.forEach((pub: any) => {
+          const posts = pub.selected_package?.guest_posts
+            ? parseInt(pub.selected_package.guest_posts)
+            : 1;
+          totalPostsCount += posts;
+        });
+      }
+
+      if (totalPostsCount === 0) {
+        totalPostsCount = monthData.guest_posts_count || 1;
+      }
+
       const params = new URLSearchParams();
       params.set("domain", `${project.domain} - Month ${monthData.month}`);
       if (gapPlan?.id) {
         params.set("plan", gapPlan.id);
       }
-      // params.set("price", monthData.cost.toString());
       if (monthData.month) params.set("month", monthData.month.toString());
       params.set("type", "article-posting");
       params.set("projectId", project.id);
+      params.set("posts", totalPostsCount.toString());
+      params.set("delivery_time", "30days");
+      params.set("order_type", "plan");
+      params.set("post_type", "article-posting");
 
       router.push(`/client/orders/create?${params.toString()}`);
     } catch (error) {

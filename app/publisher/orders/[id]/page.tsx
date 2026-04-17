@@ -59,6 +59,7 @@ export default async function PublisherOrderDetailPage(props: {
       orderData?.keywords || orderData?.anchor_text || "Not specified",
     contentReview: false, // Could be derived from order settings
     content,
+    posts_content: orderData?.posts_content || [],
     publishedUrl: orderData?.publisher_url || "",
   };
 

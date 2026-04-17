@@ -334,7 +334,7 @@ function CreateOrderForm({
     }
   };
 
-  if (!domain || !typeParam || !postType) {
+  if (!domain || !typeParam) {
     return (
       <div className="container max-w-4xl py-10">
         <Alert variant="destructive">
@@ -843,12 +843,12 @@ function CreateOrderForm({
                   <span>{guestPostsCountParam}</span>
                 </div>
               )}
-              {deliveryTimeParam && (
+              {deliveryTimeParam ? (
                 <div className="flex justify-between text-sm">
                   <span className="text-muted-foreground">Delivery time</span>
-                  <span>{deliveryTimeParam}</span>
+                  <span>{deliveryTimeParam} days</span>
                 </div>
-              )}
+              ) : null}
 
               {guestPostContents.filter(
                 (item) => item.contentType === "copywriter",
