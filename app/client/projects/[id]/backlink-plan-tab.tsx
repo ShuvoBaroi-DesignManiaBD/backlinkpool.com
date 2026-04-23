@@ -432,6 +432,7 @@ export default function BacklinkPlanTab({
     setAddingToCart(index);
     try {
       let totalPostsCount = 0;
+      let calculatedPrice = 0;
       if (gapPlan?.publishers) {
         const pubs = Array.isArray(gapPlan.publishers)
           ? gapPlan.publishers
@@ -441,6 +442,11 @@ export default function BacklinkPlanTab({
             ? parseInt(pub.selected_package.guest_posts)
             : 1;
           totalPostsCount += posts;
+
+          const pubPrice =
+            pub.post_price || pub.price || pub.selected_package?.price || 0;
+          calculatedPrice +=
+            parseFloat(pubPrice.toString().replace(/[^0-9.]/g, "")) || 0;
         });
       }
 
@@ -449,16 +455,22 @@ export default function BacklinkPlanTab({
       }
 
       const params = new URLSearchParams();
-      params.set("domain", `${project.domain} - Month ${monthData.month}`);
-      if (gapPlan?.id) {
+      params.set("domain", `${project.domain}`);
+      if (gapPlan?.id && monthData.month) {
         params.set("plan", gapPlan.id);
+        params.set("projectId", project.id);
+        params.set("month", monthData.month.toString());
+        params.set("delivery_time", "30days");
+        params.set("order_type", "plan");
+      } else {
+        params.set("type", "article-posting");
+        params.set("projectId", project.id);
+        params.set("posts", totalPostsCount.toString());
+        if (calculatedPrice > 0) {
+          params.set("price", calculatedPrice.toString());
+        }
       }
-      if (monthData.month) params.set("month", monthData.month.toString());
-      params.set("type", "article-posting");
-      params.set("projectId", project.id);
-      params.set("posts", totalPostsCount.toString());
-      params.set("delivery_time", "30days");
-      params.set("order_type", "plan");
+
       params.set("post_type", "article-posting");
 
       router.push(`/client/orders/create?${params.toString()}`);

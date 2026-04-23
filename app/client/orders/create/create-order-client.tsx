@@ -49,6 +49,8 @@ import { toast } from "sonner";
 import Link from "next/link";
 import { createOrder, OrderData } from "@/app/actions/orders";
 import { generateAIContent } from "@/app/actions/ai";
+import { createClient } from "@/lib/supabase/server";
+import { getBacklinkPlan } from "@/app/actions/backlinks-plan";
 
 export interface PlanDetails {
   id: string;
@@ -56,12 +58,14 @@ export interface PlanDetails {
   budget: number;
   months: number;
   cost_per_post: number;
+  publisher_id: string;
   plan_data: {
     price: number;
     backlinksCount: number;
     guestPostsCount: number;
     strategy: string;
     expected_outcome: string;
+    publisher_id: string;
     deliveryTime: number;
   };
 }
@@ -85,6 +89,7 @@ function CreateOrderForm({
   const postType = searchParams.get("post_type");
   const projectIdParam = searchParams.get("projectId");
   const planId = searchParams.get("plan");
+  const month = searchParams.get("month");
 
   const [projects] = useState<any[]>(initialProjects);
   const [selectedProjectId, setSelectedProjectId] = useState<string>(
@@ -94,29 +99,86 @@ function CreateOrderForm({
   const [targetUrl, setTargetUrl] = useState("");
   const [anchorText, setAnchorText] = useState("");
   const plan = planDetails?.plan_data || null;
-  const guestPostsCountParam = plan?.guestPostsCount || 0;
-  const backlinksCountParam = plan?.backlinksCount || 0;
-  const strategyParam = plan?.strategy || "";
-  const deliveryTimeParam = plan?.deliveryTime || 0;
+  const [guestPostsCountParam, setGuestPostsCountParam] = useState(
+    plan?.guestPostsCount || 0,
+  );
+  const [backlinksCountParam, setBacklinksCountParam] = useState(
+    plan?.backlinksCount || 0,
+  );
+  const [strategyParam, setStrategyParam] = useState(plan?.strategy || "");
+  const [deliveryTimeParam, setDeliveryTimeParam] = useState(
+    plan?.deliveryTime || 0,
+  );
+  const [price, setPrice] = useState(
+    plan?.price !== undefined ? plan.price : 0,
+  );
 
-  console.log("deliveryTimeParam:", deliveryTimeParam);
-  console.log("planDetails==>:", planDetails);
+  const postsParam = searchParams.get("posts");
+  const deliveryTimeSearchParam = searchParams.get("delivery_time");
+  const priceSearchParam = searchParams.get("price");
+
+  useEffect(() => {
+    async function fetchPlan() {
+      if (planId && month) {
+        const plan = await getBacklinkPlan({ planId });
+
+        console.log(plan);
+        
+        if (plan) {
+          let planDataObj = plan.plan_data;
+          if (typeof planDataObj === "string") {
+            try {
+              planDataObj = JSON.parse(planDataObj);
+            } catch (e) {}
+          }
+
+          console.log("planDataObj", planDataObj);
+          const monthlyPlan = planDataObj?.monthly_plan?.find(
+            (m: any) => m.month === Number(month),
+          );
+
+          if (monthlyPlan) {
+            let totalPosts = postsParam
+              ? parseInt(postsParam as string)
+              : monthlyPlan.guest_posts_count;
+            let totalPrice = priceSearchParam
+              ? parseFloat(priceSearchParam as string)
+              : monthlyPlan.cost;
+
+            setGuestPostsCountParam(totalPosts);
+            setBacklinksCountParam(monthlyPlan.links_count);
+            setStrategyParam(monthlyPlan.focus_strategy);
+            setRequirements(monthlyPlan.focus_strategy);
+            setDeliveryTimeParam(
+              deliveryTimeSearchParam
+                ? parseInt(deliveryTimeSearchParam as string)
+                : 30,
+            );
+            setPrice(totalPrice);
+          }
+        }
+      }
+    }
+    fetchPlan();
+  }, [planId, month, postsParam, deliveryTimeSearchParam, priceSearchParam]);
 
   const [requirements, setRequirements] = useState(strategyParam || "");
 
   // Array of content states
   const [guestPostContents, setGuestPostContents] = useState(
-    Array.from({ length: Math.max(1, guestPostsCountParam) }).map((_, index) => ({
-      id: index,
-      contentType: "client-provided",
-      content: "",
-      aiPrompt: "",
-      aiTitle: "",
-      aiKeywords: "",
-      isGenerating: false,
-      isPreviewMode: false,
-      isFullScreenPreview: false,
-    })),
+    Array.from({ length: Math.max(1, guestPostsCountParam) }).map(
+      (_, index) => ({
+        id: index,
+        contentType: "ai-generated",
+        content: "",
+        aiPrompt: "",
+        aiTitle: "",
+        aiKeywords: "",
+        isGenerating: false,
+        isPreviewMode: false,
+        isFullScreenPreview: false,
+      }),
+    ),
   );
 
   const [isLoaded, setIsLoaded] = useState(false);
@@ -160,11 +222,38 @@ function CreateOrderForm({
         } catch (e) {
           console.error("Failed to parse saved draft content", e);
         }
+      } else {
+        // If no saved draft, ensure the length matches guestPostsCountParam
+        setGuestPostContents((prev) => {
+          if (prev.length === Math.max(1, guestPostsCountParam)) return prev;
+          const newArray = [...prev];
+          if (newArray.length < guestPostsCountParam) {
+            const diff = guestPostsCountParam - newArray.length;
+            for (let i = 0; i < diff; i++) {
+              newArray.push({
+                id: newArray.length,
+                contentType: "client-provided",
+                content: "",
+                aiPrompt: "",
+                aiTitle: "",
+                aiKeywords: "",
+                isGenerating: false,
+                isPreviewMode: false,
+                isFullScreenPreview: false,
+              });
+            }
+          } else if (newArray.length > Math.max(1, guestPostsCountParam)) {
+            newArray.length = Math.max(1, guestPostsCountParam);
+          }
+          return newArray;
+        });
       }
     }
     setIsLoaded(true);
   }, [domain, typeParam, guestPostsCountParam]);
 
+  console.log("guest posts content==>",guestPostContents);
+  
   useEffect(() => {
     if (isLoaded && typeof window !== "undefined" && domain) {
       const hasData = guestPostContents.some(
@@ -190,7 +279,6 @@ function CreateOrderForm({
 
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const price = plan?.price !== undefined ? plan.price : 0;
   const balance = user ? (user as any).balance || 0 : 0; // Assuming user object has balance attached or fetched via context
   const hasEnoughBalance = balance >= price;
 
@@ -291,7 +379,7 @@ function CreateOrderForm({
       }));
 
       const firstItem = guestPostContents[0];
-
+      console.log("planDetails==>",planDetails);
       const orderData: OrderData = {
         projectId: selectedProjectId,
         price: price,
@@ -301,6 +389,7 @@ function CreateOrderForm({
         contentType: firstItem.contentType,
         content: firstItem.content,
         posts_content: guestPostDetails,
+        publisher_id: planDetails?.publisher_id,
         requirements: requirements,
         domain: domain!,
         aiTitle: firstItem.aiTitle,

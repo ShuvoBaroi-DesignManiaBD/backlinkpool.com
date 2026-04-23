@@ -2,10 +2,10 @@
 
 import { createClient } from "@/lib/supabase/server";
 import { generateBacklinkPlan } from "./backlink-suggestions";
+import { expectNoPendingImmediates } from "next/dist/server/node-environment-extensions/fast-set-immediate.external";
 
 const OPENROUTER_API_KEY = process.env.OPENROUTER_API_KEY;
 
-const supabase = createClient();
 
 export async function generateAndAddToCart(projectId: string, monthData: any) {
   try {
@@ -145,6 +145,7 @@ export async function generateLinkPlan(formOrObj: FormData | any) {
     let selectedPublisher: any = null;
     let selectedPublishers: any[] = [];
     if (data.publishers) {
+      console.log("data.publishers==>",data.publishers);
       try {
         const parsed =
           typeof data.publishers === "string"
@@ -518,6 +519,7 @@ export async function getBacklinkPlanPages({
   landingPageIds?: string[];
 }) {
   try {
+    const supabase = await createClient();
     const { data: landingPages, error: lpError } = await supabase
       .from("backlink_plans")
       .select("*")
@@ -534,6 +536,32 @@ export async function getBacklinkPlanPages({
     throw new Error(
       "Failed to fetch landing pages: " + (lpErr as any)?.message ||
         String(lpErr),
+    );
+  }
+}
+
+export async function getBacklinkPlan({
+  planId,
+}: {
+  planId: string;
+}) {
+  try {
+    const supabase = await createClient();
+    const { data: plan, error: planError } = await supabase
+      .from("backlink_plans")
+      .select("*")
+      .eq("id", planId)
+      .single();
+
+    return plan || {};
+  } catch (planErr) {
+    console.error(
+      "Plan fetch error:",
+      (planErr as any)?.message || planErr,
+    );
+    throw new Error(
+      "Failed to fetch plan: " + (planErr as any)?.message ||
+        String(planErr),
     );
   }
 }

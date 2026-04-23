@@ -512,6 +512,8 @@ export default function ProjectDetailsClient({
       });
       setPublishersList(pubs);
 
+      console.log("publishers==>", publishersList);
+      
       // Auto-selection logic
       if (selectedCompanies.length === 0 && pubs.length > 0) {
         let remainingBudget = Number(planBudget) || 0;
@@ -548,7 +550,8 @@ export default function ProjectDetailsClient({
         for (const pub of sortedPubs) {
           if ((pub.spam_score || 0) > 30) continue; // Skip high spam score domains
           if ((pub.rank || 0) < targetDA - 10) continue; // Skip domains that are too weak compared to competitors
-
+          console.log("sorted pubs==>", sortedPubs);
+          
           const hasPackages =
             pub.pricing_tiers &&
             Array.isArray(pub.pricing_tiers) &&
@@ -589,6 +592,9 @@ export default function ProjectDetailsClient({
 
           if (price > 0 && price <= remainingBudget) {
             autoSelectedPubs.push(pub);
+            console.log("autoSelected pub==>", pub);
+            console.log("bestPackage==>", bestPackage);
+            
             if (bestPackage) {
               autoSelectedPackages[pub.id] = bestPackage;
             }
@@ -721,6 +727,8 @@ export default function ProjectDetailsClient({
 
       if (selectedCompanies.length > 0) {
         const publishersData = selectedCompanies.map((c) => {
+          console.log("companies==>",selectedCompanies,c);
+          
           const pkg = selectedPackages[c.id] || null;
           let price = c?.post_price || c.starting_price || 0;
           if (pkg && typeof pkg.price === "number") {
@@ -735,7 +743,7 @@ export default function ProjectDetailsClient({
             rank: c.domain_authority || c?.rank,
             backlinks: c.backlinks,
             spam_score: c.spam_score,
-            publisher_id: c.id,
+            publisher_id: c.owner_id,
             publisher_name:
               c.name || c.seller_name || c.website_url || c.domain,
             selected_package: pkg,
@@ -743,6 +751,8 @@ export default function ProjectDetailsClient({
           };
         });
 
+        console.log("publishers data==>", publishersData);
+        
         formData.append("publishers", JSON.stringify(publishersData));
 
         // Calculate an average price to send as post_price

@@ -127,6 +127,7 @@ export async function getPublishers(filters: PublisherFilter) {
                 ? w.url.replace(/^https?:\/\//, "").replace(/\/$/, "")
                 : "Unknown",
               niche: w.niche || "Various",
+              owner_id: w.owner_id || "Unknown",
               organic_etv: w.monthly_visitors || 0,
               spam_score: w.spam_score || 0,
               rank: w.domain_authority || 0,

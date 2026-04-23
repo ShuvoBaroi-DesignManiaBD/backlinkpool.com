@@ -30,6 +30,8 @@ export type OrderData = {
   backlinksCount?: number;
   guestPostsCount?: number;
   deliveryTime?: number;
+  publisher_id?: string;
+  owner_id?: string;
   guestPostDetails?: GuestPostDetail[];
 };
 
@@ -56,8 +58,13 @@ export async function createOrder(data: OrderData) {
     aiPrompt,
     backlinksCount,
     guestPostsCount,
+    deliveryTime,
+    publisher_id,
+    owner_id,
     guestPostDetails
   } = data;
+
+  console.log("data==>",data,owner_id);
 
   // Check balance
   const { data: profile, error: profileError } = await supabase
@@ -91,10 +98,29 @@ export async function createOrder(data: OrderData) {
     }
   }
 
-  console.log("client_id",user.id,"project_id",projectId, "domain_id", domainId);
+  // 2. fetch publisher id using his/her profile id (publisher_id)
+  let publisherId = null;
+  if (publisher_id) {
+    console.log("publisher_id",publisher_id);
+    
+    const { data: publisherData } = await supabase
+      .from('publishers')
+      .select('id')
+      .eq('profile_id', publisher_id)
+      .maybeSingle();
+    
+    if (publisherData) {
+      publisherId = publisherData.id;
+    }
+  }
+
+  console.log("publisherId",publisherId);
+
+   console.log("client_id",user.id,"project_id",projectId, "domain_id", domainId);
   
   // 2. Create Order
   const orderPayload = {
+    publisher_id: publisherId || owner_id || null,
     client_id: user.id,
     project_id: projectId || null,
     price: price,
@@ -111,6 +137,8 @@ export async function createOrder(data: OrderData) {
     backlinks: backlinksCount || 0,
     guest_posts: guestPostsCount || 0
   };
+
+  console.log("orderPayload==>",orderPayload);
 
   const { data: orderData, error: orderError } = await supabase
     .from("orders")

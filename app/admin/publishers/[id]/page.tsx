@@ -12,7 +12,9 @@ export default async function AdminPublisherDetailPage({
 }) {
   const { id: publisherId } = await params;
   const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
 
   if (!user) {
     redirect("/auth/login");
@@ -20,7 +22,7 @@ export default async function AdminPublisherDetailPage({
 
   const { data: publisher, error } = await supabase
     .from("publishers")
-    .select("*")
+    .select(`*,profile:profile_id(*)`)
     .eq("id", publisherId)
     .single();
 
@@ -43,5 +45,37 @@ export default async function AdminPublisherDetailPage({
     );
   }
 
-  return <AdminPublisherDetailsClient publisher={publisher} />;
+  const { data: websitesData } = await supabase
+    .from("websites")
+    .select("*")
+    .eq("owner_id", publisher.profile_id)
+    .order("created_at", { ascending: false });
+
+  const { data: ordersData } = await supabase
+    .from("orders")
+    .select(`*, client:client_id(full_name), website:website_id(name)`)
+    .eq("publisher_id", publisher?.id)
+    .order("created_at", { ascending: false });
+
+  const orders = (ordersData || []).map((order: any) => ({
+    id: order.id,
+    created_at: order.created_at,
+    status: order.status,
+    price: order.price,
+    content_status: order.content_status,
+    clientName: order.client?.full_name || "Unknown Client",
+    websiteName: order.website?.name || "Unknown Website",
+    targetUrl: order.target_url || "",
+  }));
+
+  console.log("websiteData==>", websitesData, "orders==>", orders, "publisher==>", publisher);
+  
+
+  return (
+    <AdminPublisherDetailsClient
+      publisher={publisher}
+      websites={websitesData || []}
+      orders={orders}
+    />
+  );
 }
